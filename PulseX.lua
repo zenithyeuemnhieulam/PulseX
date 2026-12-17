@@ -1,10 +1,23 @@
 --[[
 =====================================================================
-    PulseX  v4.4   |   Blox Fruits        (17/12/2026)
+    PulseX  v4.5   |   Blox Fruits        (17/12/2026)
     ---------------------------------------------------------------
     - Khong Rayfield / khong Drawing / khong loadstring
     - Chay: Velocity (PC), Delta, Fluxus, Arceus X, CodeX, Hydrogen
     - Bam RightShift de an/hien UI  (an UI se co nut PX de mo lai)
+
+    v4.5 them / fix so voi 4.4:
+      * HET GIAT KHI BAY & KHI DANH QUAI:
+        - dung BindToRenderStep truoc Camera (khong bi lech 1 frame giua nhan vat va camera)
+        - them vung dem do cao bay mac dinh (khong dao dong len xuong) + diem neo Hold muot khi danh M1
+      * QUEST DAO CA TIKI (SUBMERGED ISLAND Lv 2600-2810) & HO TRO CLIENT TIENG VIET:
+        - bo sung full quest Submerged Island (Reef Bandit -> Grand Devotee) + tu quet EnemySpawns cho Lv 2750-2810
+        - ho tro Quest UI Tieng Viet ("Danh bai 8 ...") + DisplayName quai + tu tim vi tri NPC Quest / tau ngam
+      * FIX RANDOM FRUIT (GACHA) + DEM NGUOC THOI GIAN & THONG BAO:
+        - xem con bao nhieu phut nua random duoc, tu bay toi Zioles neu dung qua xa, tu bao xanh khi den gio
+      * FIX DOI VO (FIGHTING STYLE) & TOOLTIP TIENG VIET:
+        - nhan dien dung ToolTip Tieng Viet ("Can chien", "Kiem", "Sung", "Trai Ac Quy") va ten vo Viet hoa
+        - neu server tu choi doi vo tu xa (0 / 2) -> tu bay toi dung NPC vo thuat roi doi + cam len tay
 
     v3.1 them so voi 3.0:
       * Tab RAID   : auto vao raid, auto danh, mua chip, start/leave
@@ -117,6 +130,8 @@ local F = {
     ChestDelay  = 8,          -- x0.05s = 0.4s
     Fruit       = false,
     FruitRange  = 4000,
+    GachaNotify = true,
+    GachaReadyUnix = 0,
     -- quest / stat
     Quest       = false,
     StatAuto    = false,
@@ -204,6 +219,7 @@ end
 if getgenv and getgenv().PulseX_Gui then
     safe(function() getgenv().PulseX_Gui:Destroy() end)
 end
+safe(function() RS:UnbindFromRenderStep("PulseX_Move") end)
 
 local sg = Instance.new("ScreenGui")
 sg.Name = "PulseX_" .. tostring(math.random(100000, 999999))
@@ -318,6 +334,9 @@ local EN_MAP = {
     ["Bao khi len level"] = "Notify on Level Up",
     ["Gui thu webhook"] = "Send Test Webhook",
     ["Random Fruit (Blox Fruit Gacha)"] = "Random Fruit (Blox Fruit Gacha)",
+    ["Xem thoi gian Random Fruit"] = "Check Gacha Cooldown",
+    ["Bao khi den gio Random Fruit"] = "Notify When Gacha Ready",
+    ["Submerged Island (Dao Ca Tiki)"] = "Submerged Island (Tiki Underwater)",
     ["Doi Xuong (Roll Bone)"] = "Roll Bones (Random Surprise)",
     ["Mua Geppo (Nhay tren khong)"] = "Buy Air Jump (Geppo)",
     ["Mua Buso Haki (Vu trang)"] = "Buy Aura (Buso Haki)",
@@ -508,7 +527,7 @@ local VerPill = mk("TextLabel", {
     Position = UDim2.new(0, 114, 0.5, -9),
     Size = UDim2.new(0, 38, 0, 18),
     Font = Enum.Font.GothamBold,
-    Text = "v4.4",
+    Text = "v4.5",
     TextColor3 = ACCENT,
     TextSize = 10,
 }, Top)
@@ -1073,21 +1092,51 @@ local function hum()
     return c and c:FindFirstChildOfClass("Humanoid") or nil
 end
 
--- tim tool theo loai (ho tro ca ToolTip va ten vo thuat thuc te trong game)
+-- tim tool theo loai (ho tro ca ToolTip tieng Anh & tieng Viet + ten vo thuat thuc te)
 local MELEE_NAMES = {
-    "combat", "dark step", "black leg", "electric", "water kung fu", "fishman karate",
-    "dragon breath", "dragon claw", "superhuman", "death step", "sharkman karate",
-    "electric claw", "dragon talon", "godhuman", "sanguine art",
+    "combat", "dark step", "black leg", "cuoc hac am", "electric", "electro", "dien",
+    "water kung fu", "fishman karate", "karate nguoi ca", "dragon breath", "dragon claw",
+    "hoi tho rong", "superhuman", "sieu nhan", "death step", "tu cuoc", "sharkman karate",
+    "karate ca map", "electric claw", "dien trao", "dragon talon", "hoa long quyen",
+    "vuot rong", "godhuman", "than quyen", "sanguine art", "huyet thuat",
+    "waterkungfu", "sharkmankarate", "dragonclaw", "dragontalon", "electricclaw",
+    "sanguineart", "deathstep", "blackleg", "dragonbreath",
 }
+
+local function toolSignature(t)
+    if not t then return "" end
+    local wn = safe(function() return t:GetAttribute("WeaponName") end)
+    return string.lower(tostring(t.Name) .. "|" .. tostring(wn or ""))
+end
 
 local function isMeleeTool(t)
     if not t or not t:IsA("Tool") then return false end
-    if t.ToolTip == "Melee" then return true end
-    local nm = string.lower(t.Name)
+    local tip = tostring(t.ToolTip or "")
+    if tip == "Melee" or tip == "Cận chiến" or string.lower(tip):find("melee", 1, true) then
+        return true
+    end
+    local sig = toolSignature(t)
     for _, k in ipairs(MELEE_NAMES) do
-        if nm:find(k, 1, true) then return true end
+        if sig:find(k, 1, true) then return true end
     end
     return false
+end
+
+local function isToolKind(t, kind)
+    if not t or not t:IsA("Tool") then return false end
+    local tip = tostring(t.ToolTip or "")
+    if kind == "Melee" then
+        return isMeleeTool(t)
+    elseif kind == "Sword" then
+        return tip == "Sword" or tip == "Kiếm"
+    elseif kind == "Gun" then
+        return tip == "Gun" or tip == "Súng"
+    elseif kind == "Blox Fruit" then
+        return tip == "Blox Fruit" or tip == "Trái Ác Quỷ" or tip == "Devil Fruit"
+            or string.lower(t.Name):find("fruit", 1, true) ~= nil
+            or string.lower(t.Name):find("trái", 1, true) ~= nil
+    end
+    return tip == kind
 end
 
 local function findTool(kind)
@@ -1096,20 +1145,11 @@ local function findTool(kind)
     for _, src in ipairs({ c, bp }) do
         if src then
             for _, t in ipairs(src:GetChildren()) do
-                if t:IsA("Tool") then
-                    if t.ToolTip == kind then return t end
-                    if kind == "Melee" and isMeleeTool(t) then return t end
-                end
+                if isToolKind(t, kind) then return t end
             end
         end
     end
     return nil
-end
-
-local function toolSignature(t)
-    if not t then return "" end
-    local wn = safe(function() return t:GetAttribute("WeaponName") end)
-    return string.lower(tostring(t.Name) .. "|" .. tostring(wn or ""))
 end
 
 local function findToolByNames(names)
@@ -1137,7 +1177,7 @@ local function equipTool(kind)
     local h = c:FindFirstChildOfClass("Humanoid")
     if not h then return nil end
     local cur = c:FindFirstChildOfClass("Tool")
-    if cur and cur.ToolTip == kind then return cur end
+    if cur and isToolKind(cur, kind) then return cur end
     local t = findTool(kind)
     if t then
         safe(function() h:EquipTool(t) end)
@@ -1151,6 +1191,30 @@ local function equipTool(kind)
         return any
     end
     return cur
+end
+
+local function findNPCPos(names, fallbackPos)
+    local containers = {
+        workspace:FindFirstChild("NPCs"),
+        RServ:FindFirstChild("NPCs"),
+    }
+    for _, folder in ipairs(containers) do
+        if folder then
+            for _, m in ipairs(folder:GetChildren()) do
+                local nm = string.lower(m.Name)
+                for _, want in ipairs(names) do
+                    if nm:find(string.lower(want), 1, true) then
+                        local pos = safe(function()
+                            local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                            return p and p.Position or m:GetPivot().Position
+                        end)
+                        if pos then return pos end
+                    end
+                end
+            end
+        end
+    end
+    return fallbackPos
 end
 
 -- remote Net (RE/RegisterAttack, RE/RegisterHit) - cache, tim lai sau 10s neu thieu
@@ -1222,13 +1286,26 @@ local function pressKey(key)
     end
 end
 
--- so khop ten quai (ho tro so nhieu: "Isle Outlaws" ~ "Isle Outlaw", bo "[Lv. xxx]")
-local function nameMatch(modelName, want)
+-- so khop ten quai (ho tro tieng Viet DisplayName, so nhieu, bo "[Lv. xxx]" / "[Cap xxx]")
+local function stripLevelTag(s)
+    return tostring(s or ""):lower():gsub("%s*%[.-%]", ""):gsub("^%s*(.-)%s*$", "%1")
+end
+
+local function nameMatch(modelName, want, displayName)
     if not want or want == "" then return true end
-    local a = tostring(modelName):lower():gsub("%s*%[.-%]", "")
-    local b = tostring(want):lower():gsub("%s*%[.-%]", "")
-    if a == "" or b == "" then return false end
-    return a:find(b, 1, true) ~= nil or b:find(a, 1, true) ~= nil
+    local b = stripLevelTag(want)
+    if b == "" then return false end
+    local a = stripLevelTag(modelName)
+    if a ~= "" and (a:find(b, 1, true) ~= nil or b:find(a, 1, true) ~= nil) then
+        return true
+    end
+    if displayName and displayName ~= "" then
+        local d = stripLevelTag(displayName)
+        if d ~= "" and (d:find(b, 1, true) ~= nil or b:find(d, 1, true) ~= nil) then
+            return true
+        end
+    end
+    return false
 end
 
 -- blacklist: bo qua muc tieu khong toi duoc
@@ -1262,7 +1339,7 @@ local function nearestMob(maxRange, filter, ignoreBL)
     for _, m in ipairs(folder:GetChildren()) do
         local h = m:FindFirstChildOfClass("Humanoid")
         local p = m:FindFirstChild("HumanoidRootPart")
-        if h and p and h.Health > 0 and nameMatch(m.Name, filter) then
+        if h and p and h.Health > 0 and nameMatch(m.Name, filter, h.DisplayName) then
             if ignoreBL or not isBlacklisted(p.Position) then
                 local d = (p.Position - r.Position).Magnitude
                 if d < bestD then best, bestM, bestD = p, m, d end
@@ -1289,18 +1366,19 @@ local function spawnPointFor(name)
     return best
 end
 
--- gom quai cung ten ve 1 cho
+-- gom quai cung ten ve 1 cho (uu tien neo vao Hold.anchor de khong day muc tieu chinh)
 local function bringMobs(model)
     local folder = enemiesFolder()
     local root = model and model:FindFirstChild("HumanoidRootPart")
     if not folder or not root then return end
+    local targetCF = (Hold.anchor and CFrame.new(Hold.anchor.X, root.Position.Y, Hold.anchor.Z)) or root.CFrame
     for _, m in ipairs(folder:GetChildren()) do
         if m ~= model and m.Name == model.Name then
             local p = m:FindFirstChild("HumanoidRootPart")
             local h = m:FindFirstChildOfClass("Humanoid")
             if p and h and h.Health > 0 and (p.Position - root.Position).Magnitude <= F.BringRange then
                 safe(function()
-                    p.CFrame = root.CFrame
+                    p.CFrame = targetCF
                     p.CanCollide = false
                     p.AssemblyLinearVelocity = Vector3.zero
                     h.WalkSpeed = 0
@@ -1513,13 +1591,13 @@ local noclipActive = false
 local Move = {
     target = nil, speed = 220, t = 0, lastPos = nil,
     stuck = 0, active = false, reT = 0, follow = nil,
-    yOffset = 0, streamT = 0,
+    yOffset = 0, streamT = 0, climbed = false,
 }
 
--- Hold: giu nhan vat lo lung tren dau quai khi dang danh
-local Hold = { part = nil, model = nil }
+-- Hold: giu nhan vat lo lung tren dau quai bang diem neo co dinh (khong rung lac camera khi danh M1)
+local Hold = { part = nil, model = nil, anchor = nil, look = Vector3.new(0, 0, -1) }
 local function clearHold()
-    Hold.part, Hold.model = nil, nil
+    Hold.part, Hold.model, Hold.anchor = nil, nil, nil
 end
 
 local function releaseFlightRig()
@@ -1609,6 +1687,7 @@ local function stopMove()
     Move.follow = nil
     Move.t, Move.stuck, Move.reT, Move.streamT = 0, 0, 0, 0
     Move.active = false
+    Move.climbed = false
     if not Hold.part and not F.Fly then
         releaseFlightRig()
     elseif flyBV then
@@ -1648,6 +1727,7 @@ local function moveTo(pos, speed, follow, yOffset)
     Move.t, Move.stuck, Move.reT, Move.streamT = 0, 0, 0, 0
     Move.lastPos = r.Position
     Move.active = true
+    Move.climbed = false
 
     applyNoClip()
     ensureZeroBV()
@@ -1698,20 +1778,28 @@ local function stepMove(dt)
     end
 
     if not Move.target then
-        -- dang danh quai -> giu lo lung em tren dau quai
+        -- dang danh quai -> giu neo lo lung em tren dau quai (khong giat theo rung lac cua quai)
         local hh = Hold.model and Hold.model:FindFirstChildOfClass("Humanoid")
         if F.Farm and Hold.part and Hold.part.Parent and hh and hh.Health > 0 then
             ensureZeroBV()
-            local above = Hold.part.Position + Vector3.new(0, F.Height, 0)
-            local diff = above - r.Position
+            local targetAbove = Hold.part.Position + Vector3.new(0, F.Height, 0)
+            if not Hold.anchor or (targetAbove - Hold.anchor).Magnitude > 45 then
+                Hold.anchor = targetAbove
+            elseif (targetAbove - Hold.anchor).Magnitude > 6 then
+                Hold.anchor = Hold.anchor:Lerp(targetAbove, math.min(dt * 6, 1))
+            end
+            local anchor = Hold.anchor
+            local diff = anchor - r.Position
             local dHold = diff.Magnitude
-            local rot = r.CFrame - r.CFrame.Position
+            local lookFlat = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+            if lookFlat.Magnitude > 0.1 then Hold.look = lookFlat.Unit end
             safe(function()
                 if dHold <= 30 then
-                    r.CFrame = CFrame.new(above) * rot
+                    r.CFrame = CFrame.new(anchor, anchor + Hold.look * 10)
                 else
                     local step = math.clamp(F.FlySpeed or 220, 100, 300) * math.min(dt, 0.033)
-                    r.CFrame = CFrame.new(r.Position + diff.Unit * math.min(step, dHold)) * rot
+                    local np = r.Position + diff.Unit * math.min(step, dHold)
+                    r.CFrame = CFrame.new(np, np + Hold.look * 10)
                 end
                 r.AssemblyLinearVelocity = Vector3.zero
                 r.AssemblyAngularVelocity = Vector3.zero
@@ -1752,18 +1840,28 @@ local function stepMove(dt)
         return
     end
 
-    -- Bay 3 buoc theo do cao mac dinh (F.FlyHeight):
-    --   1. Neu dich xa (khoang cach ngang > 45) va chua du cao -> bay thang len do cao mac dinh
+    -- Bay 3 buoc theo do cao mac dinh (F.FlyHeight) co vung dem hysteresis (khong rung len xuong):
+    --   1. Neu dich xa (khoang cach ngang > 45) va chua leo du cao -> bay thang len do cao mac dinh
     --   2. Da du cao -> bay ngang muot tren khong toi phia tren dich (khong cham nuoc/tuong)
     --   3. Toi gan phia tren dich (ngang <= 45) -> ha thang em xuong dich
     local horizDist = Vector3.new(dest.X - curPos.X, 0, dest.Z - curPos.Z).Magnitude
     local cruiseY = math.max(F.FlyHeight or 120, dest.Y + 10)
     local steerTarget = dest
     if horizDist > 45 then
-        if curPos.Y < cruiseY - 6 then
-            steerTarget = Vector3.new(curPos.X, cruiseY, curPos.Z)
-        else
-            steerTarget = Vector3.new(dest.X, cruiseY, dest.Z)
+        if not Move.climbed then
+            if curPos.Y >= cruiseY - 3 then
+                Move.climbed = true
+            else
+                steerTarget = Vector3.new(curPos.X, cruiseY, curPos.Z)
+            end
+        end
+        if Move.climbed then
+            if curPos.Y < cruiseY - 20 then
+                Move.climbed = false
+                steerTarget = Vector3.new(curPos.X, cruiseY, curPos.Z)
+            else
+                steerTarget = Vector3.new(dest.X, cruiseY, dest.Z)
+            end
         end
     end
 
@@ -2049,10 +2147,15 @@ local function invoke(...)
     return safe(function() return f:InvokeServer(table.unpack(args)) end)
 end
 
--- ============ QUEST (Sea 3) ============
--- { level, ten quai, ten quest NPC, so thu tu }
--- StartQuest can TEN QUEST + so (vd "TikiQuest1", 1), KHONG phai ten quai.
--- Neu game update doi ten -> nhap tay o o "Quest tuy chinh" (tab Farm).
+local function invokeMulti(...)
+    local f = commF()
+    if not f then return false end
+    local args = { ... }
+    return pcall(function() return f:InvokeServer(table.unpack(args)) end)
+end
+
+-- ============ QUEST (Sea 3 + Dao Ca Tiki / Submerged Island) ============
+-- { level, ten quai, ten quest NPC, so thu tu, ten NPC quest model }
 local QUESTS = {
     { 1500, "Pirate Millionaire",    "PiratePortQuest",     1 },
     { 1525, "Pistol Billionaire",    "PiratePortQuest",     2 },
@@ -2092,7 +2195,37 @@ local QUESTS = {
     { 2525, "Isle Champion",         "TikiQuest2",          2 },
     { 2550, "Serpent Hunter",        "TikiQuest3",          1 },
     { 2575, "Skull Slayer",          "TikiQuest3",          2 },
+    -- Dao Ca Tiki / Submerged Island (Lv 2600 - 2810)
+    { 2600, "Reef Bandit",           "SubmergedQuest1",     1, "Submerged Quest Giver 1" },
+    { 2625, "Coral Pirate",          "SubmergedQuest1",     2, "Submerged Quest Giver 1" },
+    { 2650, "Sea Chanter",           "SubmergedQuest2",     1, "Submerged Quest Giver 2" },
+    { 2675, "Ocean Prophet",         "SubmergedQuest2",     2, "Submerged Quest Giver 2" },
+    { 2700, "High Disciple",         "SubmergedQuest3",     1, "Submerged Quest Giver 3" },
+    { 2725, "Grand Devotee",         "SubmergedQuest3",     2, "Submerged Quest Giver 3" },
 }
+
+-- Quet EnemySpawns de tim bai quai cap cao nhat (neu game mo rong Lv 2750-2810 tren Submerged)
+local function bestSpawnMobForLevel(lvl)
+    if (lvl or 0) < 2750 then return nil end
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    local es = wo and wo:FindFirstChild("EnemySpawns")
+    if not es then return nil end
+    local bestName, bestLv = nil, 2725
+    for _, s in ipairs(es:GetChildren()) do
+        if s:IsA("BasePart") then
+            local mob, lvStr = s.Name:match("^(.-)%s*%[[Ll][Vv]%.?%s*(%d+)%]")
+            if not mob then
+                mob, lvStr = s.Name:match("^(.-)%s*%[.-(%d+)%]")
+            end
+            local lvNum = tonumber(lvStr)
+            if mob and lvNum and lvNum > bestLv and lvNum <= lvl and not isBossName(mob) then
+                bestLv = lvNum
+                bestName = mob:gsub("%s+$", "")
+            end
+        end
+    end
+    return bestName
+end
 
 -- quest theo level (hoac theo o nhap tay "TenQuest,So,TenQuai")
 local function currentQuest()
@@ -2111,7 +2244,7 @@ local function currentQuest()
     return pick
 end
 
--- doc ten quai cua quest dang nhan tu UI ("Defeat 7 Isle Outlaws (0/7)")
+-- doc ten quai cua quest dang nhan tu UI (ho tro ca tieng Anh & tieng Viet)
 local function questMobFromUI()
     local ok, txt = pcall(function()
         local q = plr.PlayerGui.Main.Quest
@@ -2120,18 +2253,86 @@ local function questMobFromUI()
     end)
     if not ok or type(txt) ~= "string" then return nil end
     txt = txt:gsub("<[^>]+>", "")
-    local mob = txt:match("Defeat%s+%d+%s+(.-)%s*[%(%[]") or txt:match("Defeat%s+%d+%s+(.+)")
+    local mob = txt:match("[Dd]efeat%s+%d+%s+(.-)%s*[%(%[]")
+        or txt:match("Đánh bại%s+%d+%s+(.-)%s*[%(%[]")
+        or txt:match("đánh bại%s+%d+%s+(.-)%s*[%(%[]")
+        or txt:match("Tiêu diệt%s+%d+%s+(.-)%s*[%(%[]")
+        or txt:match("tiêu diệt%s+%d+%s+(.-)%s*[%(%[]")
+        or txt:match("%d+%s+(.-)%s*[%(%[]")
+        or txt:match("[Dd]efeat%s+%d+%s+(.+)")
+        or txt:match("Đánh bại%s+%d+%s+(.+)")
     if not mob then return nil end
     mob = mob:gsub("%s+$", "")
     return mob
 end
 
 local function hasQuest()
-    return questMobFromUI() ~= nil
+    local ok, vis = pcall(function()
+        return plr.PlayerGui.Main.Quest.Visible == true
+    end)
+    return ok and vis == true
 end
 
--- vi tri NPC quest: tu ghi lai lan dau nhan quest thanh cong
+-- vi tri NPC quest: tu ghi lai lan dau nhan quest thanh cong hoac quet NPC trong workspace
 local questNPCPos = nil
+local subTryTick = 0
+
+local function resolveQuestNPCPos(q)
+    if q and q[5] then
+        local p = findNPCPos({ q[5], q[3] })
+        if p then return p end
+    end
+    local bestRF = RServ:FindFirstChild("GetBestQuestNPC", true)
+    if bestRF and bestRF:IsA("RemoteFunction") then
+        local res = safe(function() return bestRF:InvokeServer() end)
+        if typeof(res) == "Vector3" then return res end
+        if typeof(res) == "CFrame" then return res.Position end
+        if typeof(res) == "Instance" then
+            local p = safe(function() return res:GetPivot().Position end)
+            if p then return p end
+        end
+    end
+    return questNPCPos
+end
+
+local function enterSubmergedIfNeeded(r, want)
+    if not r then return false end
+    local cq = currentQuest()
+    local isSubQuest = cq and tostring(cq[3]):find("Submerged", 1, true) ~= nil
+    local sp = spawnPointFor(want) or (cq and spawnPointFor(cq[2]))
+    if not isSubQuest and not sp then return false end
+    if sp and sp.Position.Y >= -20 then return false end
+
+    -- Neu da o duoi dao ca (Y < -50) thi khong can goi tau ngam
+    if r.Position.Y < -50 then return false end
+
+    local subDest = (sp and sp.Position)
+        or findNPCPos({ "Submerged Quest Giver 3", "Submerged Quest Giver 1", "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
+    local horiz = Vector3.new(subDest.X - r.Position.X, 0, subDest.Z - r.Position.Z).Magnitude
+
+    if not sp or horiz > 1500 then
+        if os.clock() - subTryTick > 6 then
+            subTryTick = os.clock()
+            local subRF = RServ:FindFirstChild("RF/SubmarineTransportation", true)
+            if subRF and subRF:IsA("RemoteFunction") then
+                safe(function() subRF:InvokeServer("Submerged") end)
+                safe(function() subRF:InvokeServer("Enter") end)
+                safe(function() subRF:InvokeServer() end)
+            end
+            local caveRE = RServ:FindFirstChild("RE/FishmenCaveEntry", true)
+            if caveRE and caveRE:IsA("RemoteEvent") then
+                safe(function() caveRE:FireServer() end)
+            end
+        end
+        if not Move.target then
+            local dockPos = findNPCPos({ "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
+            moveTo(sp and sp.Position or dockPos, F.FlySpeed, nil, 0)
+            setAction(F.Lang == "en" and "Entering Submerged Island..." or "Dang di xuong Dao Ca Tiki...")
+        end
+        return true
+    end
+    return false
+end
 
 local function startQuest()
     local q = currentQuest()
@@ -2140,7 +2341,7 @@ local function startQuest()
     task.wait(0.4)
     if hasQuest() then
         local r = hrp()
-        if r and not questNPCPos then questNPCPos = r.Position end
+        if r then questNPCPos = resolveQuestNPCPos(q) or r.Position end
         setAction("Da nhan quest: " .. q[2])
         return true
     end
@@ -2680,6 +2881,7 @@ note(pgTP, "Bay tu do chi dung duoc khi co ban phim (PC). Tren dien thoai dung n
 
 header(pgTP, "TELEPORT DAO (SEA 3)", 14)
 local SEA3_ISLANDS = {
+    { "Submerged Island (Dao Ca Tiki)", nil },
     { "Tiki Outpost",      Vector3.new(-16641, 215, 435) },
     { "Floating Turtle",   Vector3.new(-12164, 340, -8454) },
     { "Castle on the Sea", Vector3.new(-5436, 320, -2701) },
@@ -2693,10 +2895,23 @@ local SEA3_ISLANDS = {
 }
 for i, isl in ipairs(SEA3_ISLANDS) do
     button(pgTP, isl[1], function()
-        moveTo(isl[2], F.FlySpeed, nil, 0)
+        local pos = isl[2]
+        if not pos then
+            local sp = spawnPointFor("Grand Devotee") or spawnPointFor("Reef Bandit")
+            pos = (sp and sp.Position)
+                or findNPCPos({ "Submerged Quest Giver 1", "Submerged Quest Giver 3", "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
+            local subRF = RServ:FindFirstChild("RF/SubmarineTransportation", true)
+            if subRF and subRF:IsA("RemoteFunction") then
+                task.spawn(function()
+                    safe(function() subRF:InvokeServer("Submerged") end)
+                    safe(function() subRF:InvokeServer("Enter") end)
+                end)
+            end
+        end
+        moveTo(pos, F.FlySpeed, nil, 0)
         setAction((F.Lang == "en" and "Flying to " or "Bay toi ") .. isl[1])
         toast((F.Lang == "en" and "Flying to " or "Bay toi ") .. isl[1])
-    end, 13 + i)
+    end, 14 + i)
 end
 
 -- ---------- ESP ----------
@@ -2755,6 +2970,7 @@ button(pgMisc, "STOP PulseX", function()
         if type(F[k]) == "boolean" then F[k] = false end
     end
     F.Stop = true
+    safe(function() RS:UnbindFromRenderStep("PulseX_Move") end)
     clearHold()
     clearESP()
     setFullbright(false)
@@ -2990,48 +3206,292 @@ note(pgBoss, "Mac dinh nhan dien: Gorilla King, Yeti, Ice Admiral, Cyborg, Don S
 -- ---------- SHOP ----------
 local pgShop = newTab("Shop", "SHOP", 11)
 header(pgShop, "KY NANG & TIEN ICH", 1)
+
+local gachaLbl = mk("TextLabel", {
+    BackgroundColor3 = BG2,
+    Size = UDim2.new(1, -4, 0, 28),
+    BorderSizePixel = 0,
+    Font = Enum.Font.GothamBold,
+    Text = "Gacha: ...",
+    TextColor3 = ACCENT,
+    TextSize = 11,
+    LayoutOrder = 2,
+}, pgShop)
+corner(gachaLbl, 8)
+mk("UIStroke", { Color = BORDER, Thickness = 1, Transparency = 0.55 }, gachaLbl)
+
+local gachaNotified = false
+
+local function formatGachaTime(sec)
+    sec = math.max(0, math.floor(sec))
+    local h = math.floor(sec / 3600)
+    local m = math.floor((sec % 3600) / 60)
+    local s = sec % 60
+    if F.Lang == "en" then
+        if h > 0 then return string.format("%dh %dm %ds", h, m, s) end
+        return string.format("%dm %ds", m, s)
+    end
+    if h > 0 then return string.format("%d gio %d phut %d giay", h, m, s) end
+    return string.format("%d phut %d giay", m, s)
+end
+
+local function parseCooldownSeconds(...)
+    local args = { ... }
+    for _, v in ipairs(args) do
+        if type(v) == "number" then
+            if v > 1700000000 then
+                local diff = v - os.time()
+                if diff > 0 and diff <= 7200 then return diff end
+            elseif v > 0 and v <= 7200 then
+                return v
+            end
+        elseif type(v) == "string" and v ~= "" then
+            local low = v:lower()
+            local hh, mm, ss = low:match("(%d+):(%d+):(%d+)")
+            if hh and mm and ss then
+                return tonumber(hh) * 3600 + tonumber(mm) * 60 + tonumber(ss)
+            end
+            local m2, s2 = low:match("(%d+):(%d+)")
+            if m2 and s2 then
+                return tonumber(m2) * 60 + tonumber(s2)
+            end
+            local h = tonumber(low:match("(%d+)%s*h") or low:match("(%d+)%s*hour") or low:match("(%d+)%s*giờ") or low:match("(%d+)%s*gio")) or 0
+            local m = tonumber(low:match("(%d+)%s*m") or low:match("(%d+)%s*min") or low:match("(%d+)%s*phút") or low:match("(%d+)%s*phut")) or 0
+            local s = tonumber(low:match("(%d+)%s*s") or low:match("(%d+)%s*sec") or low:match("(%d+)%s*giây") or low:match("(%d+)%s*giay")) or 0
+            local total = h * 3600 + m * 60 + s
+            if total > 0 and total <= 7200 then return total end
+        end
+    end
+    return nil
+end
+
+local function snapshotFruits()
+    local set = {}
+    for _, src in ipairs({ char(), plr:FindFirstChild("Backpack") }) do
+        if src then
+            for _, t in ipairs(src:GetChildren()) do
+                if isToolKind(t, "Blox Fruit") then
+                    set[t] = t.Name
+                end
+            end
+        end
+    end
+    return set
+end
+
+local function findNewFruit(before)
+    for _, src in ipairs({ char(), plr:FindFirstChild("Backpack") }) do
+        if src then
+            for _, t in ipairs(src:GetChildren()) do
+                if isToolKind(t, "Blox Fruit") and not before[t] then
+                    return t
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function updateGachaLabel()
+    if not gachaLbl then return end
+    local rem = (F.GachaReadyUnix or 0) - os.time()
+    if rem > 0 then
+        gachaLbl.Text = (F.Lang == "en" and "Gacha Ready In: " or "Random Fruit sau: ") .. formatGachaTime(rem)
+        gachaLbl.TextColor3 = Color3.fromRGB(255, 200, 90)
+    else
+        gachaLbl.Text = (F.Lang == "en" and "Gacha: Ready to Roll!" or "Random Fruit: San sang quay!")
+        gachaLbl.TextColor3 = Color3.fromRGB(52, 232, 158)
+    end
+end
+bindLang(updateGachaLabel)
+
+local function checkGachaTime(silent)
+    local ok1, r1, r2, r3 = invokeMulti("Cousin", "CheckTime")
+    local rem = ok1 and parseCooldownSeconds(r1, r2, r3) or nil
+    if not rem then
+        local ok2, a1, a2, a3 = invokeMulti("Cousin", "Check")
+        rem = ok2 and parseCooldownSeconds(a1, a2, a3) or nil
+    end
+    if not rem then
+        local gRF = netRemote("RF/GachaNetworkRF")
+        if gRF and gRF:IsA("RemoteFunction") then
+            local ok3, g1, g2 = pcall(function() return gRF:InvokeServer("CheckTime") end)
+            rem = ok3 and parseCooldownSeconds(g1, g2) or nil
+        end
+    end
+
+    if rem and rem > 0 then
+        F.GachaReadyUnix = os.time() + math.floor(rem)
+        gachaNotified = false
+        updateGachaLabel()
+        if not silent then
+            toast((F.Lang == "en" and "Gacha ready in: " or "Con ") .. formatGachaTime(rem) .. (F.Lang == "en" and "" or " nua random duoc!"))
+        end
+        return rem
+    end
+
+    local cached = (F.GachaReadyUnix or 0) - os.time()
+    if cached > 0 then
+        updateGachaLabel()
+        if not silent then
+            toast((F.Lang == "en" and "Gacha ready in: " or "Con ") .. formatGachaTime(cached) .. (F.Lang == "en" and "" or " nua random duoc!"))
+        end
+        return cached
+    end
+
+    updateGachaLabel()
+    if not silent then
+        toast(F.Lang == "en" and "Gacha looks ready! Click Random Fruit." or "Co ve da den gio hoac bam Random Fruit de kiem tra!", "ok")
+    end
+    return 0
+end
+
+local function tryRollRemote(before)
+    local ok, r1, r2, r3 = invokeMulti("Cousin", "Buy")
+    task.wait(0.35)
+    local got = findNewFruit(before)
+    if got then return "got", got.Name, nil end
+
+    local rem = ok and parseCooldownSeconds(r1, r2, r3) or nil
+    if rem and rem > 0 then return "cooldown", rem, nil end
+
+    if r1 == true or r1 == 1 then
+        return "got", "Devil Fruit", nil
+    end
+
+    local msg = (type(r1) == "string" and r1 ~= "" and r1) or (type(r2) == "string" and r2 ~= "" and r2)
+    return "fail", msg or tostring(r1), nil
+end
+
+local function rollGacha()
+    local before = snapshotFruits()
+    local status, val = tryRollRemote(before)
+
+    if status == "fail" then
+        -- Neu dung xa Zioles (Blox Fruit Gacha), thu bay toi Zioles roi quay lai
+        local r = hrp()
+        local zPos = findNPCPos({ "Blox Fruit Gacha", "Zioles", "Dealer Cousin" }, Vector3.new(-5040, 315, -3030))
+        if r and (zPos - r.Position).Magnitude > 250 then
+            toast(F.Lang == "en" and "Flying to Zioles (Gacha NPC)..." or "Dang bay toi Zioles (Blox Fruit Gacha)...")
+            moveTo(zPos, F.FlySpeed, nil, 0)
+            local t0 = os.clock()
+            while not F.Stop and os.clock() - t0 < 75 do
+                local cr = hrp()
+                if not cr or (zPos - cr.Position).Magnitude <= 22 or not Move.active then break end
+                task.wait(0.2)
+            end
+            task.wait(0.25)
+            local cr = hrp()
+            if cr and (zPos - cr.Position).Magnitude <= 35 then
+                status, val = tryRollRemote(before)
+            end
+        end
+    end
+
+    if status == "got" then
+        F.GachaReadyUnix = os.time() + 7200
+        gachaNotified = false
+        updateGachaLabel()
+        safe(saveConfig)
+        toast((F.Lang == "en" and "Rolled: " or "Random ra: ") .. tostring(val) .. "!", "ok")
+        if F.HookFruit then hook("Random Fruit: " .. tostring(val)) end
+        return
+    end
+
+    if status == "cooldown" then
+        F.GachaReadyUnix = os.time() + math.floor(val)
+        gachaNotified = false
+        updateGachaLabel()
+        safe(saveConfig)
+        toast((F.Lang == "en" and "Cooldown: " or "Con ") .. formatGachaTime(val) .. (F.Lang == "en" and "" or " nua random duoc!"), "err")
+        return
+    end
+
+    -- Fallback: hoi lai thoi gian cooldown
+    local rem = checkGachaTime(true)
+    if rem and rem > 0 then
+        toast((F.Lang == "en" and "Cooldown: " or "Con ") .. formatGachaTime(rem) .. (F.Lang == "en" and "" or " nua random duoc!"), "err")
+    else
+        toast("Gacha: " .. tostring(val or "Khong du Beli / dung gan Zioles"), "err")
+    end
+end
+
 button(pgShop, "Random Fruit (Blox Fruit Gacha)", function()
-    invoke("Cousin", "Buy")
-    toast("Blox Fruit Gacha!", "ok")
-end, 2)
+    task.spawn(rollGacha)
+end, 3)
+button(pgShop, "Xem thoi gian Random Fruit", function()
+    task.spawn(checkGachaTime, false)
+end, 4)
+toggle(pgShop, "Bao khi den gio Random Fruit", "GachaNotify", nil, 5)
 button(pgShop, "Doi Xuong (Roll Bone)", function()
     invoke("Bones", "Buy", 1, 1)
     toast("Roll Bone!", "ok")
-end, 3)
-button(pgShop, "Mua Geppo (Nhay tren khong)", function() invoke("BuyHaki", "Geppo"); toast("Geppo!") end, 4)
-button(pgShop, "Mua Buso Haki (Vu trang)", function() invoke("BuyHaki", "Buso"); toast("Buso Haki!") end, 5)
-button(pgShop, "Mua Soru (Toc bien)", function() invoke("BuyHaki", "Soru"); toast("Soru!") end, 6)
-button(pgShop, "Mua Ken Haki (Quan sat)", function() invoke("KenTalk", "Buy"); toast("Ken Haki!") end, 7)
+end, 6)
+button(pgShop, "Mua Geppo (Nhay tren khong)", function() invoke("BuyHaki", "Geppo"); toast("Geppo!") end, 7)
+button(pgShop, "Mua Buso Haki (Vu trang)", function() invoke("BuyHaki", "Buso"); toast("Buso Haki!") end, 8)
+button(pgShop, "Mua Soru (Toc bien)", function() invoke("BuyHaki", "Soru"); toast("Soru!") end, 9)
+button(pgShop, "Mua Ken Haki (Quan sat)", function() invoke("KenTalk", "Buy"); toast("Ken Haki!") end, 10)
 button(pgShop, "Reset Stat (2500 Fragments)", function()
     task.spawn(function()
         invoke("BlackbeardReward", "Refund", "1")
         local res = invoke("BlackbeardReward", "Refund", "2")
         toast("Stat Refund: " .. tostring(res or "OK"), "ok")
     end)
-end, 8)
+end, 11)
 button(pgShop, "Doi Toc (3000 Fragments)", function()
     task.spawn(function()
         invoke("BlackbeardReward", "Reroll", "1")
         local res = invoke("BlackbeardReward", "Reroll", "2")
         toast("Race Reroll: " .. tostring(res or "OK"), "ok")
     end)
-end, 9)
+end, 12)
 
-header(pgShop, "VO THUAT (FIGHTING STYLE)", 10)
--- Map ten hien thi -> ten Tool / WeaponName attribute + remote mua/trang bi
+header(pgShop, "VO THUAT (FIGHTING STYLE)", 13)
+-- Map ten hien thi -> ten Tool (EN + VI) + WeaponName + NPC giao vien (Sea 3)
 local STYLES = {
-    { label = "Black Leg (Dark Step)",  tools = { "Dark Step", "Black Leg", "blackleg", "darkstep" },    cmd = "BuyBlackLeg" },
-    { label = "Electro (Electric)",     tools = { "Electric", "Electro", "electro" },                    cmd = "BuyElectro" },
-    { label = "Fishman (Water Kung Fu)",tools = { "Water Kung Fu", "Fishman", "waterkungfu" },           cmd = "BuyFishmanKarate" },
-    { label = "Dragon Claw (Breath)",   tools = { "Dragon Breath", "Dragon Claw", "dragonclaw", "dragonbreath" }, bb = "DragonClaw" },
-    { label = "Superhuman",             tools = { "Superhuman", "superhuman" },                          cmd = "BuySuperhuman" },
-    { label = "Death Step",             tools = { "Death Step", "deathstep" },                           cmd = "BuyDeathStep" },
-    { label = "Sharkman Karate",        tools = { "Sharkman Karate", "sharkmankarate" },                 cmd = "BuySharkmanKarate", rf = "RF/SharkmanMaster" },
-    { label = "Electric Claw",          tools = { "Electric Claw", "electricclaw" },                     cmd = "BuyElectricClaw", startArg = "Start" },
-    { label = "Dragon Talon",           tools = { "Dragon Talon", "dragontalon" },                       cmd = "BuyDragonTalon" },
-    { label = "Godhuman",               tools = { "Godhuman", "godhuman" },                              cmd = "BuyGodhuman" },
-    { label = "Sanguine Art",           tools = { "Sanguine Art", "sanguineart" },                       cmd = "BuySanguineArt" },
+    { label = "Black Leg (Dark Step)",   tools = { "Dark Step", "Black Leg", "Cước Hắc Ám", "cuoc hac am", "blackleg", "darkstep" }, cmd = "BuyBlackLeg", npcs = { "Dark Step Teacher" }, pos = Vector3.new(-5035, 315, -2980) },
+    { label = "Electro (Electric)",      tools = { "Electric", "Electro", "Điện", "electro" }, cmd = "BuyElectro", npcs = { "Mad Scientist" }, pos = Vector3.new(-5035, 315, -2980) },
+    { label = "Fishman (Water Kung Fu)", tools = { "Water Kung Fu", "Fishman", "Karate Người Cá", "karate nguoi ca", "waterkungfu", "fishmankarate" }, cmd = "BuyFishmanKarate", npcs = { "Water Kung Fu Teacher" }, pos = Vector3.new(-5035, 315, -2980) },
+    { label = "Dragon Claw (Breath)",    tools = { "Dragon Breath", "Dragon Claw", "Hơi thở Rồng", "Hơi Thở Rồng", "hoi tho rong", "dragonclaw", "dragonbreath" }, bb = "DragonClaw", npcs = { "Sabi" }, pos = Vector3.new(-4980, 315, -3010) },
+    { label = "Superhuman",              tools = { "Superhuman", "Siêu Nhân", "sieu nhan", "superhuman" }, cmd = "BuySuperhuman", npcs = { "Martial Arts Master" }, pos = Vector3.new(-5035, 315, -2980) },
+    { label = "Death Step",              tools = { "Death Step", "Tử Cước", "tu cuoc", "deathstep" }, cmd = "BuyDeathStep", npcs = { "Phoeyu" }, pos = Vector3.new(-5005, 315, -2990) },
+    { label = "Sharkman Karate",         tools = { "Sharkman Karate", "Karate Cá Mập", "karate ca map", "sharkmankarate" }, cmd = "BuySharkmanKarate", rf = "RF/SharkmanMaster", npcs = { "Sharkman Teacher" }, pos = Vector3.new(-5035, 315, -2980) },
+    { label = "Electric Claw",           tools = { "Electric Claw", "Điện Trảo", "dien trao", "electricclaw" }, cmd = "BuyElectricClaw", startArg = "Start", npcs = { "Previous Hero" }, pos = Vector3.new(-12521, 333, -7481) },
+    { label = "Dragon Talon",            tools = { "Dragon Talon", "Hỏa Long Quyền", "Vuốt Rồng", "hoa long quyen", "dragontalon" }, cmd = "BuyDragonTalon", npcs = { "Uzoth" }, pos = Vector3.new(5670, 1045, -638) },
+    { label = "Godhuman",                tools = { "Godhuman", "Thần Quyền", "than quyen", "godhuman" }, cmd = "BuyGodhuman", npcs = { "Ancient Monk" }, pos = Vector3.new(-12550, 338, -7500) },
+    { label = "Sanguine Art",            tools = { "Sanguine Art", "Huyết Thuật", "huyet thuat", "sanguineart" }, cmd = "BuySanguineArt", npcs = { "Shafi" }, pos = Vector3.new(-16518, 10, 1045) },
 }
+
+local function tryInvokeStyle(st, checkSwitched)
+    local res1, res2 = nil, nil
+    if st.bb then
+        res1 = invoke("BlackbeardReward", st.bb, "1")
+        res2 = invoke("BlackbeardReward", st.bb, "2")
+        return res1, res2
+    end
+    res1 = invoke(st.cmd)
+    task.wait(0.22)
+    if not checkSwitched() then
+        local chk = invoke(st.cmd, true)
+        task.wait(0.1)
+        res2 = invoke(st.cmd)
+        if res2 == nil then res2 = chk end
+    end
+    if st.startArg and not checkSwitched() then
+        invoke(st.cmd, st.startArg)
+        task.wait(0.1)
+        invoke(st.cmd)
+    end
+    if st.rf and not checkSwitched() then
+        local rf = netRemote(st.rf)
+        if rf then
+            safe(function() rf:InvokeServer("Learn") end)
+            safe(function() rf:InvokeServer("Equip") end)
+            safe(function() rf:InvokeServer("Buy") end)
+        end
+    end
+    return res1, res2
+end
 
 local function buyOrEquipStyle(st)
     -- 1. Neu dang co san trong tui/tren tay -> cam len ngay
@@ -3057,44 +3517,38 @@ local function buyOrEquipStyle(st)
         return nil
     end
 
-    local res1, res2 = nil, nil
-    if st.bb then
-        res1 = invoke("BlackbeardReward", st.bb, "1")
-        res2 = invoke("BlackbeardReward", st.bb, "2")
-    else
-        -- Thu 1: goi truc tiep
-        res1 = invoke(st.cmd)
-        task.wait(0.22)
-        -- Thu 2: quy trinh 2 buoc (true -> mua/trang bi)
-        if not checkSwitched() then
-            local chk = invoke(st.cmd, true)
-            task.wait(0.1)
-            res2 = invoke(st.cmd)
-            if res2 == nil then res2 = chk end
-        end
-        -- Thu 3: startArg (Electric Claw) / "Buy"
-        if st.startArg and not checkSwitched() then
-            invoke(st.cmd, st.startArg)
-            task.wait(0.1)
-            invoke(st.cmd)
-        end
-        -- Thu 4: SharkmanMaster RF (ban update moi)
-        if st.rf and not checkSwitched() then
-            local rf = netRemote(st.rf)
-            if rf then
-                safe(function() rf:InvokeServer("Learn") end)
-                safe(function() rf:InvokeServer("Equip") end)
-                safe(function() rf:InvokeServer("Buy") end)
-            end
-        end
-    end
-
-    -- Cho toi da 1.0s de Backpack cap nhat tool moi
+    local res1, res2 = tryInvokeStyle(st, checkSwitched)
     local got = nil
-    for _ = 1, 10 do
+    for _ = 1, 5 do
         got = checkSwitched()
         if got then break end
         task.wait(0.1)
+    end
+
+    -- 2. Neu server tu choi doi tu xa -> tu bay toi NPC vo thuat roi doi lai
+    if not got and st.npcs then
+        local r = hrp()
+        local npcPos = findNPCPos(st.npcs, st.pos)
+        if r and npcPos and (npcPos - r.Position).Magnitude > 30 then
+            toast((F.Lang == "en" and "Flying to NPC for " or "Dang bay toi NPC ") .. st.label .. "...")
+            moveTo(npcPos, F.FlySpeed, nil, 0)
+            local t0 = os.clock()
+            while not F.Stop and os.clock() - t0 < 75 do
+                local cr = hrp()
+                if not cr or (npcPos - cr.Position).Magnitude <= 22 or not Move.active then break end
+                task.wait(0.2)
+            end
+            task.wait(0.25)
+            local cr = hrp()
+            if cr and (npcPos - cr.Position).Magnitude <= 35 then
+                res1, res2 = tryInvokeStyle(st, checkSwitched)
+                for _ = 1, 10 do
+                    got = checkSwitched()
+                    if got then break end
+                    task.wait(0.1)
+                end
+            end
+        end
     end
 
     if got then
@@ -3108,32 +3562,29 @@ local function buyOrEquipStyle(st)
         or (type(res1) == "string" and res1 ~= "" and res1)
         or tostring(res2 ~= nil and res2 or res1)
     safe(function() print("[PulseX Shop]", st.label, "res1=", res1, "res2=", res2) end)
-    if raw == "0" then
-        toast(st.label .. (F.Lang == "en" and ": Server returned 0 (try NPC below)" or ": Server tu choi (0) - thu bay toi NPC"), "err")
-    else
-        toast(st.label .. " -> " .. raw, "err")
-    end
+    toast(st.label .. " -> " .. raw, "err")
 end
 
 for i, st in ipairs(STYLES) do
     button(pgShop, st.label, function()
         task.spawn(buyOrEquipStyle, st)
-    end, 10 + i)
+    end, 13 + i)
 end
 
-header(pgShop, "NPC VO THUAT (SEA 3)", 25)
+header(pgShop, "NPC VO THUAT (SEA 3)", 28)
 local STYLE_NPCS = {
-    { "NPC Vo (Castle on the Sea)", Vector3.new(-5000, 315, -3000) },
-    { "Uzoth (Dragon Talon - Haunted)", Vector3.new(-9530, 175, 6080) },
-    { "Godhuman / Electric Claw (Turtle)", Vector3.new(-12550, 338, -7500) },
-    { "Shafi (Sanguine Art - Tiki)", Vector3.new(-16515, 35, -190) },
+    { "NPC Vo (Castle on the Sea)", { "Martial Arts Master", "Dark Step Teacher" }, Vector3.new(-5035, 315, -2980) },
+    { "Uzoth (Dragon Talon - Hydra)", { "Uzoth" }, Vector3.new(5670, 1045, -638) },
+    { "Godhuman / Electric Claw (Turtle)", { "Ancient Monk", "Previous Hero" }, Vector3.new(-12550, 338, -7500) },
+    { "Shafi (Sanguine Art - Tiki)", { "Shafi" }, Vector3.new(-16518, 10, 1045) },
 }
 for i, npc in ipairs(STYLE_NPCS) do
     button(pgShop, npc[1], function()
-        moveTo(npc[2], F.FlySpeed, nil, 0)
+        local pos = findNPCPos(npc[2], npc[3])
+        moveTo(pos, F.FlySpeed, nil, 0)
         setAction((F.Lang == "en" and "Flying to " or "Bay toi ") .. npc[1])
         toast((F.Lang == "en" and "Flying to " or "Bay toi ") .. npc[1])
-    end, 25 + i)
+    end, 28 + i)
 end
 
 -- ---------- CONFIG ----------
@@ -3176,7 +3627,7 @@ toggle(pgCfg, "Bao khi nhan vat chet", "HookDeath", nil, 8)
 toggle(pgCfg, "Bao khi len level", "HookLevel", nil, 9)
 button(pgCfg, "Gui thu webhook", function()
     if not F.HookURL or F.HookURL == "" then toast("Chua co URL webhook"); return end
-    hook("Test webhook tu PulseX v4.4", true)
+    hook("Test webhook tu PulseX v4.5", true)
     toast("Da gui thu (khong thay gi = executor chan POST)")
 end, 10)
 note(pgCfg, "Webhook can executor ho tro request / http_request. Velocity PC co the chan POST, luc do se khong thay tin nhan nao.", 11)
@@ -3321,12 +3772,23 @@ safe(function()
 end)
 
 --====================== RENDERSTEPPED & STEPPED (movement + noclip) ======================
-safe(function()
-    RS.RenderStepped:Connect(function(dt)
+-- Chay o RenderPriority.Character (truoc Camera update = 200) -> camera bam theo muot 0 giat
+safe(function() RS:UnbindFromRenderStep("PulseX_Move") end)
+local boundOK = safe(function()
+    RS:BindToRenderStep("PulseX_Move", Enum.RenderPriority.Character.Value, function(dt)
         if F.Stop then return end
         safe(stepMove, dt)
     end)
+    return true
 end)
+if not boundOK then
+    safe(function()
+        RS.Heartbeat:Connect(function(dt)
+            if F.Stop then return end
+            safe(stepMove, dt)
+        end)
+    end)
+end
 
 safe(function()
     RS.Stepped:Connect(function()
@@ -3368,7 +3830,16 @@ local function farmWant()
         return cq and cq[2] or ""
     end
     if m == "Level" then
+        if hasQuest() then
+            local q = questMobFromUI()
+            if q then return q end
+        end
         local cq = currentQuest()
+        local lvl = safe(function() return plr.Data.Level.Value end) or 0
+        if not F.Quest and tostring(F.QuestOverride or "") == "" and lvl >= 2750 then
+            local hi = bestSpawnMobForLevel(lvl)
+            if hi then return hi end
+        end
         return cq and cq[2] or ""
     end
     return ""
@@ -3379,9 +3850,11 @@ local questTick = 0
 local function handleQuest(r)
     if hasQuest() then return false end
     if os.clock() - questTick < 3 then return false end
-    if questNPCPos and (questNPCPos - r.Position).Magnitude > 25 then
+    local cq = currentQuest()
+    local npcPos = resolveQuestNPCPos(cq) or questNPCPos
+    if npcPos and (npcPos - r.Position).Magnitude > 25 then
         clearHold()
-        if not Move.target then moveTo(questNPCPos, F.FlySpeed) end
+        if not Move.target then moveTo(npcPos, F.FlySpeed) end
         setAction("Het quest - bay ve NPC quest")
         return true
     end
@@ -3398,12 +3871,14 @@ local function farmStep(r)
     end
 
     local want = farmWant()
+    local cq = currentQuest()
     local rng = (want ~= "") and math.max(F.Range, 3000) or F.Range
     local part, model = nearestMob(rng, want)
 
     if not part then
         clearHold()
-        local sp = spawnPointFor(want)
+        if enterSubmergedIfNeeded(r, want) then return end
+        local sp = spawnPointFor(want) or (cq and spawnPointFor(cq[2]))
         if sp and not Move.target then
             moveTo(sp.Position, F.FlySpeed, nil, F.Height)
             setAction("Bay toi bai quai: " .. want)
@@ -3666,9 +4141,17 @@ task.spawn(function()
                 end
             end
 
-            -- STATUS (moi ~0.5s)
+            -- STATUS & GACHA TIMER (moi ~0.5s)
             statusTick = statusTick + 1
             if statusTick % 5 == 0 then
+                updateGachaLabel()
+                if F.GachaNotify and (F.GachaReadyUnix or 0) > 0 and os.time() >= F.GachaReadyUnix and not gachaNotified then
+                    gachaNotified = true
+                    F.GachaReadyUnix = 0
+                    updateGachaLabel()
+                    toast(F.Lang == "en" and "Blox Fruit Gacha is READY!" or "Den gio Random Fruit roi!", "ok")
+                    if F.HookFruit then hook("Blox Fruit Gacha is READY!") end
+                end
                 local lvl  = statValue("Level")
                 if F.HookLevel and lvl and lastLvl and tonumber(lvl) and tonumber(lastLvl)
                    and tonumber(lvl) > tonumber(lastLvl) then
@@ -3789,7 +4272,7 @@ local function playIntro()
         Position = UDim2.new(0, 0, 0, 86),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "BLOX FRUITS  •  v4.4",
+        Text = "BLOX FRUITS  •  v4.5",
         TextColor3 = ACCENT,
         TextTransparency = 1,
         TextSize = 10,
@@ -3862,9 +4345,11 @@ local function playIntro()
 end
 
 --====================== START ======================
-setAction("PulseX v4.4")
+setAction("PulseX v4.5")
 task.spawn(function()
     safe(playIntro)
-    toast(F.Lang == "en" and "PulseX v4.4 - Ready!" or "PulseX v4.4 - San sang!", "ok")
+    toast(F.Lang == "en" and "PulseX v4.5 - Ready!" or "PulseX v4.5 - San sang!", "ok")
+    task.wait(1)
+    safe(checkGachaTime, true)
 end)
-safe(function() print("[PulseX] v4.4 loaded OK") end)
+safe(function() print("[PulseX] v4.5 loaded OK") end)
