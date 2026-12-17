@@ -1,6 +1,6 @@
 --[[
 =====================================================================
-    PulseX  v3.3   |   Blox Fruits        (17/12/2026)
+    PulseX  v4.0   |   Blox Fruits        (17/12/2026)
     ---------------------------------------------------------------
     - Khong Rayfield / khong Drawing / khong loadstring
     - Chay: Velocity (PC), Delta, Fluxus, Arceus X, CodeX, Hydrogen
@@ -15,6 +15,38 @@
       * Fix: quest chi nhan lai khi doi level (khong spam remote)
       * Fix: tu tat farm khi HP thap (tab Sea) de khoi chet
       * Fix: ESP chi refresh khi co bat, do lag hon
+
+    v4.0 them so voi 3.5:
+      * SONG NGU (Tieng Viet / English): nut VI/EN ngay thanh tieu de, doi ngon ngu toan bo UI tuc thi
+      * HIEU UNG MO SCRIPT & THONG BAO MOI:
+        - Intro PulseX 3 vong song xung kich + dong trang thai khoi dong + thanh nang luong gradient
+        - Toast thong bao co tieu de PULSEX + thanh dem nguoc thoi gian duoi day
+      * THEM TELEPORT DAO (Sea 3) & TAB SHOP (mua nhanh ky nang, Gacha, Roll Bone, Reset Stat, Doi Toc)
+
+    v3.5 them so voi 3.4:
+      * HIEU UNG KHOI DONG PULSEX (Intro Splash):
+        - vong song xung kich (Pulse Rings) bung tu tam + logo PX neon + thanh tai gradient -> mo cua so chinh bang hieu ung zoom muot
+      * UI MOI (Neon Cyber-Glass PulseX):
+        - bang mau Obsidian + Electric Cyan / Neon Violet, vien cua so gradient xoay nhe lien tuc
+        - cong tac gat truot (Sliding Switch) muot thay cho nut BAT/TAT cu
+        - nut bam co hover + hieu ung nhan, o nhap tu phat sang vien khi focus
+        - tab dang chon co thanh chi bao neon, status bar co cham nhip dap (Pulse Dot)
+        - toast truot tu phai vao, nut noi PX keo tha duoc + hieu ung an/hien cua so muot
+
+    v3.4 fix so voi 3.3:
+      * LOI BAY TOC DO DEU (xa hay gan cung 1 toc do, khong bi tele nguoc):
+        - bo kẹp thoi gian tween 6s (ban cu bay xa bi tang toc len >1000 studs/s -> anti-cheat keo nguoc)
+        - di chuyen theo buoc deu moi frame (step = speed * min(dt, 0.05)), gioi han an toan 100-350 studs/s
+        - tu bat NoClip lien tuc (RunService.Stepped) khi dang bay/farm/chest -> khong dam tuong bi day nguoc
+      * FIX LUM RUONG (CHEST):
+        - dung CollectionService("_ChestTagged") + ChestModels thay vi GetDescendants (het lag, het bat nham do trang tri / ruong da mo)
+        - bay thang vao tam ruong (khong cong +4 Y, khong dung cach 10 studs) + cham vat ly + firetouchinterest + prompt
+        - tu bo qua ruong loi / da thu (chestCooldown) de chuyen sang ruong tiep theo, khong dung im khi list[1] bi blacklist
+        - fix don vi ChestDelay (mac dinh 0.4s) va hien thi dung format tren stepper
+      * FIX CHI TIET KHAC:
+        - tat Chest / Fruit / Boss / Raid / Sea / PvP la dung bay ngay
+        - uu tien di chuyen khong de Fruit / Raid / Sea / PvP gianh nhau voi Farm / Boss / Dodge
+        - nearestMob / findChests / findFruits / findBoss tu bo qua muc tieu dang bi blacklist
 
     v3.3 them / fix so voi 3.2:
       * FARM CO CHE DO: Quai gan nhat / Theo ten / Theo Quest / Theo Level / Mastery
@@ -59,6 +91,7 @@
 
 --====================== STATE ======================
 local F = {
+    Lang        = "vi",       -- "vi" | "en"
     -- farm
     Farm        = false,
     Attack      = false,
@@ -81,14 +114,14 @@ local F = {
     JumpOn      = false,
     -- chest / fruit
     Chest       = false,
-    ChestDelay  = 0.4,
+    ChestDelay  = 8,          -- x0.05s = 0.4s
     Fruit       = false,
     FruitRange  = 4000,
     -- quest / stat
     Quest       = false,
     StatAuto    = false,
     -- moving
-    FlySpeed    = 320,
+    FlySpeed    = 300,        -- an toan 100..350 studs/s (deu ca xa lan gan)
     TPMode      = "fly",      -- "fly" | "instant"
     Fly         = false,      -- bay tu do
     -- esp
@@ -145,6 +178,7 @@ local VU         = game:GetService("VirtualUser")
 local TP         = game:GetService("TeleportService")
 local VIM        = game:GetService("VirtualInputManager")
 local RServ      = game:GetService("ReplicatedStorage")
+local CollS      = game:GetService("CollectionService")
 
 local plr = Players.LocalPlayer
 
@@ -182,18 +216,161 @@ if not sg.Parent then
 end
 if getgenv then getgenv().PulseX_Gui = sg end
 
---====================== COLORS ======================
-local BG      = Color3.fromRGB(20, 20, 28)
-local BG2     = Color3.fromRGB(29, 29, 41)
-local BG3     = Color3.fromRGB(40, 40, 56)
-local ACCENT  = Color3.fromRGB(0, 220, 210)
-local ACCENT2 = Color3.fromRGB(130, 100, 255)
-local TXT     = Color3.fromRGB(233, 233, 246)
-local MUTED   = Color3.fromRGB(150, 150, 172)
-local OFF     = Color3.fromRGB(68, 68, 88)
-local RED     = Color3.fromRGB(210, 75, 88)
+--====================== COLORS (PulseX Neon) ======================
+local BG      = Color3.fromRGB(11, 13, 20)
+local BG2     = Color3.fromRGB(18, 22, 34)
+local BG3     = Color3.fromRGB(28, 34, 52)
+local HOVER   = Color3.fromRGB(36, 44, 68)
+local BORDER  = Color3.fromRGB(45, 54, 82)
+local ACCENT  = Color3.fromRGB(0, 240, 255)
+local ACCENT2 = Color3.fromRGB(145, 95, 255)
+local TXT     = Color3.fromRGB(240, 244, 255)
+local MUTED   = Color3.fromRGB(138, 148, 178)
+local OFF     = Color3.fromRGB(46, 52, 74)
+local RED     = Color3.fromRGB(235, 72, 96)
 
---====================== HELPERS ======================
+--====================== BILINGUAL (VI / EN) ======================
+local EN_MAP = {
+    -- Tabs
+    ["FARM"] = "FARM", ["CHEST"] = "CHEST", ["BAY / TP"] = "TELEPORT",
+    ["ESP"] = "ESP", ["MISC"] = "MISC", ["RAID"] = "RAID",
+    ["SEA EVENT"] = "SEA EVENT", ["PVP"] = "PVP", ["STATUS"] = "STATUS",
+    ["BOSS"] = "BOSS", ["SHOP"] = "SHOP", ["CONFIG"] = "SETTINGS",
+    -- Headers
+    ["AUTO FARM"] = "AUTO FARM", ["CAI DAT FARM"] = "FARM SETTINGS",
+    ["MASTERY"] = "MASTERY FARM", ["QUEST"] = "QUEST SYSTEM", ["KHAC"] = "OTHER",
+    ["DEVIL FRUIT"] = "DEVIL FRUIT", ["BAY TOI"] = "FLY TO",
+    ["TELEPORT DAO (SEA 3)"] = "ISLAND TELEPORT (SEA 3)",
+    ["CAI DAT BAY"] = "FLIGHT SETTINGS", ["HIGHLIGHT"] = "ESP OVERLAY",
+    ["NHAN VAT"] = "CHARACTER & VISUAL", ["SERVER"] = "SERVER",
+    ["TAT SCRIPT"] = "TERMINATE", ["AUTO RAID"] = "AUTO RAID",
+    ["THAO TAC"] = "ACTIONS", ["SEA BEAST"] = "SEA EVENTS",
+    ["AN TOAN"] = "SAFETY", ["AUTO PVP"] = "AUTO PVP",
+    ["HANH DONG"] = "ACTIONS", ["THONG TIN"] = "ACCOUNT STATUS",
+    ["AUTO BOSS"] = "AUTO BOSS", ["LUU / TAI CAU HINH"] = "LANGUAGE & CONFIG",
+    ["WEBHOOK DISCORD"] = "DISCORD WEBHOOK",
+    ["KY NANG & TIEN ICH"] = "ABILITIES & UTILITIES",
+    ["VO THUAT (FIGHTING STYLE)"] = "FIGHTING STYLES",
+    -- Toggles & Buttons
+    ["Auto Farm"] = "Auto Farm",
+    ["Fast Attack (RegisterHit)"] = "Fast Attack (RegisterHit)",
+    ["Bring Mob (gom quai)"] = "Bring Mob (Group Mobs)",
+    ["Auto Skill khi danh"] = "Auto Skill while Farming",
+    ["Auto Attack (danh tai cho)"] = "Auto Attack (Stationary)",
+    ["Auto Buso Haki"] = "Auto Buso Haki",
+    ["Auto tang stat"] = "Auto Add Stats",
+    ["Tu nhan quest (Quest / Level)"] = "Auto Accept Quest (Quest / Level)",
+    ["Nhan quest ngay (dung gan NPC)"] = "Accept Quest Now (near NPC)",
+    ["Ghi vi tri NPC quest = vi tri dang dung"] = "Save Current Pos as Quest NPC",
+    ["Toi quai gan nhat"] = "Fly to Nearest Mob",
+    ["Auto nhat chest"] = "Auto Collect Chests",
+    ["Toi chest gan nhat"] = "Fly to Nearest Chest",
+    ["Dem so chest"] = "Count Available Chests",
+    ["Auto nhat Devil Fruit"] = "Auto Collect Devil Fruits",
+    ["Toi fruit gan nhat"] = "Fly to Nearest Fruit",
+    ["Toi player gan nhat"] = "Fly to Nearest Player",
+    ["Ve Spawn"] = "Fly to Spawn",
+    ["Bay tu do (WASD + Space/Ctrl)"] = "Free Fly (WASD + Space/Ctrl)",
+    ["Dung bay / dung di chuyen"] = "Stop Moving Immediately",
+    ["ESP Player (xanh duong)"] = "Player ESP (Blue)",
+    ["ESP Quai (do)"] = "Mob ESP (Red)",
+    ["ESP Chest (vang)"] = "Chest ESP (Gold)",
+    ["ESP Fruit (xanh la)"] = "Devil Fruit ESP (Green)",
+    ["ESP Boss (tim)"] = "Boss ESP (Purple)",
+    ["Hien khoang cach tren dau"] = "Show Name & Distance",
+    ["Xoa het ESP"] = "Clear All ESP",
+    ["Ap WalkSpeed tuy chinh"] = "Enable Custom WalkSpeed",
+    ["Ap JumpPower tuy chinh"] = "Enable Custom JumpPower",
+    ["NoClip (xuyen tuong)"] = "NoClip (Walk Through Walls)",
+    ["Anti AFK"] = "Anti-AFK",
+    ["Fullbright (sang map)"] = "Fullbright",
+    ["Low CPU (may yeu, do giat)"] = "Low CPU Mode (FPS Boost)",
+    ["Bat / tat Buso Haki"] = "Toggle Buso Haki",
+    ["Rejoin server"] = "Rejoin Server",
+    ["Copy JobID"] = "Copy JobID",
+    ["STOP PulseX"] = "STOP & CLOSE PulseX",
+    ["Auto vao raid (tu start)"] = "Auto Start Raid",
+    ["Auto danh quai trong raid"] = "Auto Kill Raid Mobs",
+    ["Mua chip raid"] = "Buy Raid Chip",
+    ["Start Raid"] = "Start Raid",
+    ["Leave Raid"] = "Leave Raid",
+    ["Kiem tra dang trong raid"] = "Check Raid Status",
+    ["Liet ke raid co san"] = "List Available Raids",
+    ["Auto danh Sea Beast"] = "Auto Kill Sea Beast",
+    ["Toi Sea Beast gan nhat"] = "Fly to Nearest Sea Beast",
+    ["Quet Sea Beast quanh day"] = "Scan Nearby Sea Beasts",
+    ["Auto ne khi HP thap"] = "Auto Dodge on Low HP",
+    ["Auto danh player gan nhat"] = "Auto Attack Nearest Player",
+    ["TP sau lung truoc khi danh"] = "Stay Behind Target",
+    ["TP sau lung player gan nhat"] = "TP Behind Nearest Player",
+    ["Reset nhan vat"] = "Reset Character",
+    ["Server hop (doi server)"] = "Server Hop",
+    ["Rejoin server hien tai"] = "Rejoin Current Server",
+    ["Auto tim + danh boss"] = "Auto Find & Kill Boss",
+    ["Toi boss gan nhat"] = "Fly to Nearest Boss",
+    ["Quet boss quanh day"] = "Scan Nearby Bosses",
+    ["Luu cau hinh hien tai"] = "Save Current Config",
+    ["Tai cau hinh da luu"] = "Load Saved Config",
+    ["Xoa cau hinh da luu"] = "Delete Saved Config",
+    ["Bao khi nhat duoc Devil Fruit"] = "Notify on Devil Fruit Pickup",
+    ["Bao khi nhan vat chet"] = "Notify on Character Death",
+    ["Bao khi len level"] = "Notify on Level Up",
+    ["Gui thu webhook"] = "Send Test Webhook",
+    ["Random Fruit (Blox Fruit Gacha)"] = "Random Fruit (Blox Fruit Gacha)",
+    ["Doi Xuong (Roll Bone)"] = "Roll Bones (Random Surprise)",
+    ["Mua Geppo (Nhay tren khong)"] = "Buy Air Jump (Geppo)",
+    ["Mua Buso Haki (Vu trang)"] = "Buy Aura (Buso Haki)",
+    ["Mua Soru (Toc bien)"] = "Buy Flash Step (Soru)",
+    ["Mua Ken Haki (Quan sat)"] = "Buy Instinct (Ken Haki)",
+    ["Reset Stat (2500 Fragments)"] = "Stat Refund (2500 Fragments)",
+    ["Doi Toc (3000 Fragments)"] = "Race Reroll (3000 Fragments)",
+    -- Steppers & TextBoxes
+    ["Khoang cach tim quai"] = "Mob Search Range",
+    ["Do cao tren dau quai"] = "Hover Height Above Mob",
+    ["Ban kinh gom quai"] = "Bring Mob Radius",
+    ["Khoang cach danh (raid/sea/boss)"] = "Attack Distance (Raid/Sea/Boss)",
+    ["Xa skill khi quai con (% HP)"] = "Use Skills Below (% HP)",
+    ["Delay moi chest (giay)"] = "Delay Per Chest",
+    ["Ban kinh tim fruit"] = "Fruit Search Range",
+    ["Toc do bay (an toan)"] = "Flight Speed (Safe)",
+    ["Ban kinh tim"] = "Search Range",
+    ["HP % de ne"] = "Dodge HP (%)",
+    ["Ban kinh"] = "PvP Range",
+    ["Ban kinh tim boss"] = "Boss Search Range",
+    ["Loc ten quai (de trong = moi quai)"] = "Filter mob name (empty = all)",
+    ["Phim skill (vd: ZXCV, ZX, ZXCVF)"] = "Skill keys (e.g. ZXCV, ZXCVF)",
+    ["Quest tuy chinh: TenQuest,So,TenQuai"] = "Custom Quest: QuestName,Num,MobName",
+    ["Ten boss (cach nhau dau phay, de trong = mac dinh)"] = "Boss names (comma-separated, empty = default)",
+    ["Dan URL webhook Discord vao day"] = "Paste Discord Webhook URL here",
+    -- Cycle labels / values
+    ["Che do"] = "Farm Mode",
+    ["Vu khi danh"] = "Main Weapon",
+    ["Vu khi ket lieu"] = "Finisher Weapon",
+    ["Quai gan nhat"] = "Nearest Mob",
+    ["Theo ten quai"] = "By Mob Name",
+    ["Theo Quest"] = "Active Quest",
+    ["Theo Level"] = "Auto Level",
+    ["Farm Mastery"] = "Mastery Farm",
+    ["San sang"] = "Ready",
+}
+
+local function tr(s)
+    if F.Lang == "en" then
+        return EN_MAP[s] or s
+    end
+    return s
+end
+
+local langHooks = {}
+local function bindLang(fn)
+    langHooks[#langHooks + 1] = fn
+    safe(fn)
+end
+local function refreshLang()
+    for _, fn in ipairs(langHooks) do safe(fn) end
+end
+
+--====================== UI HELPERS ======================
 local function mk(class, props, parent)
     local o = Instance.new(class)
     if props then
@@ -207,21 +384,64 @@ local function corner(obj, r)
     mk("UICorner", { CornerRadius = UDim.new(0, r or 6) }, obj)
 end
 
+local function pulseGrad(parent, rot)
+    return mk("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, ACCENT),
+            ColorSequenceKeypoint.new(0.5, ACCENT2),
+            ColorSequenceKeypoint.new(1, ACCENT),
+        }),
+        Rotation = rot or 45,
+    }, parent)
+end
+
+local function tw(obj, dur, props, style, dir)
+    local t = TS:Create(
+        obj,
+        TweenInfo.new(dur or 0.2, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out),
+        props
+    )
+    t:Play()
+    return t
+end
+
 --====================== WINDOW ======================
 local Main = mk("Frame", {
     BackgroundColor3 = BG,
     BorderSizePixel = 0,
-    Position = UDim2.new(0, 70, 0, 60),
-    Size = UDim2.new(0, 500, 0, 330),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.new(0.5, 0, 0.5, 0),
+    Size = UDim2.new(0, 540, 0, 360),
     ClipsDescendants = true,
+    Visible = false,
 }, sg)
-corner(Main, 10)
-mk("UIStroke", { Color = ACCENT, Thickness = 1.2, Transparency = 0.45 }, Main)
+corner(Main, 12)
+local MainStroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.6, Transparency = 0.2 }, Main)
+local MainGrad = pulseGrad(MainStroke, 0)
 
+-- nen glow nhe o goc tren cua so
+local BgGlow = mk("Frame", {
+    BackgroundColor3 = Color3.new(1, 1, 1),
+    BackgroundTransparency = 0.94,
+    Size = UDim2.new(1, 0, 0, 120),
+    BorderSizePixel = 0,
+    ZIndex = 0,
+}, Main)
+mk("UIGradient", {
+    Color = ColorSequence.new(ACCENT, ACCENT2),
+    Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0),
+        NumberSequenceKeypoint.new(1, 1),
+    }),
+    Rotation = 90,
+}, BgGlow)
+
+local baseScale = 1
 local scr = mk("UIScale", { Scale = 1 }, Main)
 local function fit()
     local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-    scr.Scale = math.clamp(math.min(vp.X / 540, vp.Y / 380), 0.55, 1)
+    baseScale = math.clamp(math.min(vp.X / 580, vp.Y / 400), 0.55, 1)
+    if Main.Visible then scr.Scale = baseScale end
 end
 fit()
 safe(function()
@@ -231,47 +451,113 @@ end)
 -- Title bar
 local Top = mk("Frame", {
     BackgroundColor3 = BG2,
-    Size = UDim2.new(1, 0, 0, 34),
+    Size = UDim2.new(1, 0, 0, 40),
     BorderSizePixel = 0,
 }, Main)
-corner(Top, 10)
+corner(Top, 12)
 mk("Frame", {
     BackgroundColor3 = BG2,
-    Position = UDim2.new(0, 0, 0, 20),
+    Position = UDim2.new(0, 0, 0, 26),
     Size = UDim2.new(1, 0, 0, 14),
     BorderSizePixel = 0,
 }, Top)
 
+-- duong vien neon phat sang duoi title bar
+local TopLine = mk("Frame", {
+    BackgroundColor3 = Color3.new(1, 1, 1),
+    Position = UDim2.new(0, 0, 1, -1),
+    Size = UDim2.new(1, 0, 0, 1),
+    BorderSizePixel = 0,
+}, Top)
+pulseGrad(TopLine, 0)
+
+-- Logo badge PX
+local LogoBadge = mk("Frame", {
+    BackgroundColor3 = Color3.new(1, 1, 1),
+    Position = UDim2.new(0, 10, 0.5, -12),
+    Size = UDim2.new(0, 24, 0, 24),
+    BorderSizePixel = 0,
+}, Top)
+corner(LogoBadge, 7)
+pulseGrad(LogoBadge, 45)
+mk("TextLabel", {
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 1, 0),
+    Font = Enum.Font.GothamBlack,
+    Text = "PX",
+    TextColor3 = Color3.fromRGB(10, 12, 20),
+    TextSize = 11,
+}, LogoBadge)
+
 local TitleLbl = mk("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 12, 0, 0),
-    Size = UDim2.new(1, -110, 1, 0),
-    Font = Enum.Font.GothamBold,
-    Text = "PulseX  v3.3",
-    TextColor3 = ACCENT,
-    TextSize = 13,
+    Position = UDim2.new(0, 42, 0, 0),
+    Size = UDim2.new(0, 90, 1, 0),
+    Font = Enum.Font.GothamBlack,
+    Text = "PULSEX",
+    TextColor3 = TXT,
+    TextSize = 14,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, Top)
 
+local VerPill = mk("TextLabel", {
+    BackgroundColor3 = BG3,
+    Position = UDim2.new(0, 114, 0.5, -9),
+    Size = UDim2.new(0, 38, 0, 18),
+    Font = Enum.Font.GothamBold,
+    Text = "v4.0",
+    TextColor3 = ACCENT,
+    TextSize = 10,
+}, Top)
+corner(VerPill, 9)
+mk("UIStroke", { Color = ACCENT, Thickness = 1, Transparency = 0.65 }, VerPill)
+
+-- Nut chuyen ngon ngu nhanh VI / EN ngay thanh tieu de
+local LangPill = mk("TextButton", {
+    BackgroundColor3 = BG3,
+    Position = UDim2.new(1, -120, 0.5, -12),
+    Size = UDim2.new(0, 44, 0, 24),
+    BorderSizePixel = 0,
+    Font = Enum.Font.GothamBlack,
+    Text = "VI",
+    TextColor3 = ACCENT,
+    TextSize = 10,
+    AutoButtonColor = false,
+}, Top)
+corner(LangPill, 6)
+mk("UIStroke", { Color = ACCENT2, Thickness = 1, Transparency = 0.45 }, LangPill)
+LangPill.MouseEnter:Connect(function() tw(LangPill, 0.12, { BackgroundColor3 = HOVER }) end)
+LangPill.MouseLeave:Connect(function() tw(LangPill, 0.12, { BackgroundColor3 = BG3 }) end)
+
 local HideBtn = mk("TextButton", {
-    BackgroundTransparency = 1,
-    Position = UDim2.new(1, -74, 0, 0),
-    Size = UDim2.new(0, 30, 1, 0),
+    BackgroundColor3 = BG3,
+    Position = UDim2.new(1, -68, 0.5, -12),
+    Size = UDim2.new(0, 26, 0, 24),
+    BorderSizePixel = 0,
     Font = Enum.Font.GothamBold,
     Text = "—",
     TextColor3 = MUTED,
-    TextSize = 15,
+    TextSize = 13,
+    AutoButtonColor = false,
 }, Top)
+corner(HideBtn, 6)
+HideBtn.MouseEnter:Connect(function() tw(HideBtn, 0.14, { BackgroundColor3 = HOVER, TextColor3 = TXT }) end)
+HideBtn.MouseLeave:Connect(function() tw(HideBtn, 0.14, { BackgroundColor3 = BG3, TextColor3 = MUTED }) end)
 
 local CloseBtn = mk("TextButton", {
-    BackgroundTransparency = 1,
-    Position = UDim2.new(1, -40, 0, 0),
-    Size = UDim2.new(0, 30, 1, 0),
+    BackgroundColor3 = BG3,
+    Position = UDim2.new(1, -36, 0.5, -12),
+    Size = UDim2.new(0, 26, 0, 24),
+    BorderSizePixel = 0,
     Font = Enum.Font.GothamBold,
-    Text = "X",
+    Text = "×",
     TextColor3 = RED,
-    TextSize = 13,
+    TextSize = 16,
+    AutoButtonColor = false,
 }, Top)
+corner(CloseBtn, 6)
+CloseBtn.MouseEnter:Connect(function() tw(CloseBtn, 0.14, { BackgroundColor3 = RED, TextColor3 = Color3.new(1, 1, 1) }) end)
+CloseBtn.MouseLeave:Connect(function() tw(CloseBtn, 0.14, { BackgroundColor3 = BG3, TextColor3 = RED }) end)
 
 -- Drag
 local dragging, dragStart, startPos = false, nil, nil
@@ -292,17 +578,32 @@ UIS.InputChanged:Connect(function(input)
     end
 end)
 
--- Status bar (day cua so)
+-- Status bar (day cua so + cham nhip dap Pulse Dot)
 local StatusBar = mk("Frame", {
     BackgroundColor3 = BG2,
-    Position = UDim2.new(0, 0, 1, -22),
-    Size = UDim2.new(1, 0, 0, 22),
+    Position = UDim2.new(0, 0, 1, -24),
+    Size = UDim2.new(1, 0, 0, 24),
     BorderSizePixel = 0,
 }, Main)
+mk("Frame", {
+    BackgroundColor3 = BORDER,
+    BackgroundTransparency = 0.5,
+    Size = UDim2.new(1, 0, 0, 1),
+    BorderSizePixel = 0,
+}, StatusBar)
+
+local PulseDot = mk("Frame", {
+    BackgroundColor3 = ACCENT,
+    Position = UDim2.new(0, 10, 0.5, -3),
+    Size = UDim2.new(0, 6, 0, 6),
+    BorderSizePixel = 0,
+}, StatusBar)
+corner(PulseDot, 3)
+
 local StatusLbl = mk("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 10, 0, 0),
-    Size = UDim2.new(1, -20, 1, 0),
+    Position = UDim2.new(0, 22, 0, 0),
+    Size = UDim2.new(1, -30, 1, 0),
     Font = Enum.Font.GothamMedium,
     Text = "San sang",
     TextColor3 = MUTED,
@@ -319,25 +620,49 @@ end
 --====================== TOAST ======================
 local ToastBox = mk("Frame", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(1, -235, 0, 10),
-    Size = UDim2.new(0, 225, 0, 240),
+    Position = UDim2.new(1, -255, 0, 14),
+    Size = UDim2.new(0, 242, 0, 260),
+    ClipsDescendants = false,
 }, sg)
-mk("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, ToastBox)
+mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, ToastBox)
 
-local function toast(msg)
-    local card = mk("Frame", {
-        BackgroundColor3 = BG3,
-        Size = UDim2.new(1, 0, 0, 30),
-        BorderSizePixel = 0,
-        BackgroundTransparency = 0.1,
-        LayoutOrder = -math.floor(tick()),
+local function toast(msg, kind)
+    local accentCol = (kind == "err" and RED) or (kind == "ok" and Color3.fromRGB(52, 232, 158)) or ACCENT
+    local holder = mk("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 42),
+        LayoutOrder = -math.floor(os.clock() * 100),
     }, ToastBox)
-    corner(card, 7)
-    mk("UIStroke", { Color = ACCENT, Thickness = 1, Transparency = 0.5 }, card)
+    local card = mk("Frame", {
+        BackgroundColor3 = BG2,
+        Position = UDim2.new(1, 34, 0, 0),
+        Size = UDim2.new(1, 0, 1, 0),
+        BorderSizePixel = 0,
+        BackgroundTransparency = 0.05,
+        ClipsDescendants = true,
+    }, holder)
+    corner(card, 9)
+    local st = mk("UIStroke", { Color = accentCol, Thickness = 1.1, Transparency = 0.35 }, card)
+    local bar = mk("Frame", {
+        BackgroundColor3 = accentCol,
+        Size = UDim2.new(0, 3, 1, 0),
+        BorderSizePixel = 0,
+    }, card)
+    if not kind then pulseGrad(bar, 90) end
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, 0),
-        Size = UDim2.new(1, -16, 1, 0),
+        Position = UDim2.new(0, 12, 0, 4),
+        Size = UDim2.new(1, -18, 0, 12),
+        Font = Enum.Font.GothamBlack,
+        Text = "PULSEX",
+        TextColor3 = accentCol,
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, card)
+    local lbl = mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 12, 0, 17),
+        Size = UDim2.new(1, -18, 0, 18),
         Font = Enum.Font.GothamMedium,
         Text = tostring(msg),
         TextColor3 = TXT,
@@ -345,101 +670,169 @@ local function toast(msg)
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, card)
-    task.delay(2.4, function()
+    local prog = mk("Frame", {
+        BackgroundColor3 = accentCol,
+        BackgroundTransparency = 0.25,
+        Position = UDim2.new(0, 0, 1, -2),
+        Size = UDim2.new(1, 0, 0, 2),
+        BorderSizePixel = 0,
+    }, card)
+    tw(card, 0.28, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quint)
+    tw(prog, 2.5, { Size = UDim2.new(0, 0, 0, 2) }, Enum.EasingStyle.Linear)
+    task.delay(2.5, function()
         safe(function()
-            TS:Create(card, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-            task.wait(0.32)
-            card:Destroy()
+            tw(card, 0.24, { Position = UDim2.new(1, 34, 0, 0), BackgroundTransparency = 1 })
+            tw(lbl, 0.2, { TextTransparency = 1 })
+            tw(st, 0.2, { Transparency = 1 })
+            task.wait(0.26)
+            holder:Destroy()
         end)
     end)
 end
 
+local function switchLanguage()
+    F.Lang = (F.Lang == "vi") and "en" or "vi"
+    refreshLang()
+    toast(F.Lang == "en" and "Language: English" or "Ngon ngu: Tieng Viet", "ok")
+end
+LangPill.MouseButton1Click:Connect(switchLanguage)
+bindLang(function() LangPill.Text = F.Lang:upper() end)
+
 --====================== TABS ======================
 local Sidebar = mk("ScrollingFrame", {
     BackgroundColor3 = BG2,
-    Position = UDim2.new(0, 0, 0, 34),
-    Size = UDim2.new(0, 106, 1, -56),
+    Position = UDim2.new(0, 0, 0, 40),
+    Size = UDim2.new(0, 114, 1, -64),
     BorderSizePixel = 0,
-    ScrollBarThickness = 3,
+    ScrollBarThickness = 2,
+    ScrollBarImageColor3 = ACCENT,
     CanvasSize = UDim2.new(0, 0, 0, 0),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
     ScrollingDirection = Enum.ScrollingDirection.Y,
 }, Main)
-mk("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, Sidebar)
+mk("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, Sidebar)
 mk("UIPadding", {
     PaddingTop = UDim.new(0, 8),
-    PaddingLeft = UDim.new(0, 7),
-    PaddingRight = UDim.new(0, 7),
+    PaddingBottom = UDim.new(0, 8),
+    PaddingLeft = UDim.new(0, 8),
+    PaddingRight = UDim.new(0, 8),
 }, Sidebar)
+
+-- duong chia doc giua sidebar va noi dung
+mk("Frame", {
+    BackgroundColor3 = BORDER,
+    BackgroundTransparency = 0.5,
+    Position = UDim2.new(0, 114, 0, 40),
+    Size = UDim2.new(0, 1, 1, -64),
+    BorderSizePixel = 0,
+}, Main)
 
 local Content = mk("Frame", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 112, 0, 42),
-    Size = UDim2.new(1, -120, 1, -70),
+    Position = UDim2.new(0, 122, 0, 48),
+    Size = UDim2.new(1, -130, 1, -78),
 }, Main)
 
-local pages, tabBtns = {}, {}
+local pages, tabBtns, tabBars = {}, {}, {}
+local activeTab = nil
 
 local function showPage(name)
+    activeTab = name
     for n, p in pairs(pages) do p.Visible = (n == name) end
     for n, b in pairs(tabBtns) do
+        local bar = tabBars[n]
         if n == name then
-            b.BackgroundColor3 = ACCENT
-            b.TextColor3 = Color3.fromRGB(8, 22, 22)
+            tw(b, 0.16, { BackgroundColor3 = HOVER, TextColor3 = ACCENT })
+            if bar then tw(bar, 0.18, { BackgroundTransparency = 0, Size = UDim2.new(0, 3, 0, 16) }) end
         else
-            b.BackgroundColor3 = BG3
-            b.TextColor3 = MUTED
+            tw(b, 0.16, { BackgroundColor3 = BG, TextColor3 = MUTED })
+            if bar then tw(bar, 0.16, { BackgroundTransparency = 1, Size = UDim2.new(0, 3, 0, 4) }) end
         end
     end
 end
 
 local function newTab(name, label, order)
     local b = mk("TextButton", {
-        BackgroundColor3 = BG3,
-        Size = UDim2.new(1, 0, 0, 26),
+        BackgroundColor3 = BG,
+        Size = UDim2.new(1, 0, 0, 28),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamBold,
-        Text = label,
+        Text = "  " .. tr(label),
         TextColor3 = MUTED,
-        TextSize = 11,
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
         LayoutOrder = order,
+        AutoButtonColor = false,
     }, Sidebar)
-    corner(b, 6)
+    corner(b, 7)
+    bindLang(function() b.Text = "  " .. tr(label) end)
+    local bar = mk("Frame", {
+        BackgroundColor3 = ACCENT,
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 3, 0.5, 0),
+        Size = UDim2.new(0, 3, 0, 4),
+        BorderSizePixel = 0,
+    }, b)
+    corner(bar, 2)
     tabBtns[name] = b
+    tabBars[name] = bar
+    b.MouseEnter:Connect(function()
+        if activeTab ~= name then tw(b, 0.12, { BackgroundColor3 = BG3, TextColor3 = TXT }) end
+    end)
+    b.MouseLeave:Connect(function()
+        if activeTab ~= name then tw(b, 0.12, { BackgroundColor3 = BG, TextColor3 = MUTED }) end
+    end)
     b.MouseButton1Click:Connect(function() showPage(name) end)
 
     local pg = mk("ScrollingFrame", {
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 1, 0),
         BorderSizePixel = 0,
-        ScrollBarThickness = 3,
+        ScrollBarThickness = 2,
+        ScrollBarImageColor3 = ACCENT,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         Visible = false,
     }, Content)
     mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, pg)
+    mk("UIPadding", { PaddingBottom = UDim.new(0, 8), PaddingRight = UDim.new(0, 4) }, pg)
     pages[name] = pg
     return pg
 end
 
 --====================== WIDGETS ======================
 local function header(parent, text, order)
-    mk("TextLabel", {
+    local row = mk("Frame", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, -6, 0, 18),
-        Font = Enum.Font.GothamBold,
-        Text = text,
+        Size = UDim2.new(1, -4, 0, 20),
+        LayoutOrder = order or 1,
+    }, parent)
+    local bar = mk("Frame", {
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        Position = UDim2.new(0, 2, 0.5, -5),
+        Size = UDim2.new(0, 3, 0, 10),
+        BorderSizePixel = 0,
+    }, row)
+    corner(bar, 2)
+    pulseGrad(bar, 90)
+    local lbl = mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 10, 0, 0),
+        Size = UDim2.new(1, -12, 1, 0),
+        Font = Enum.Font.GothamBlack,
+        Text = tr(text),
         TextColor3 = ACCENT2,
         TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left,
-        LayoutOrder = order or 1,
-    }, parent)
+    }, row)
+    bindLang(function() lbl.Text = tr(text) end)
 end
 
 local function note(parent, text, order)
     mk("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, -6, 0, 0),
+        Size = UDim2.new(1, -4, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
         Font = Enum.Font.Gotham,
         Text = text,
@@ -454,73 +847,106 @@ end
 local uiSync = {}
 
 local function toggle(parent, label, key, cb, order)
-    local row = mk("Frame", {
+    local row = mk("TextButton", {
         BackgroundColor3 = BG2,
-        Size = UDim2.new(1, -6, 0, 30),
+        Size = UDim2.new(1, -4, 0, 32),
         BorderSizePixel = 0,
+        Text = "",
+        AutoButtonColor = false,
         LayoutOrder = order or 1,
     }, parent)
-    corner(row, 7)
-    mk("TextLabel", {
+    corner(row, 8)
+    local st = mk("UIStroke", { Color = BORDER, Thickness = 1, Transparency = 0.55 }, row)
+
+    local lbl = mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, 0),
-        Size = UDim2.new(1, -80, 1, 0),
+        Position = UDim2.new(0, 11, 0, 0),
+        Size = UDim2.new(1, -64, 1, 0),
         Font = Enum.Font.GothamMedium,
-        Text = label,
+        Text = tr(label),
         TextColor3 = TXT,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
+    bindLang(function() lbl.Text = tr(label) end)
 
-    local btn = mk("TextButton", {
+    -- Cong tac gat truot (Sliding Pill Switch)
+    local track = mk("Frame", {
         BackgroundColor3 = OFF,
-        Position = UDim2.new(1, -58, 0, 6),
-        Size = UDim2.new(0, 50, 0, 18),
+        Position = UDim2.new(1, -48, 0.5, -10),
+        Size = UDim2.new(0, 38, 0, 20),
         BorderSizePixel = 0,
-        Font = Enum.Font.GothamBold,
-        Text = F[key] and "BAT" or "TAT",
-        TextColor3 = Color3.new(1, 1, 1),
-        TextSize = 10,
     }, row)
-    corner(btn, 9)
+    corner(track, 10)
 
-    local function paint()
-        if F[key] then
-            btn.BackgroundColor3 = ACCENT
-            btn.TextColor3 = Color3.fromRGB(8, 22, 22)
-            btn.Text = "BAT"
+    local knob = mk("Frame", {
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        Position = UDim2.new(0, 3, 0.5, -7),
+        Size = UDim2.new(0, 14, 0, 14),
+        BorderSizePixel = 0,
+    }, track)
+    corner(knob, 7)
+
+    local function paint(anim)
+        local on = F[key] == true
+        local tCol = on and ACCENT or OFF
+        local kPos = on and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+        local sCol = on and ACCENT or BORDER
+        local sTr  = on and 0.45 or 0.55
+        if anim then
+            tw(track, 0.18, { BackgroundColor3 = tCol })
+            tw(knob, 0.18, { Position = kPos }, Enum.EasingStyle.Back)
+            tw(st, 0.18, { Color = sCol, Transparency = sTr })
         else
-            btn.BackgroundColor3 = OFF
-            btn.TextColor3 = Color3.new(1, 1, 1)
-            btn.Text = "TAT"
+            track.BackgroundColor3 = tCol
+            knob.Position = kPos
+            st.Color = sCol
+            st.Transparency = sTr
         end
     end
-    paint()
+    paint(false)
 
-    uiSync["t_" .. key] = paint
+    uiSync["t_" .. key] = function() paint(false) end
 
-    btn.MouseButton1Click:Connect(function()
+    row.MouseEnter:Connect(function() tw(row, 0.12, { BackgroundColor3 = BG3 }) end)
+    row.MouseLeave:Connect(function() tw(row, 0.12, { BackgroundColor3 = BG2 }) end)
+    row.MouseButton1Click:Connect(function()
         F[key] = not F[key]
-        paint()
+        paint(true)
         if cb then safe(cb, F[key]) end
-        toast(label .. ": " .. (F[key] and "BAT" or "TAT"))
+        local stTxt = F[key] and (F.Lang == "en" and "ON" or "BAT") or (F.Lang == "en" and "OFF" or "TAT")
+        toast(tr(label) .. ": " .. stTxt, F[key] and "ok" or nil)
     end)
-    return btn
+    return row
 end
 
 local function button(parent, label, cb, order, color)
+    local baseCol = color or BG3
     local b = mk("TextButton", {
-        BackgroundColor3 = color or BG3,
-        Size = UDim2.new(1, -6, 0, 30),
+        BackgroundColor3 = baseCol,
+        Size = UDim2.new(1, -4, 0, 32),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamBold,
-        Text = label,
+        Text = tr(label),
         TextColor3 = TXT,
         TextSize = 11,
+        AutoButtonColor = false,
         LayoutOrder = order or 1,
     }, parent)
-    corner(b, 7)
+    corner(b, 8)
+    bindLang(function()
+        if EN_MAP[label] then b.Text = tr(label) end
+    end)
+    local st = mk("UIStroke", { Color = color and color or BORDER, Thickness = 1, Transparency = 0.45 }, b)
+    b.MouseEnter:Connect(function()
+        if not color then tw(b, 0.12, { BackgroundColor3 = HOVER }) end
+        tw(st, 0.12, { Color = color or ACCENT, Transparency = 0.25 })
+    end)
+    b.MouseLeave:Connect(function()
+        tw(b, 0.12, { BackgroundColor3 = baseCol })
+        tw(st, 0.12, { Color = color or BORDER, Transparency = 0.45 })
+    end)
     b.MouseButton1Click:Connect(function() safe(cb) end)
     return b
 end
@@ -528,52 +954,63 @@ end
 local function stepper(parent, label, key, step, minv, maxv, order, setter, fmt)
     local row = mk("Frame", {
         BackgroundColor3 = BG2,
-        Size = UDim2.new(1, -6, 0, 30),
+        Size = UDim2.new(1, -4, 0, 32),
         BorderSizePixel = 0,
         LayoutOrder = order or 1,
     }, parent)
-    corner(row, 7)
-    mk("TextLabel", {
+    corner(row, 8)
+    mk("UIStroke", { Color = BORDER, Thickness = 1, Transparency = 0.55 }, row)
+    local lbl = mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, 0),
-        Size = UDim2.new(1, -100, 1, 0),
+        Position = UDim2.new(0, 11, 0, 0),
+        Size = UDim2.new(1, -120, 1, 0),
         Font = Enum.Font.GothamMedium,
-        Text = label,
+        Text = tr(label),
         TextColor3 = TXT,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
+    bindLang(function() lbl.Text = tr(label) end)
     local val = mk("TextLabel", {
-        BackgroundTransparency = 1,
-        Position = UDim2.new(1, -96, 0, 0),
-        Size = UDim2.new(0, 38, 1, 0),
+        BackgroundColor3 = BG,
+        Position = UDim2.new(1, -108, 0.5, -10),
+        Size = UDim2.new(0, 46, 0, 20),
         Font = Enum.Font.GothamBold,
-        Text = tostring(F[key]),
+        Text = fmt and fmt(F[key]) or tostring(F[key]),
         TextColor3 = ACCENT,
-        TextSize = 11,
+        TextSize = 10,
     }, row)
+    corner(val, 6)
     local minus = mk("TextButton", {
         BackgroundColor3 = BG3,
-        Position = UDim2.new(1, -54, 0, 6),
-        Size = UDim2.new(0, 22, 0, 18),
+        Position = UDim2.new(1, -56, 0.5, -10),
+        Size = UDim2.new(0, 22, 0, 20),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamBold,
         Text = "-",
         TextColor3 = TXT,
-        TextSize = 12,
+        TextSize = 13,
+        AutoButtonColor = false,
     }, row)
-    corner(minus, 5)
+    corner(minus, 6)
     local plus = mk("TextButton", {
         BackgroundColor3 = BG3,
-        Position = UDim2.new(1, -28, 0, 6),
-        Size = UDim2.new(0, 22, 0, 18),
+        Position = UDim2.new(1, -30, 0.5, -10),
+        Size = UDim2.new(0, 22, 0, 20),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamBold,
         Text = "+",
         TextColor3 = TXT,
-        TextSize = 12,
+        TextSize = 13,
+        AutoButtonColor = false,
     }, row)
-    corner(plus, 5)
+    corner(plus, 6)
+
+    for _, btn in ipairs({ minus, plus }) do
+        btn.MouseEnter:Connect(function() tw(btn, 0.1, { BackgroundColor3 = ACCENT, TextColor3 = BG }) end)
+        btn.MouseLeave:Connect(function() tw(btn, 0.1, { BackgroundColor3 = BG3, TextColor3 = TXT }) end)
+    end
 
     local function apply()
         F[key] = math.clamp(F[key], minv, maxv)
@@ -590,10 +1027,10 @@ end
 local function textbox(parent, placeholder, key, order, cb)
     local box = mk("TextBox", {
         BackgroundColor3 = BG2,
-        Size = UDim2.new(1, -6, 0, 30),
+        Size = UDim2.new(1, -4, 0, 32),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamMedium,
-        PlaceholderText = placeholder,
+        PlaceholderText = tr(placeholder),
         Text = F[key] or "",
         TextColor3 = TXT,
         PlaceholderColor3 = MUTED,
@@ -602,12 +1039,16 @@ local function textbox(parent, placeholder, key, order, cb)
         ClearTextOnFocus = false,
         LayoutOrder = order or 1,
     }, parent)
-    corner(box, 7)
-    mk("UIPadding", { PaddingLeft = UDim.new(0, 10) }, box)
+    corner(box, 8)
+    bindLang(function() box.PlaceholderText = tr(placeholder) end)
+    local st = mk("UIStroke", { Color = BORDER, Thickness = 1, Transparency = 0.55 }, box)
+    mk("UIPadding", { PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 8) }, box)
+    box.Focused:Connect(function() tw(st, 0.15, { Color = ACCENT, Transparency = 0.15 }) end)
     uiSync["b_" .. key] = function()
         box.Text = F[key] or ""
     end
     box.FocusLost:Connect(function()
+        tw(st, 0.15, { Color = BORDER, Transparency = 0.55 })
         F[key] = box.Text
         if cb then safe(cb, box.Text) end
     end)
@@ -744,9 +1185,28 @@ local function nameMatch(modelName, want)
     return a:find(b, 1, true) ~= nil or b:find(a, 1, true) ~= nil
 end
 
+-- blacklist: bo qua muc tieu khong toi duoc
+local blacklist = {}
+local function isBlacklisted(pos)
+    local now = os.clock()
+    for i = #blacklist, 1, -1 do
+        local b = blacklist[i]
+        if now > b.expires then
+            table.remove(blacklist, i)
+        elseif (b.pos - pos).Magnitude < 12 then
+            return true
+        end
+    end
+    return false
+end
+local function blacklistAdd(pos, dur)
+    blacklist[#blacklist + 1] = { pos = pos, expires = os.clock() + (dur or 8) }
+    if #blacklist > 20 then table.remove(blacklist, 1) end
+end
+
 -- quai gan nhat. filter = nil -> dung F.MobName ; "" -> moi quai
 -- tra ve: HumanoidRootPart, Model
-local function nearestMob(maxRange, filter)
+local function nearestMob(maxRange, filter, ignoreBL)
     local r = hrp()
     if not r then return nil end
     local folder = enemiesFolder()
@@ -757,8 +1217,10 @@ local function nearestMob(maxRange, filter)
         local h = m:FindFirstChildOfClass("Humanoid")
         local p = m:FindFirstChild("HumanoidRootPart")
         if h and p and h.Health > 0 and nameMatch(m.Name, filter) then
-            local d = (p.Position - r.Position).Magnitude
-            if d < bestD then best, bestM, bestD = p, m, d end
+            if ignoreBL or not isBlacklisted(p.Position) then
+                local d = (p.Position - r.Position).Magnitude
+                if d < bestD then best, bestM, bestD = p, m, d end
+            end
         end
     end
     return best, bestM
@@ -802,65 +1264,121 @@ local function bringMobs(model)
     end
 end
 
--- chest (cache 0.5s cho nhe)
+-- chest (dung CollectionService("_ChestTagged") + ChestModels, khong quet GetDescendants gay lag)
 local chestCache, chestTime = {}, 0
-local function findChests(force)
+local chestTried = {} -- [part] = os.clock() + cooldown (tranh ket 1 ruong)
+
+local function isChestReady(obj, part)
+    if not obj or not obj.Parent or not part or not part.Parent then return false end
+    if safe(function() return obj:GetAttribute("IsDisabled") end) == true then return false end
+    if safe(function() return part:GetAttribute("IsDisabled") end) == true then return false end
+    -- ruong da nhat thuong bi an (Transparency >= 1 va khong con TouchInterest/Prompt)
+    local hasTouch = part:FindFirstChildOfClass("TouchTransmitter") ~= nil
+    local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
+        or (obj ~= part and obj:FindFirstChildWhichIsA("ProximityPrompt", true) or nil)
+    local cd = part:FindFirstChildWhichIsA("ClickDetector", true)
+        or (obj ~= part and obj:FindFirstChildWhichIsA("ClickDetector", true) or nil)
+    if part.Transparency >= 0.99 and not hasTouch and not (prompt and prompt.Enabled) and not cd then
+        return false
+    end
+    return true, prompt, cd
+end
+
+local function findChests(force, includeTried)
     local now = os.clock()
-    if not force and (now - chestTime) < 0.5 then return chestCache end
-    chestTime = now
-    local out = {}
-    local r = hrp()
-    for _, v in ipairs(workspace:GetDescendants()) do
-        local nm = string.lower(v.Name)
-        if nm:find("chest", 1, true) then
-            local part = nil
-            if v:IsA("BasePart") then
-                part = v
-            else
-                part = v:FindFirstChildWhichIsA("BasePart", true)
-            end
-            if part then
-                local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
-                local cd = part:FindFirstChildWhichIsA("ClickDetector", true)
-                if not prompt and not v:IsA("BasePart") then
-                    prompt = v:FindFirstChildWhichIsA("ProximityPrompt", true)
-                    cd = v:FindFirstChildWhichIsA("ClickDetector", true)
-                end
-                out[#out + 1] = { part = part, pos = part.Position, prompt = prompt, cd = cd }
+    if not force and not includeTried and (now - chestTime) < 0.6 then return chestCache end
+    if not includeTried then chestTime = now end
+
+    -- don cooldown cu
+    for p, exp in pairs(chestTried) do
+        if now >= exp or not p or not p.Parent then chestTried[p] = nil end
+    end
+
+    local out, seen = {}, {}
+    local function addCandidate(v)
+        if not v or not v.Parent then return end
+        local part = v:IsA("BasePart") and v
+            or v:FindFirstChild("HumanoidRootPart")
+            or (v:IsA("Model") and v.PrimaryPart)
+            or v:FindFirstChildWhichIsA("BasePart", true)
+        if not part or seen[part] then return end
+        seen[part] = true
+        if not includeTried and chestTried[part] then return end
+        local ok, prompt, cd = isChestReady(v, part)
+        if not ok then return end
+        out[#out + 1] = { obj = v, part = part, pos = part.Position, prompt = prompt, cd = cd }
+    end
+
+    -- Nguon 1: Blox Fruits tag chinh thuc "_ChestTagged"
+    local tagged = safe(function() return CollS:GetTagged("_ChestTagged") end)
+    if type(tagged) == "table" then
+        for _, v in ipairs(tagged) do addCandidate(v) end
+    end
+
+    -- Nguon 2: folder ChestModels (neu co)
+    local cm = workspace:FindFirstChild("ChestModels")
+    if cm then
+        for _, v in ipairs(cm:GetChildren()) do addCandidate(v) end
+    end
+
+    -- Nguon 3: Chest1 / Chest2 / Chest3 truc tiep trong workspace
+    if #out == 0 then
+        for _, v in ipairs(workspace:GetChildren()) do
+            local nm = string.lower(v.Name)
+            if nm == "chest1" or nm == "chest2" or nm == "chest3" or nm:match("^chest%d*$") then
+                addCandidate(v)
             end
         end
     end
+
+    local r = hrp()
     if r then
         table.sort(out, function(a, b)
             return (a.pos - r.Position).Magnitude < (b.pos - r.Position).Magnitude
         end)
     end
-    chestCache = out
+    if not includeTried then chestCache = out end
     return out
 end
 
 local function openChest(entry)
-    if not entry then return false end
+    if not entry or not entry.part or not entry.part.Parent then return false end
+    local r = hrp()
+    -- 1. Dua nhan vat cham truc tiep vao tam ruong (Blox Fruits mo ruong bang Touched)
+    if r then
+        safe(function()
+            r.CFrame = CFrame.new(entry.part.Position)
+            r.AssemblyLinearVelocity = Vector3.zero
+        end)
+    end
+    -- 2. Kich hoat TouchInterest neu executor ho tro
+    if r and firetouchinterest then
+        safe(function()
+            firetouchinterest(entry.part, r, 0)
+            task.wait(0.05)
+            firetouchinterest(entry.part, r, 1)
+        end)
+    end
+    -- 3. Prompt / ClickDetector (neu ruong dang co)
     if entry.prompt and entry.prompt.Enabled then
         local ok = safe(function() fireproximityprompt(entry.prompt); return true end)
-        if ok then return true end
-        safe(function()
-            entry.prompt:InputHoldBegin()
-            task.wait(0.15)
-            entry.prompt:InputHoldEnd()
-        end)
-        return true
+        if not ok then
+            safe(function()
+                entry.prompt:InputHoldBegin()
+                task.wait(0.15)
+                entry.prompt:InputHoldEnd()
+            end)
+        end
     end
     if entry.cd then
-        safe(function() entry.cd:Fire() end)
-        return true
+        safe(function()
+            if fireclickdetector then fireclickdetector(entry.cd) else entry.cd:Fire() end
+        end)
     end
-    local r = hrp()
-    if r and entry.part and firetouchinterest then
-        safe(function() firetouchinterest(entry.part, r, 0); task.wait(0.05); firetouchinterest(entry.part, r, 1) end)
-        return true
-    end
-    return false
+    -- danh dau da thu de khong bi ket mai 1 ruong neu ruong khong mo duoc
+    chestTried[entry.part] = os.clock() + 6
+    chestTime = 0 -- ep refresh danh sach ruong ngay sau khi nhat
+    return true
 end
 
 -- fruit
@@ -891,24 +1409,7 @@ local function findFruits(force)
     return out
 end
 
--- blacklist: bo qua muc tieu khong toi duoc
-local blacklist = {}
-local function isBlacklisted(pos)
-    local now = os.clock()
-    for i = #blacklist, 1, -1 do
-        local b = blacklist[i]
-        if now > b.expires then
-            table.remove(blacklist, i)
-        elseif (b.pos - pos).Magnitude < 12 then
-            return true
-        end
-    end
-    return false
-end
-local function blacklistAdd(pos)
-    blacklist[#blacklist + 1] = { pos = pos, expires = os.clock() + 6 }
-    if #blacklist > 12 then table.remove(blacklist, 1) end
-end
+-- (blacklist da duoc chuyen len tren truoc nearestMob)
 
 --====================== BOSS ======================
 local BOSS_LIST = {
@@ -944,7 +1445,7 @@ local function findBoss(maxRange)
     for _, m in ipairs(folder:GetChildren()) do
         local hh = m:FindFirstChildOfClass("Humanoid")
         local p = m:FindFirstChild("HumanoidRootPart")
-        if hh and p and hh.Health > 0 and isBossName(m.Name) then
+        if hh and p and hh.Health > 0 and isBossName(m.Name) and not isBlacklisted(p.Position) then
             local d = (p.Position - r.Position).Magnitude
             if d < bestD then best, bestD = p, d end
         end
@@ -952,17 +1453,17 @@ local function findBoss(maxRange)
     return best, bestD
 end
 
---====================== MOVEMENT (TWEEN + NOCLIP) ======================
--- v3.2: bay bang Tween + NoClip + BodyClip (khong di cung CFrame tung buoc)
+--====================== MOVEMENT (CONSTANT SPEED + NOCLIP) ======================
+-- v3.4: bay toc do DEU tuyet doi (xa hay gan cung 1 toc do, khong kep 6s, khong tele nguoc)
 local moveBV   = nil      -- BodyVelocity: bay tu do (WASD)
-local clipBV   = nil      -- BodyClip: triet tieu luc roi khi dang tween
-local tweenObj = nil
-local tweenVal = Instance.new("CFrameValue")
+local clipBV   = nil      -- BodyClip: triet tieu trong luc khi dang bay/farm
 local origCollide = {}
+local noclipActive = false
 
 local Move = {
-    target = nil, speed = 320, t = 0, lastDist = 1e9,
+    target = nil, speed = 300, t = 0, lastDist = 1e9,
     stuck = 0, active = false, reT = 0, follow = nil,
+    yOffset = 0,
 }
 
 -- Hold: giu nhan vat lo lung tren dau quai khi dang danh
@@ -1011,7 +1512,7 @@ local function releaseClip()
     if clipBV then safe(function() clipBV:Destroy() end); clipBV = nil end
 end
 
--- NoClip: ap 1 lan + giu trang thai, khong quet descendant moi frame
+-- NoClip: luon giu CanCollide = false trong Stepped khi dang bay / farm / bat NoClip
 local function applyNoClip()
     local c = char()
     if not c then return end
@@ -1021,13 +1522,16 @@ local function applyNoClip()
             if p.CanCollide then safe(function() p.CanCollide = false end) end
         end
     end
+    noclipActive = true
 end
 
 local function restoreNoClip()
+    if not noclipActive then return end
     for p, v in pairs(origCollide) do
         if p and p.Parent then safe(function() p.CanCollide = v end) end
     end
     origCollide = {}
+    noclipActive = false
 end
 
 local function stopMove()
@@ -1035,49 +1539,46 @@ local function stopMove()
     Move.follow = nil
     Move.t, Move.stuck, Move.reT = 0, 0, 0
     Move.active = false
-    if tweenObj then safe(function() tweenObj:Cancel() end) end
-    tweenObj = nil
     releaseClip()
     local r = hrp()
-    if r then safe(function() r.AssemblyLinearVelocity = Vector3.zero end) end
+    if r then
+        safe(function()
+            r.AssemblyLinearVelocity = Vector3.zero
+            r.AssemblyAngularVelocity = Vector3.zero
+        end)
+    end
 end
 
--- bay toi 1 diem bang Tween
--- follow: ham tra ve Vector3 moi (muc tieu di dong, vd quai dang chay)
-local function moveTo(pos, speed, follow)
+-- bay toi 1 diem voi TOC DO DEU (studs/s), khong phu thuoc khoang cach xa hay gan
+-- follow: ham tra ve Vector3 moi (muc tieu di dong)
+-- yOffset: do cao cong them (mac dinh 0 de cham truc tiep ruong/fruit)
+local function moveTo(pos, speed, follow, yOffset)
     if not pos then return end
     local r = hrp()
     if not r then return end
+    local oy = yOffset or 0
+    local dest = pos + Vector3.new(0, oy, 0)
 
     if F.TPMode == "instant" then
-        safe(function() r.CFrame = CFrame.new(pos + Vector3.new(0, 4, 0)) end)
+        safe(function()
+            r.CFrame = CFrame.new(dest)
+            r.AssemblyLinearVelocity = Vector3.zero
+        end)
         return
     end
 
-    local dest = pos + Vector3.new(0, 4, 0)
     Move.target = dest
     Move.follow = follow
-    Move.speed = speed or F.FlySpeed
-    Move.t, Move.stuck, Move.reT, Move.lastDist = 0, 0, 0, 1e9
+    Move.yOffset = oy
+    -- gioi han toc do an toan 50..350 studs/s -> khong bao gio bi anti-cheat keo nguoc
+    Move.speed = math.clamp(speed or F.FlySpeed or 300, 50, 350)
+    Move.t, Move.stuck, Move.reT = 0, 0, 0
+    Move.lastDist = (dest - r.Position).Magnitude
     Move.active = true
-
-    local look = r.CFrame.LookVector
-    local flat = Vector3.new(look.X, 0, look.Z)
-    if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) end
-    local cf = CFrame.new(dest, dest + flat.Unit * 10)
-    local dist = (cf.Position - r.Position).Magnitude
-    -- toc do tween qua cao de bi server keo nguoc -> gioi han 500 studs/s
-    local spd = math.clamp(Move.speed, 1, 500)
-    local dur = math.clamp(dist / spd, 0.06, 6)
-
-    tweenVal.Value = r.CFrame
-    if tweenObj then safe(function() tweenObj:Cancel() end) end
     ensureClip()
-    tweenObj = TS:Create(tweenVal, TweenInfo.new(dur, Enum.EasingStyle.Linear), { Value = cf })
-    tweenObj:Play()
 end
 
--- xu ly moi frame
+-- xu ly moi frame (Heartbeat)
 local function stepMove(dt)
     -- bay tu do (WASD)
     if F.Fly and not Move.target then
@@ -1093,8 +1594,9 @@ local function stepMove(dt)
                 if UIS:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
                 if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
             end
+            local spd = math.clamp(F.FlySpeed or 300, 50, 350)
             if dir.Magnitude > 0 then
-                b.Velocity = dir.Unit * F.FlySpeed
+                b.Velocity = dir.Unit * spd
             else
                 b.Velocity = Vector3.zero
             end
@@ -1111,8 +1613,16 @@ local function stepMove(dt)
             if r then
                 safe(function()
                     local above = Hold.part.Position + Vector3.new(0, F.Height, 0)
-                    r.CFrame = CFrame.new(above)
+                    local dHold = (above - r.Position).Magnitude
+                    if dHold <= 35 then
+                        r.CFrame = CFrame.new(above)
+                    else
+                        -- neu quai bi day ra xa dot ngot -> buoc deu toi, khong tele
+                        local step = math.clamp(F.FlySpeed or 300, 50, 350) * math.min(dt, 0.05)
+                        r.CFrame = CFrame.new(r.Position + (above - r.Position).Unit * math.min(step, dHold))
+                    end
                     r.AssemblyLinearVelocity = Vector3.zero
+                    r.AssemblyAngularVelocity = Vector3.zero
                     local b = ensureClip()
                     if b then b.Velocity = Vector3.zero end
                 end)
@@ -1128,42 +1638,53 @@ local function stepMove(dt)
     if not r then stopMove(); return end
     if F.Stop then stopMove(); return end
 
-    -- ap CFrame tu tween + giu van toc = 0 (khong bi roi / truot)
-    if Move.active then
-        safe(function()
-            r.CFrame = tweenVal.Value
-            local b = ensureClip()
-            if b then b.Velocity = Vector3.zero end
-        end)
-    end
-
-    -- tween chay xong ma chua toi noi -> nha ra, de loop goi lai
-    if tweenObj and tweenObj.PlaybackState == Enum.PlaybackState.Completed then
-        if (Move.target - r.Position).Magnitude > 6 then
-            stopMove()
-            return
-        end
-    end
-
-    local dist = (Move.target - r.Position).Magnitude
-
-    -- muc tieu di dong: cu 0.4s cap nhat diem den
+    -- muc tieu di dong: cu 0.35s cap nhat diem den (khong tao lai tween, khong giat)
     Move.reT = Move.reT + dt
-    if Move.reT > 0.4 and Move.follow then
+    if Move.reT > 0.35 and Move.follow then
         Move.reT = 0
         local np = safe(Move.follow)
-        if np and (np - Move.target).Magnitude > 14 then
-            moveTo(np, Move.speed, Move.follow)
-            return
+        if np then
+            Move.target = np + Vector3.new(0, Move.yOffset or 0, 0)
         end
     end
 
-    if dist < 6 then stopMove(); return end
+    local curPos = r.Position
+    local delta = Move.target - curPos
+    local dist = delta.Magnitude
 
-    -- phat hien ket
+    -- da toi noi
+    if dist <= 4 then
+        safe(function()
+            r.CFrame = CFrame.new(Move.target)
+            r.AssemblyLinearVelocity = Vector3.zero
+            r.AssemblyAngularVelocity = Vector3.zero
+        end)
+        stopMove()
+        return
+    end
+
+    -- di chuyen buoc deu moi frame: cap dt <= 0.05s de lag spike khong gay nhay vot
+    local spd = math.clamp(Move.speed or F.FlySpeed or 300, 50, 350)
+    local step = spd * math.min(dt, 0.05)
+    local nextPos = (step >= dist) and Move.target or (curPos + delta.Unit * step)
+
+    -- giu goc nhin ngang on dinh, khong xoay lon xon
+    local look = r.CFrame.LookVector
+    local flat = Vector3.new(look.X, 0, look.Z)
+    if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) end
+
+    safe(function()
+        r.CFrame = CFrame.new(nextPos, nextPos + flat.Unit * 10)
+        r.AssemblyLinearVelocity = Vector3.zero
+        r.AssemblyAngularVelocity = Vector3.zero
+        local b = ensureClip()
+        if b then b.Velocity = Vector3.zero end
+    end)
+
+    -- phat hien ket (khong tien duoc > 2 studs trong 1.2s lien tiep 3 lan)
     Move.t = Move.t + dt
-    if Move.t > 0.9 then
-        if (Move.lastDist - dist) < 3 then
+    if Move.t > 1.2 then
+        if (Move.lastDist - dist) < 2 then
             Move.stuck = Move.stuck + 1
         else
             Move.stuck = 0
@@ -1171,7 +1692,7 @@ local function stepMove(dt)
         Move.lastDist = dist
         Move.t = 0
         if Move.stuck >= 3 then
-            blacklistAdd(Move.target)
+            blacklistAdd(Move.target, 8)
             stopMove()
             setAction("Bo qua muc tieu khong toi duoc")
         end
@@ -1757,10 +2278,14 @@ local function loadConfig()
             if tv == fv then F[k] = v end
         end
     end
+    F.FlySpeed = math.clamp(F.FlySpeed or 300, 100, 350)
+    if F.ChestDelay > 0 and F.ChestDelay < 1 then F.ChestDelay = 8 end
+    F.ChestDelay = math.clamp(F.ChestDelay or 8, 0, 40)
     safe(function() setFullbright(F.Fullbright) end)
     safe(function() if F.NoClip then applyNoClip() else restoreNoClip() end end)
     safe(function() setLowCPU(F.LowCPU) end)
     safe(syncAll)
+    safe(refreshLang)
     return true
 end
 
@@ -1843,7 +2368,8 @@ end
 local function cycle(parent, label, key, options, names, order, cb)
     local b
     local function txt()
-        return label .. ": " .. ((names and names[F[key]]) or tostring(F[key]))
+        local raw = (names and names[F[key]]) or tostring(F[key])
+        return tr(label) .. ": " .. tr(raw)
     end
     b = button(parent, txt(), function()
         local idx = table.find(options, F[key]) or 0
@@ -1853,6 +2379,7 @@ local function cycle(parent, label, key, options, names, order, cb)
         toast(txt())
     end, order)
     uiSync["c_" .. key] = function() b.Text = txt() end
+    bindLang(function() b.Text = txt() end)
     return b
 end
 
@@ -1933,12 +2460,14 @@ end, 30)
 -- ---------- CHEST ----------
 local pgChest = newTab("Chest", "CHEST", 2)
 header(pgChest, "CHEST", 1)
-toggle(pgChest, "Auto nhat chest", "Chest", nil, 2)
-stepper(pgChest, "Delay moi chest (x0.05s)", "ChestDelay", 2, 0, 40, 3, nil, function(v) return string.format("%.1f", v * 0.05) end)
+toggle(pgChest, "Auto nhat chest", "Chest", function(v)
+    if not v then stopMove() end
+end, 2)
+stepper(pgChest, "Delay moi chest (giay)", "ChestDelay", 2, 0, 40, 3, nil, function(v) return string.format("%.1fs", v * 0.05) end)
 button(pgChest, "Toi chest gan nhat", function()
-    local list = findChests(true)
+    local list = findChests(true, true)
     if list[1] then
-        moveTo(list[1].pos)
+        moveTo(list[1].pos, F.FlySpeed, nil, 0)
         setAction("Bay toi chest")
         toast("Bay toi chest gan nhat")
     else
@@ -1946,11 +2475,13 @@ button(pgChest, "Toi chest gan nhat", function()
     end
 end, 4)
 button(pgChest, "Dem so chest", function()
-    toast("Co " .. tostring(#findChests(true)) .. " chest trong map")
+    toast("Co " .. tostring(#findChests(true, true)) .. " chest kha dung")
 end, 5)
 
 header(pgChest, "DEVIL FRUIT", 6)
-toggle(pgChest, "Auto nhat Devil Fruit", "Fruit", nil, 7)
+toggle(pgChest, "Auto nhat Devil Fruit", "Fruit", function(v)
+    if not v then stopMove() end
+end, 7)
 stepper(pgChest, "Ban kinh tim fruit", "FruitRange", 500, 500, 10000, 8)
 button(pgChest, "Toi fruit gan nhat", function()
     local f = findFruits(true)[1]
@@ -2005,7 +2536,7 @@ button(pgTP, "Ve Spawn", function()
 end, 6)
 
 header(pgTP, "CAI DAT BAY", 7)
-stepper(pgTP, "Toc do bay", "FlySpeed", 40, 80, 900, 8)
+stepper(pgTP, "Toc do bay (an toan)", "FlySpeed", 20, 100, 350, 8)
 local modeBtn
 modeBtn = button(pgTP, "Che do: Bay muot", function()
     F.TPMode = (F.TPMode == "fly") and "instant" or "fly"
@@ -2022,6 +2553,27 @@ button(pgTP, "Dung bay / dung di chuyen", function()
     toast("Da dung bay")
 end, 11)
 note(pgTP, "Bay tu do chi dung duoc khi co ban phim (PC). Tren dien thoai dung nut 'Bay toi ...'", 12)
+
+header(pgTP, "TELEPORT DAO (SEA 3)", 13)
+local SEA3_ISLANDS = {
+    { "Tiki Outpost",      Vector3.new(-16641, 215, 435) },
+    { "Floating Turtle",   Vector3.new(-12164, 340, -8454) },
+    { "Castle on the Sea", Vector3.new(-5436, 320, -2701) },
+    { "Haunted Castle",    Vector3.new(-9530, 145, 5763) },
+    { "Cake Loaf",         Vector3.new(-2037, 65, -12550) },
+    { "Chocolate Island",  Vector3.new(112, 65, -12794) },
+    { "Peanut Island",     Vector3.new(-2128, 55, -10312) },
+    { "Candy Cane",        Vector3.new(-1141, 65, -14480) },
+    { "Port Town",         Vector3.new(-610, 65, 6436) },
+    { "Hydra / Waterfall", Vector3.new(5298, 605, 344) },
+}
+for i, isl in ipairs(SEA3_ISLANDS) do
+    button(pgTP, isl[1], function()
+        moveTo(isl[2], F.FlySpeed, nil, 0)
+        setAction((F.Lang == "en" and "Flying to " or "Bay toi ") .. isl[1])
+        toast((F.Lang == "en" and "Flying to " or "Bay toi ") .. isl[1])
+    end, 13 + i)
+end
 
 -- ---------- ESP ----------
 local pgESP = newTab("ESP", "ESP", 4)
@@ -2120,7 +2672,9 @@ toggle(pgRaid, "Auto vao raid (tu start)", "RaidAuto", function(v)
         end
     end
 end, 2)
-toggle(pgRaid, "Auto danh quai trong raid", "RaidKill", nil, 3)
+toggle(pgRaid, "Auto danh quai trong raid", "RaidKill", function(v)
+    if not v then stopMove() end
+end, 3)
 local raidTypeBtn
 raidTypeBtn = button(pgRaid, "Loai raid: Normal", function()
     F.RaidType = (F.RaidType == "Normal") and "Advanced" or "Normal"
@@ -2155,7 +2709,9 @@ note(pgRaid, "Raid can chip. Mua chip truoc roi bam Start Raid.", 11)
 -- ---------- SEA EVENT ----------
 local pgSea = newTab("Sea", "SEA EVENT", 7)
 header(pgSea, "SEA BEAST", 1)
-toggle(pgSea, "Auto danh Sea Beast", "SeaKill", nil, 2)
+toggle(pgSea, "Auto danh Sea Beast", "SeaKill", function(v)
+    if not v then stopMove() end
+end, 2)
 stepper(pgSea, "Ban kinh tim", "SeaRange", 100, 200, 5000, 3)
 button(pgSea, "Toi Sea Beast gan nhat", function()
     local b = findSeaBeast()
@@ -2184,7 +2740,9 @@ note(pgSea, "HP tut duoi nguong -> tu bay ra xa + tat farm de hoi mau", 9)
 -- ---------- PVP ----------
 local pgPvP = newTab("PvP", "PVP", 8)
 header(pgPvP, "AUTO PVP", 1)
-toggle(pgPvP, "Auto danh player gan nhat", "PvPAuto", nil, 2)
+toggle(pgPvP, "Auto danh player gan nhat", "PvPAuto", function(v)
+    if not v then stopMove() end
+end, 2)
 stepper(pgPvP, "Ban kinh", "PvPRange", 25, 50, 2000, 3)
 toggle(pgPvP, "TP sau lung truoc khi danh", "PvPBehind", nil, 4)
 
@@ -2264,7 +2822,9 @@ note(pgStatus, "Server hop chi chay khi game cho phep teleport", 7)
 -- ---------- BOSS ----------
 local pgBoss = newTab("Boss", "BOSS", 10)
 header(pgBoss, "AUTO BOSS", 1)
-toggle(pgBoss, "Auto tim + danh boss", "BossAuto", nil, 2)
+toggle(pgBoss, "Auto tim + danh boss", "BossAuto", function(v)
+    if not v then stopMove() end
+end, 2)
 stepper(pgBoss, "Ban kinh tim boss", "BossRange", 200, 500, 10000, 3)
 textbox(pgBoss, "Ten boss (cach nhau dau phay, de trong = mac dinh)", "BossName", 4, function()
     toast("Loc boss: " .. ((F.BossName ~= "" and F.BossName) or "danh sach mac dinh"))
@@ -2302,30 +2862,77 @@ button(pgBoss, "Quet boss quanh day", function()
 end, 6)
 note(pgBoss, "Mac dinh nhan dien: Gorilla King, Yeti, Ice Admiral, Cyborg, Don Swan, Dough King, Rip Indra, Kaido, Katakuri... Nhap ten rieng neu boss cua ban khac.", 7)
 
+-- ---------- SHOP ----------
+local pgShop = newTab("Shop", "SHOP", 11)
+header(pgShop, "KY NANG & TIEN ICH", 1)
+button(pgShop, "Random Fruit (Blox Fruit Gacha)", function()
+    invoke("Cousin", "Buy")
+    toast("Blox Fruit Gacha!", "ok")
+end, 2)
+button(pgShop, "Doi Xuong (Roll Bone)", function()
+    invoke("Bones", "Buy", 1, 1)
+    toast("Roll Bone!", "ok")
+end, 3)
+button(pgShop, "Mua Geppo (Nhay tren khong)", function() invoke("BuyHaki", "Geppo"); toast("Geppo!") end, 4)
+button(pgShop, "Mua Buso Haki (Vu trang)", function() invoke("BuyHaki", "Buso"); toast("Buso Haki!") end, 5)
+button(pgShop, "Mua Soru (Toc bien)", function() invoke("BuyHaki", "Soru"); toast("Soru!") end, 6)
+button(pgShop, "Mua Ken Haki (Quan sat)", function() invoke("KenTalk", "Buy"); toast("Ken Haki!") end, 7)
+button(pgShop, "Reset Stat (2500 Fragments)", function() invoke("BlackbeardReward", "Refund", "2"); toast("Stat Refund!") end, 8)
+button(pgShop, "Doi Toc (3000 Fragments)", function() invoke("BlackbeardReward", "Reroll", "2"); toast("Race Reroll!") end, 9)
+
+header(pgShop, "VO THUAT (FIGHTING STYLE)", 10)
+local STYLES = {
+    { "Black Leg",       "BuyBlackLeg" },
+    { "Electro",         "BuyElectro" },
+    { "Fishman Karate",  "BuyFishmanKarate" },
+    { "Dragon Claw",     "BlackbeardReward", "DragonClaw", "2" },
+    { "Superhuman",      "BuySuperhuman" },
+    { "Death Step",      "BuyDeathStep" },
+    { "Sharkman Karate", "BuySharkmanKarate" },
+    { "Electric Claw",   "BuyElectricClaw" },
+    { "Dragon Talon",    "BuyDragonTalon" },
+    { "Godhuman",        "BuyGodhuman" },
+    { "Sanguine Art",    "BuySanguineArt" },
+}
+for i, st in ipairs(STYLES) do
+    button(pgShop, st[1], function()
+        if st[3] then invoke(st[2], st[3], st[4]) else invoke(st[2]) end
+        toast(st[1] .. "!")
+    end, 10 + i)
+end
+
 -- ---------- CONFIG ----------
-local pgCfg = newTab("Config", "CONFIG", 11)
+local pgCfg = newTab("Config", "CONFIG", 12)
 header(pgCfg, "LUU / TAI CAU HINH", 1)
+local langBtn = button(pgCfg, "Ngon ngu: Tieng Viet (Bam de doi EN)", switchLanguage, 2, ACCENT2)
+bindLang(function()
+    langBtn.Text = (F.Lang == "en") and "Language: English (Click for VI)" or "Ngon ngu: Tieng Viet (Bam de doi EN)"
+end)
 button(pgCfg, "Luu cau hinh hien tai", function()
     local how = saveConfig()
     if how == "file" then
-        toast("Da luu ra file " .. CONFIG_FILE)
+        toast((F.Lang == "en" and "Saved to " or "Da luu ra file ") .. CONFIG_FILE, "ok")
     elseif how == "memory" then
-        toast("Da luu tam (executor khong cho ghi file)")
+        toast(F.Lang == "en" and "Saved to memory" or "Da luu tam (executor khong cho ghi file)")
     else
-        toast("Khong luu duoc cau hinh")
+        toast(F.Lang == "en" and "Save failed" or "Khong luu duoc cau hinh", "err")
     end
-end, 2)
-button(pgCfg, "Tai cau hinh da luu", function()
-    if loadConfig() then toast("Da tai cau hinh") else toast("Chua co cau hinh nao") end
 end, 3)
+button(pgCfg, "Tai cau hinh da luu", function()
+    if loadConfig() then
+        toast(F.Lang == "en" and "Config loaded!" or "Da tai cau hinh", "ok")
+    else
+        toast(F.Lang == "en" and "No saved config" or "Chua co cau hinh nao", "err")
+    end
+end, 4)
 button(pgCfg, "Xoa cau hinh da luu", function()
     local done = false
     if type(delfile) == "function" then
         done = safe(function() delfile(CONFIG_FILE); return true end) == true
     end
     if getgenv then getgenv()[CONFIG_KEY] = nil; done = true end
-    toast(done and "Da xoa cau hinh" or "Khong xoa duoc")
-end, 4, RED)
+    toast(done and (F.Lang == "en" and "Config deleted" or "Da xoa cau hinh") or "Error")
+end, 5, RED)
 
 header(pgCfg, "WEBHOOK DISCORD", 5)
 textbox(pgCfg, "Dan URL webhook Discord vao day", "HookURL", 6)
@@ -2334,39 +2941,75 @@ toggle(pgCfg, "Bao khi nhan vat chet", "HookDeath", nil, 8)
 toggle(pgCfg, "Bao khi len level", "HookLevel", nil, 9)
 button(pgCfg, "Gui thu webhook", function()
     if not F.HookURL or F.HookURL == "" then toast("Chua co URL webhook"); return end
-    hook("Test webhook tu PulseX v3.3", true)
+    hook("Test webhook tu PulseX v4.0", true)
     toast("Da gui thu (khong thay gi = executor chan POST)")
 end, 10)
 note(pgCfg, "Webhook can executor ho tro request / http_request. Velocity PC co the chan POST, luc do se khong thay tin nhan nao.", 11)
 
 showPage("Farm")
 
---====================== HIDE / SHOW ======================
-local uiVisible = true
+--====================== HIDE / SHOW & PULSE FX ======================
+local uiVisible = false
 local FloatBtn = mk("TextButton", {
-    BackgroundColor3 = BG3,
-    Position = UDim2.new(0, 8, 0, 140),
-    Size = UDim2.new(0, 42, 0, 42),
+    BackgroundColor3 = BG2,
+    Position = UDim2.new(0, 14, 0, 140),
+    Size = UDim2.new(0, 46, 0, 46),
     BorderSizePixel = 0,
-    Font = Enum.Font.GothamBold,
+    Font = Enum.Font.GothamBlack,
     Text = "PX",
     TextColor3 = ACCENT,
-    TextSize = 13,
+    TextSize = 14,
+    AutoButtonColor = false,
     Visible = false,
 }, sg)
-corner(FloatBtn, 21)
-mk("UIStroke", { Color = ACCENT, Thickness = 1, Transparency = 0.4 }, FloatBtn)
-FloatBtn.MouseButton1Click:Connect(function()
-    uiVisible = true
-    Main.Visible = true
-    FloatBtn.Visible = false
+corner(FloatBtn, 23)
+local FloatStroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Transparency = 0.15 }, FloatBtn)
+local FloatGrad = pulseGrad(FloatStroke, 45)
+
+-- Keo tha nut noi PX (phan biet keo vs bam)
+local fDrag, fMoved, fStart, fPos = false, false, nil, nil
+FloatBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        fDrag = true
+        fMoved = false
+        fStart = input.Position
+        fPos = FloatBtn.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then fDrag = false end
+        end)
+    end
+end)
+UIS.InputChanged:Connect(function(input)
+    if fDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = input.Position - fStart
+        if d.Magnitude > 5 then fMoved = true end
+        FloatBtn.Position = UDim2.new(fPos.X.Scale, fPos.X.Offset + d.X, fPos.Y.Scale, fPos.Y.Offset + d.Y)
+    end
 end)
 
 local function setVisible(v)
+    if v == uiVisible then return end
     uiVisible = v
-    Main.Visible = v
-    FloatBtn.Visible = not v
+    if v then
+        FloatBtn.Visible = false
+        Main.Visible = true
+        scr.Scale = baseScale * 0.88
+        tw(scr, 0.24, { Scale = baseScale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    else
+        local t = tw(scr, 0.16, { Scale = baseScale * 0.88 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+        t.Completed:Connect(function()
+            if not uiVisible then
+                Main.Visible = false
+                FloatBtn.Visible = true
+            end
+        end)
+    end
 end
+
+FloatBtn.MouseButton1Click:Connect(function()
+    if fMoved then return end
+    setVisible(true)
+end)
 
 HideBtn.MouseButton1Click:Connect(function()
     setVisible(false)
@@ -2383,6 +3026,25 @@ safe(function()
             setVisible(not uiVisible)
         end
     end)
+end)
+
+-- Vong lap hieu ung neon nhe (xoay vien gradient + cham Pulse Dot nhap nhay)
+task.spawn(function()
+    local rot = 0
+    local pulse = 0
+    while not F.Stop and sg and sg.Parent do
+        rot = (rot + 2) % 360
+        pulse = pulse + 0.12
+        if Main.Visible then
+            safe(function()
+                MainGrad.Rotation = rot
+                PulseDot.BackgroundTransparency = 0.15 + 0.45 * (0.5 + 0.5 * math.sin(pulse))
+            end)
+        elseif FloatBtn.Visible then
+            safe(function() FloatGrad.Rotation = rot end)
+        end
+        task.wait(0.04)
+    end
 end)
 
 --====================== RESPAWN HOOK ======================
@@ -2423,11 +3085,23 @@ safe(function()
     end)
 end)
 
---====================== HEARTBEAT (movement) ======================
+--====================== HEARTBEAT & STEPPED (movement + noclip) ======================
 safe(function()
     RS.Heartbeat:Connect(function(dt)
         if F.Stop then return end
         safe(stepMove, dt)
+    end)
+end)
+
+safe(function()
+    RS.Stepped:Connect(function()
+        if F.Stop then return end
+        local need = F.NoClip or Move.target ~= nil or Hold.part ~= nil or F.Fly
+        if need then
+            applyNoClip()
+        elseif noclipActive then
+            restoreNoClip()
+        end
     end)
 end)
 
@@ -2496,7 +3170,7 @@ local function farmStep(r)
         clearHold()
         local sp = spawnPointFor(want)
         if sp and not Move.target then
-            moveTo(sp.Position + Vector3.new(0, F.Height, 0), F.FlySpeed)
+            moveTo(sp.Position, F.FlySpeed, nil, F.Height)
             setAction("Bay toi bai quai: " .. want)
         elseif not sp then
             setAction("Khong thay quai" .. (want ~= "" and (": " .. want) or " trong tam"))
@@ -2507,11 +3181,11 @@ local function farmStep(r)
     local dist = (part.Position - r.Position).Magnitude
     if dist > F.Height + 25 then
         clearHold()
-        if not Move.target and not isBlacklisted(part.Position) then
-            moveTo(part.Position + Vector3.new(0, F.Height - 4, 0), F.FlySpeed, function()
+        if not Move.target then
+            moveTo(part.Position, F.FlySpeed, function()
                 local p2 = nearestMob(rng, want)
-                return p2 and (p2.Position + Vector3.new(0, F.Height - 4, 0)) or nil
-            end)
+                return p2 and p2.Position or nil
+            end, F.Height)
             setAction("Bay toi " .. model.Name .. " - con " .. math.floor(dist) .. " studs")
         end
         return
@@ -2557,12 +3231,7 @@ task.spawn(function()
                 end
             end
 
-            -- noclip: chi ap khi doi trang thai (khong quet moi frame)
-            if F.NoClip then
-                if not noClipApplied then applyNoClip(); noClipApplied = true end
-            elseif noClipApplied then
-                restoreNoClip(); noClipApplied = false
-            end
+            -- noclip da duoc giu lien tuc trong RS.Stepped khi bay/farm/bat NoClip
 
             local r = hrp()
 
@@ -2600,34 +3269,50 @@ task.spawn(function()
             -- CHEST
             if F.Chest and r and not busy then
                 local list = findChests()
-                local target = list[1]
-                if target and not isBlacklisted(target.pos) then
+                local target = nil
+                for _, c in ipairs(list) do
+                    if not isBlacklisted(c.pos) then
+                        target = c
+                        break
+                    end
+                end
+                if target then
+                    busy = true
                     local dist = (target.pos - r.Position).Magnitude
-                    if dist > 10 then
+                    if dist > 12 then
                         if not Move.target then
-                            moveTo(target.pos, F.FlySpeed)
+                            moveTo(target.pos, F.FlySpeed, nil, 0)
                             setAction("Bay toi chest - con " .. tostring(math.floor(dist)) .. " studs")
                         end
                     else
                         if Move.target then stopMove() end
                         setAction("Dang nhat chest")
                         openChest(target)
-                        task.wait(F.ChestDelay * 0.05)
+                        task.wait(math.max(0.15, F.ChestDelay * 0.05))
                     end
+                else
+                    setAction("Khong con chest (dang cho respawn)")
                 end
             end
 
             -- FRUIT
-            if F.Fruit and r then
-                local f = findFruits()[1]
-                if f and (f.pos - r.Position).Magnitude < F.FruitRange and not isBlacklisted(f.pos) then
+            if F.Fruit and r and not dodging and not bossHere then
+                local f = nil
+                for _, item in ipairs(findFruits()) do
+                    if (item.pos - r.Position).Magnitude < F.FruitRange and not isBlacklisted(item.pos) then
+                        f = item
+                        break
+                    end
+                end
+                if f then
                     if (f.pos - r.Position).Magnitude > 8 then
                         if not Move.target then
-                            moveTo(f.pos, F.FlySpeed)
+                            moveTo(f.pos, F.FlySpeed, nil, 0)
                             setAction("Bay toi fruit: " .. f.name)
                         end
                     else
                         if Move.target then stopMove() end
+                        safe(function() r.CFrame = CFrame.new(f.pos) end)
                         if F.HookFruit and not fruitNoti[f.name] then
                             fruitNoti[f.name] = true
                             hook("Nhat duoc Devil Fruit: " .. tostring(f.name))
@@ -2645,13 +3330,14 @@ task.spawn(function()
             end
 
             -- RAID KILL
-            if F.RaidKill and r then
+            if F.RaidKill and r and not busy then
                 local t = nearestMob(F.Range)
                 if t then
+                    busy = true
                     local dist = (t.Position - r.Position).Magnitude
                     if dist > F.AttackDist then
-                        if not Move.target and not isBlacklisted(t.Position) then
-                            moveTo(t.Position, F.FlySpeed)
+                        if not Move.target then
+                            moveTo(t.Position, F.FlySpeed, nil, F.Height)
                             setAction("Raid - bay toi quai con " .. tostring(math.floor(dist)))
                         end
                     else
@@ -2664,13 +3350,14 @@ task.spawn(function()
             end
 
             -- SEA BEAST
-            if F.SeaKill and r then
+            if F.SeaKill and r and not busy then
                 local b = findSeaBeast()
                 if b then
+                    busy = true
                     local dist = (b.Position - r.Position).Magnitude
                     if dist > F.AttackDist then
                         if not Move.target and not isBlacklisted(b.Position) then
-                            moveTo(b.Position, F.FlySpeed)
+                            moveTo(b.Position, F.FlySpeed, nil, F.Height)
                             setAction("Bay toi Sea Beast con " .. tostring(math.floor(dist)))
                         end
                     else
@@ -2682,20 +3369,20 @@ task.spawn(function()
                 end
             end
 
-            -- SEA DODGE (HP thap -> bay ra xa)
-            if F.SeaDodge and r and hpPercent() < F.SeaHP then
+            -- SEA DODGE (HP thap -> bay ra xa bang toc do an toan)
+            if dodging then
                 local b = findSeaBeast()
-                if b then
+                if b and not Move.target then
                     local dir = (r.Position - b.Position)
                     if dir.Magnitude < 1 then dir = Vector3.new(0, 1, 0) end
                     local away = r.Position + dir.Unit * 140
-                    moveTo(away, F.FlySpeed * 1.6)
+                    moveTo(away, F.FlySpeed, nil, 15)
                     setAction("HP thap - dang ne!")
                 end
             end
 
             -- PVP
-            if F.PvPAuto and r then
+            if F.PvPAuto and r and not busy then
                 local p, pd = nearestPlayer(F.PvPRange)
                 if p then
                     if F.PvPBehind and pd > 12 then
@@ -2788,7 +3475,161 @@ safe(function()
     end)
 end)
 
+--====================== STARTUP PULSE INTRO ======================
+local function playIntro()
+    local overlay = mk("Frame", {
+        BackgroundColor3 = Color3.fromRGB(6, 8, 14),
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 1, 0),
+        BorderSizePixel = 0,
+        ZIndex = 50,
+    }, sg)
+
+    local function spawnRing(col, delayT, maxSz, dur)
+        task.delay(delayT or 0, function()
+            if not overlay or not overlay.Parent then return end
+            local ring = mk("Frame", {
+                BackgroundTransparency = 1,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(0.5, 0, 0.5, 0),
+                Size = UDim2.new(0, 36, 0, 36),
+                ZIndex = 51,
+            }, overlay)
+            corner(ring, 999)
+            local st = mk("UIStroke", { Color = col, Thickness = 2.6, Transparency = 0 }, ring)
+            tw(ring, dur or 0.9, { Size = UDim2.new(0, maxSz or 300, 0, maxSz or 300) }, Enum.EasingStyle.Expo)
+            tw(st, dur or 0.9, { Transparency = 1, Thickness = 0.5 }, Enum.EasingStyle.Quad)
+            task.delay((dur or 0.9) + 0.05, function() safe(function() ring:Destroy() end) end)
+        end)
+    end
+
+    local card = mk("Frame", {
+        BackgroundColor3 = BG,
+        BackgroundTransparency = 0.05,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0, 270, 0, 138),
+        BorderSizePixel = 0,
+        ZIndex = 52,
+    }, overlay)
+    corner(card, 14)
+    local cScale = mk("UIScale", { Scale = 0.6 }, card)
+    local cStroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.8, Transparency = 0.1 }, card)
+    pulseGrad(cStroke, 30)
+
+    local badge = mk("Frame", {
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 14),
+        Size = UDim2.new(0, 42, 0, 42),
+        BorderSizePixel = 0,
+        ZIndex = 53,
+    }, card)
+    corner(badge, 12)
+    pulseGrad(badge, 45)
+    mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 1, 0),
+        Font = Enum.Font.GothamBlack,
+        Text = "PX",
+        TextColor3 = BG,
+        TextSize = 18,
+        ZIndex = 54,
+    }, badge)
+
+    local title = mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 0, 0, 62),
+        Size = UDim2.new(1, 0, 0, 24),
+        Font = Enum.Font.GothamBlack,
+        Text = "P U L S E  X",
+        TextColor3 = TXT,
+        TextTransparency = 1,
+        TextSize = 18,
+        ZIndex = 53,
+    }, card)
+
+    local sub = mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 0, 0, 86),
+        Size = UDim2.new(1, 0, 0, 16),
+        Font = Enum.Font.GothamMedium,
+        Text = "BLOX FRUITS  •  v4.0",
+        TextColor3 = ACCENT,
+        TextTransparency = 1,
+        TextSize = 10,
+        ZIndex = 53,
+    }, card)
+
+    local bootLbl = mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 0, 0, 121),
+        Size = UDim2.new(1, 0, 0, 14),
+        Font = Enum.Font.Code,
+        Text = F.Lang == "en" and "Initializing PulseX Core..." or "Dang khoi tao loi PulseX...",
+        TextColor3 = MUTED,
+        TextTransparency = 1,
+        TextSize = 9,
+        ZIndex = 53,
+    }, card)
+
+    local barBg = mk("Frame", {
+        BackgroundColor3 = BG3,
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 108),
+        Size = UDim2.new(0, 210, 0, 6),
+        BorderSizePixel = 0,
+        ZIndex = 53,
+    }, card)
+    corner(barBg, 3)
+
+    local barFill = mk("Frame", {
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        Size = UDim2.new(0, 0, 1, 0),
+        BorderSizePixel = 0,
+        ZIndex = 54,
+    }, barBg)
+    corner(barFill, 3)
+    pulseGrad(barFill, 0)
+
+    -- Chay chuoi hieu ung PulseX (~1.7s)
+    tw(overlay, 0.25, { BackgroundTransparency = 0.42 })
+    tw(cScale, 0.42, { Scale = 1 }, Enum.EasingStyle.Back)
+    spawnRing(ACCENT, 0.04, 340, 0.95)
+    spawnRing(ACCENT2, 0.20, 290, 0.9)
+    spawnRing(ACCENT, 0.38, 240, 0.85)
+    task.wait(0.18)
+    tw(title, 0.32, { TextTransparency = 0 })
+    tw(sub, 0.36, { TextTransparency = 0 })
+    tw(bootLbl, 0.3, { TextTransparency = 0 })
+    tw(barFill, 0.55, { Size = UDim2.new(0.55, 0, 1, 0) }, Enum.EasingStyle.Quad)
+    task.wait(0.52)
+    bootLbl.Text = F.Lang == "en" and "Loading Modules (VI / EN)..." or "Dang nap Module (VI / EN)..."
+    tw(barFill, 0.5, { Size = UDim2.new(1, 0, 1, 0) }, Enum.EasingStyle.Quint)
+    task.wait(0.52)
+    bootLbl.Text = F.Lang == "en" and "System Online!" or "San sang hoat dong!"
+    bootLbl.TextColor3 = Color3.fromRGB(52, 232, 158)
+    task.wait(0.18)
+
+    -- Song xung kich cuoi -> mo cua so chinh
+    spawnRing(ACCENT, 0, 440, 0.65)
+    tw(cScale, 0.26, { Scale = 1.12 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+    tw(card, 0.24, { BackgroundTransparency = 1 })
+    tw(title, 0.2, { TextTransparency = 1 })
+    tw(sub, 0.2, { TextTransparency = 1 })
+    tw(bootLbl, 0.2, { TextTransparency = 1 })
+    tw(cStroke, 0.2, { Transparency = 1 })
+    tw(overlay, 0.32, { BackgroundTransparency = 1 })
+    task.wait(0.24)
+    setVisible(true)
+    task.wait(0.3)
+    safe(function() overlay:Destroy() end)
+end
+
 --====================== START ======================
-setAction("PulseX v3.3 da chay")
-toast("PulseX v3.3 - da chay")
-safe(function() print("[PulseX] v3.3 loaded OK") end)
+setAction("PulseX v4.0")
+task.spawn(function()
+    safe(playIntro)
+    toast(F.Lang == "en" and "PulseX v4.0 - Ready!" or "PulseX v4.0 - San sang!", "ok")
+end)
+safe(function() print("[PulseX] v4.0 loaded OK") end)
