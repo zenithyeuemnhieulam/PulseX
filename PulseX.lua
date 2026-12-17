@@ -1,6 +1,6 @@
 --[[
 =====================================================================
-    PulseX  v4.0   |   Blox Fruits        (17/12/2026)
+    PulseX  v4.1   |   Blox Fruits        (17/12/2026)
     ---------------------------------------------------------------
     - Khong Rayfield / khong Drawing / khong loadstring
     - Chay: Velocity (PC), Delta, Fluxus, Arceus X, CodeX, Hydrogen
@@ -505,7 +505,7 @@ local VerPill = mk("TextLabel", {
     Position = UDim2.new(0, 114, 0.5, -9),
     Size = UDim2.new(0, 38, 0, 18),
     Font = Enum.Font.GothamBold,
-    Text = "v4.0",
+    Text = "v4.1",
     TextColor3 = ACCENT,
     TextSize = 10,
 }, Top)
@@ -1453,11 +1453,14 @@ local function findBoss(maxRange)
     return best, bestD
 end
 
---====================== MOVEMENT (CONSTANT SPEED + NOCLIP) ======================
--- v3.4: bay toc do DEU tuyet doi (xa hay gan cung 1 toc do, khong kep 6s, khong tele nguoc)
-local moveBV   = nil      -- BodyVelocity: bay tu do (WASD)
-local clipBV   = nil      -- BodyClip: triet tieu trong luc khi dang bay/farm
+--====================== MOVEMENT (SILKY C++ TWEEN + CACHED NOCLIP) ======================
+-- v4.1: Tween truc tiep tren HumanoidRootPart (C++ muot 60-144fps, KHONG kep 6s, KHONG khung)
+local moveBV      = nil      -- BodyVelocity: bay tu do (WASD)
+local clipBV      = nil      -- BodyClip: triet tieu trong luc khi dang bay/farm
+local activeTween = nil      -- TweenService truc tiep tren HRP
 local origCollide = {}
+local noclipParts = {}       -- cache BaseParts cua character de khong goi GetDescendants 60 lan/s
+local noclipChar  = nil
 local noclipActive = false
 
 local Move = {
@@ -1484,7 +1487,7 @@ local function ensureBV()
     moveBV = safe(function()
         local b = Instance.new("BodyVelocity")
         b.Name = "PulseX_Fly"
-        b.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+        b.MaxForce = Vector3.new(9e9, 9e9, 9e9)
         b.Velocity = Vector3.zero
         b.Parent = r
         return b
@@ -1500,7 +1503,7 @@ local function ensureClip()
     clipBV = safe(function()
         local b = Instance.new("BodyVelocity")
         b.Name = "PulseX_Clip"
-        b.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+        b.MaxForce = Vector3.new(9e9, 9e9, 9e9)
         b.Velocity = Vector3.zero
         b.Parent = r
         return b
@@ -1512,14 +1515,30 @@ local function releaseClip()
     if clipBV then safe(function() clipBV:Destroy() end); clipBV = nil end
 end
 
--- NoClip: luon giu CanCollide = false trong Stepped khi dang bay / farm / bat NoClip
+local function refreshNoClipCache()
+    local c = char()
+    if not c then noclipParts = {}; noclipChar = nil; return end
+    noclipChar = c
+    noclipParts = {}
+    for _, p in ipairs(c:GetDescendants()) do
+        if p:IsA("BasePart") then
+            noclipParts[#noclipParts + 1] = p
+            if origCollide[p] == nil then origCollide[p] = p.CanCollide end
+        end
+    end
+end
+
+-- NoClip: dung cache parts -> cuc nhe, khong gay khung FPS khi bay
 local function applyNoClip()
     local c = char()
     if not c then return end
-    for _, p in ipairs(c:GetDescendants()) do
-        if p:IsA("BasePart") then
-            if origCollide[p] == nil then origCollide[p] = p.CanCollide end
-            if p.CanCollide then safe(function() p.CanCollide = false end) end
+    if c ~= noclipChar or #noclipParts == 0 then
+        refreshNoClipCache()
+    end
+    for i = 1, #noclipParts do
+        local p = noclipParts[i]
+        if p and p.Parent and p.CanCollide then
+            p.CanCollide = false
         end
     end
     noclipActive = true
@@ -1531,10 +1550,20 @@ local function restoreNoClip()
         if p and p.Parent then safe(function() p.CanCollide = v end) end
     end
     origCollide = {}
+    noclipParts = {}
+    noclipChar = nil
     noclipActive = false
 end
 
+local function cancelTween()
+    if activeTween then
+        safe(function() activeTween:Cancel() end)
+        activeTween = nil
+    end
+end
+
 local function stopMove()
+    cancelTween()
     Move.target = nil
     Move.follow = nil
     Move.t, Move.stuck, Move.reT = 0, 0, 0
@@ -1549,9 +1578,28 @@ local function stopMove()
     end
 end
 
--- bay toi 1 diem voi TOC DO DEU (studs/s), khong phu thuoc khoang cach xa hay gan
--- follow: ham tra ve Vector3 moi (muc tieu di dong)
--- yOffset: do cao cong them (mac dinh 0 de cham truc tiep ruong/fruit)
+local function startTweenTo(r, dest, spd)
+    cancelTween()
+    local dist = (dest - r.Position).Magnitude
+    if dist <= 3 then
+        safe(function() r.CFrame = CFrame.new(dest) end)
+        return false
+    end
+    -- KHONG kep max 6s: dist/spd giu dung 1 toc do deu cho ca xa lan gan
+    local dur = math.max(dist / spd, 0.03)
+    local look = r.CFrame.LookVector
+    local flat = Vector3.new(look.X, 0, look.Z)
+    if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) end
+    local destCF = CFrame.new(dest, dest + flat.Unit * 10)
+    local h = hum()
+    if h and h.Sit then safe(function() h.Sit = false end) end
+    ensureClip()
+    activeTween = TS:Create(r, TweenInfo.new(dur, Enum.EasingStyle.Linear), { CFrame = destCF })
+    activeTween:Play()
+    return true
+end
+
+-- bay toi 1 diem bang C++ Tween toc do DEU (studs/s), muot khong khung
 local function moveTo(pos, speed, follow, yOffset)
     if not pos then return end
     local r = hrp()
@@ -1560,6 +1608,7 @@ local function moveTo(pos, speed, follow, yOffset)
     local dest = pos + Vector3.new(0, oy, 0)
 
     if F.TPMode == "instant" then
+        cancelTween()
         safe(function()
             r.CFrame = CFrame.new(dest)
             r.AssemblyLinearVelocity = Vector3.zero
@@ -1567,15 +1616,18 @@ local function moveTo(pos, speed, follow, yOffset)
         return
     end
 
+    local spd = math.clamp(speed or F.FlySpeed or 300, 100, 350)
     Move.target = dest
     Move.follow = follow
     Move.yOffset = oy
-    -- gioi han toc do an toan 50..350 studs/s -> khong bao gio bi anti-cheat keo nguoc
-    Move.speed = math.clamp(speed or F.FlySpeed or 300, 50, 350)
+    Move.speed = spd
     Move.t, Move.stuck, Move.reT = 0, 0, 0
     Move.lastDist = (dest - r.Position).Magnitude
     Move.active = true
-    ensureClip()
+    applyNoClip()
+    if not startTweenTo(r, dest, spd) then
+        stopMove()
+    end
 end
 
 -- xu ly moi frame (Heartbeat)
@@ -1594,12 +1646,8 @@ local function stepMove(dt)
                 if UIS:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
                 if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
             end
-            local spd = math.clamp(F.FlySpeed or 300, 50, 350)
-            if dir.Magnitude > 0 then
-                b.Velocity = dir.Unit * spd
-            else
-                b.Velocity = Vector3.zero
-            end
+            local spd = math.clamp(F.FlySpeed or 300, 100, 350)
+            b.Velocity = (dir.Magnitude > 0) and (dir.Unit * spd) or Vector3.zero
         end
         return
     end
@@ -1617,8 +1665,7 @@ local function stepMove(dt)
                     if dHold <= 35 then
                         r.CFrame = CFrame.new(above)
                     else
-                        -- neu quai bi day ra xa dot ngot -> buoc deu toi, khong tele
-                        local step = math.clamp(F.FlySpeed or 300, 50, 350) * math.min(dt, 0.05)
+                        local step = math.clamp(F.FlySpeed or 300, 100, 350) * math.min(dt, 0.05)
                         r.CFrame = CFrame.new(r.Position + (above - r.Position).Unit * math.min(step, dHold))
                     end
                     r.AssemblyLinearVelocity = Vector3.zero
@@ -1638,52 +1685,48 @@ local function stepMove(dt)
     if not r then stopMove(); return end
     if F.Stop then stopMove(); return end
 
-    -- muc tieu di dong: cu 0.35s cap nhat diem den (khong tao lai tween, khong giat)
-    Move.reT = Move.reT + dt
-    if Move.reT > 0.35 and Move.follow then
-        Move.reT = 0
-        local np = safe(Move.follow)
-        if np then
-            Move.target = np + Vector3.new(0, Move.yOffset or 0, 0)
-        end
-    end
-
-    local curPos = r.Position
-    local delta = Move.target - curPos
-    local dist = delta.Magnitude
-
-    -- da toi noi
-    if dist <= 4 then
-        safe(function()
-            r.CFrame = CFrame.new(Move.target)
-            r.AssemblyLinearVelocity = Vector3.zero
-            r.AssemblyAngularVelocity = Vector3.zero
-        end)
-        stopMove()
-        return
-    end
-
-    -- di chuyen buoc deu moi frame: cap dt <= 0.05s de lag spike khong gay nhay vot
-    local spd = math.clamp(Move.speed or F.FlySpeed or 300, 50, 350)
-    local step = spd * math.min(dt, 0.05)
-    local nextPos = (step >= dist) and Move.target or (curPos + delta.Unit * step)
-
-    -- giu goc nhin ngang on dinh, khong xoay lon xon
-    local look = r.CFrame.LookVector
-    local flat = Vector3.new(look.X, 0, look.Z)
-    if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) end
-
+    -- giu van toc vat ly = 0 de trong luc khong keo nguoc Tween
     safe(function()
-        r.CFrame = CFrame.new(nextPos, nextPos + flat.Unit * 10)
         r.AssemblyLinearVelocity = Vector3.zero
         r.AssemblyAngularVelocity = Vector3.zero
         local b = ensureClip()
         if b then b.Velocity = Vector3.zero end
     end)
 
-    -- phat hien ket (khong tien duoc > 2 studs trong 1.2s lien tiep 3 lan)
+    local dist = (Move.target - r.Position).Magnitude
+
+    -- da toi noi hoac tween da hoan tat
+    if dist <= 5 then
+        stopMove()
+        return
+    end
+    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Completed then
+        if dist > 8 then
+            -- server co the da keo lech nhe -> tiep tuc tween muot toi dich
+            startTweenTo(r, Move.target, Move.speed)
+        else
+            stopMove()
+        end
+        return
+    end
+
+    -- muc tieu di dong: chi tao lai tween khi muc tieu dich chuyen > 25 studs (khong khung)
+    Move.reT = Move.reT + dt
+    if Move.reT > 0.5 and Move.follow then
+        Move.reT = 0
+        local np = safe(Move.follow)
+        if np then
+            local nd = np + Vector3.new(0, Move.yOffset or 0, 0)
+            if (nd - Move.target).Magnitude > 25 then
+                Move.target = nd
+                startTweenTo(r, nd, Move.speed)
+            end
+        end
+    end
+
+    -- phat hien ket
     Move.t = Move.t + dt
-    if Move.t > 1.2 then
+    if Move.t > 1.5 then
         if (Move.lastDist - dist) < 2 then
             Move.stuck = Move.stuck + 1
         else
@@ -2877,27 +2920,52 @@ button(pgShop, "Mua Geppo (Nhay tren khong)", function() invoke("BuyHaki", "Gepp
 button(pgShop, "Mua Buso Haki (Vu trang)", function() invoke("BuyHaki", "Buso"); toast("Buso Haki!") end, 5)
 button(pgShop, "Mua Soru (Toc bien)", function() invoke("BuyHaki", "Soru"); toast("Soru!") end, 6)
 button(pgShop, "Mua Ken Haki (Quan sat)", function() invoke("KenTalk", "Buy"); toast("Ken Haki!") end, 7)
-button(pgShop, "Reset Stat (2500 Fragments)", function() invoke("BlackbeardReward", "Refund", "2"); toast("Stat Refund!") end, 8)
-button(pgShop, "Doi Toc (3000 Fragments)", function() invoke("BlackbeardReward", "Reroll", "2"); toast("Race Reroll!") end, 9)
+button(pgShop, "Reset Stat (2500 Fragments)", function()
+    task.spawn(function()
+        invoke("BlackbeardReward", "Refund", "1")
+        local res = invoke("BlackbeardReward", "Refund", "2")
+        toast("Stat Refund: " .. tostring(res or "OK"), "ok")
+    end)
+end, 8)
+button(pgShop, "Doi Toc (3000 Fragments)", function()
+    task.spawn(function()
+        invoke("BlackbeardReward", "Reroll", "1")
+        local res = invoke("BlackbeardReward", "Reroll", "2")
+        toast("Race Reroll: " .. tostring(res or "OK"), "ok")
+    end)
+end, 9)
 
 header(pgShop, "VO THUAT (FIGHTING STYLE)", 10)
+-- Goi du 2 buoc (check/unlock + mua/trang bi) theo dung remote Blox Fruits
 local STYLES = {
-    { "Black Leg",       "BuyBlackLeg" },
-    { "Electro",         "BuyElectro" },
-    { "Fishman Karate",  "BuyFishmanKarate" },
-    { "Dragon Claw",     "BlackbeardReward", "DragonClaw", "2" },
-    { "Superhuman",      "BuySuperhuman" },
-    { "Death Step",      "BuyDeathStep" },
-    { "Sharkman Karate", "BuySharkmanKarate" },
-    { "Electric Claw",   "BuyElectricClaw" },
-    { "Dragon Talon",    "BuyDragonTalon" },
-    { "Godhuman",        "BuyGodhuman" },
-    { "Sanguine Art",    "BuySanguineArt" },
+    { "Black Leg",       function() invoke("BuyBlackLeg", true);       return invoke("BuyBlackLeg") end },
+    { "Electro",         function() invoke("BuyElectro", true);        return invoke("BuyElectro") end },
+    { "Fishman Karate",  function() invoke("BuyFishmanKarate", true);  return invoke("BuyFishmanKarate") end },
+    { "Dragon Claw",     function() invoke("BlackbeardReward", "DragonClaw", "1"); return invoke("BlackbeardReward", "DragonClaw", "2") end },
+    { "Superhuman",      function() invoke("BuySuperhuman", true);     return invoke("BuySuperhuman") end },
+    { "Death Step",      function() invoke("BuyDeathStep", true);      return invoke("BuyDeathStep") end },
+    { "Sharkman Karate", function() invoke("BuySharkmanKarate", true); return invoke("BuySharkmanKarate") end },
+    { "Electric Claw",   function() invoke("BuyElectricClaw", true);   return invoke("BuyElectricClaw") end },
+    { "Dragon Talon",    function() invoke("BuyDragonTalon", true);    return invoke("BuyDragonTalon") end },
+    { "Godhuman",        function() invoke("BuyGodhuman", true);       return invoke("BuyGodhuman") end },
+    { "Sanguine Art",    function() invoke("BuySanguineArt", true);    return invoke("BuySanguineArt") end },
 }
 for i, st in ipairs(STYLES) do
     button(pgShop, st[1], function()
-        if st[3] then invoke(st[2], st[3], st[4]) else invoke(st[2]) end
-        toast(st[1] .. "!")
+        task.spawn(function()
+            local res = st[2]()
+            task.wait(0.15)
+            local got = findTool("Melee")
+            if got and got.Name:lower():find(st[1]:lower():sub(1, 5), 1, true) then
+                toast((F.Lang == "en" and "Equipped: " or "Da doi vo: ") .. got.Name, "ok")
+            elseif type(res) == "string" and res ~= "" then
+                toast(st[1] .. ": " .. res, "err")
+            elseif res == 1 or res == true then
+                toast(st[1] .. " - OK!", "ok")
+            else
+                toast(st[1] .. (F.Lang == "en" and ": Not unlocked / Not enough Beli" or ": Chua mo khoa hoac khong du Beli/Frag"), "err")
+            end
+        end)
     end, 10 + i)
 end
 
@@ -3554,7 +3622,7 @@ local function playIntro()
         Position = UDim2.new(0, 0, 0, 86),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "BLOX FRUITS  •  v4.0",
+        Text = "BLOX FRUITS  •  v4.1",
         TextColor3 = ACCENT,
         TextTransparency = 1,
         TextSize = 10,
@@ -3627,9 +3695,9 @@ local function playIntro()
 end
 
 --====================== START ======================
-setAction("PulseX v4.0")
+setAction("PulseX v4.1")
 task.spawn(function()
     safe(playIntro)
-    toast(F.Lang == "en" and "PulseX v4.0 - Ready!" or "PulseX v4.0 - San sang!", "ok")
+    toast(F.Lang == "en" and "PulseX v4.1 - Ready!" or "PulseX v4.1 - San sang!", "ok")
 end)
-safe(function() print("[PulseX] v4.0 loaded OK") end)
+safe(function() print("[PulseX] v4.1 loaded OK") end)
