@@ -1,6 +1,6 @@
 --[[
 =====================================================================
-    PulseX  v4.1   |   Blox Fruits        (17/12/2026)
+    PulseX  v4.2   |   Blox Fruits        (17/12/2026)
     ---------------------------------------------------------------
     - Khong Rayfield / khong Drawing / khong loadstring
     - Chay: Velocity (PC), Delta, Fluxus, Arceus X, CodeX, Hydrogen
@@ -121,7 +121,7 @@ local F = {
     Quest       = false,
     StatAuto    = false,
     -- moving
-    FlySpeed    = 300,        -- an toan 100..350 studs/s (deu ca xa lan gan)
+    FlySpeed    = 280,        -- an toan 100..325 studs/s (LinearVelocity 240Hz cuc muot)
     TPMode      = "fly",      -- "fly" | "instant"
     Fly         = false,      -- bay tu do
     -- esp
@@ -505,7 +505,7 @@ local VerPill = mk("TextLabel", {
     Position = UDim2.new(0, 114, 0.5, -9),
     Size = UDim2.new(0, 38, 0, 18),
     Font = Enum.Font.GothamBold,
-    Text = "v4.1",
+    Text = "v4.2",
     TextColor3 = ACCENT,
     TextSize = 10,
 }, Top)
@@ -1070,14 +1070,51 @@ local function hum()
     return c and c:FindFirstChildOfClass("Humanoid") or nil
 end
 
--- tim tool theo loai (ToolTip): "Melee" | "Sword" | "Gun" | "Blox Fruit"
+-- tim tool theo loai (ho tro ca ToolTip va ten vo thuat thuc te trong game)
+local MELEE_NAMES = {
+    "combat", "dark step", "black leg", "electric", "water kung fu", "fishman karate",
+    "dragon breath", "dragon claw", "superhuman", "death step", "sharkman karate",
+    "electric claw", "dragon talon", "godhuman", "sanguine art",
+}
+
+local function isMeleeTool(t)
+    if not t or not t:IsA("Tool") then return false end
+    if t.ToolTip == "Melee" then return true end
+    local nm = string.lower(t.Name)
+    for _, k in ipairs(MELEE_NAMES) do
+        if nm:find(k, 1, true) then return true end
+    end
+    return false
+end
+
 local function findTool(kind)
     local c = char()
     local bp = plr:FindFirstChild("Backpack")
     for _, src in ipairs({ c, bp }) do
         if src then
             for _, t in ipairs(src:GetChildren()) do
-                if t:IsA("Tool") and t.ToolTip == kind then return t end
+                if t:IsA("Tool") then
+                    if t.ToolTip == kind then return t end
+                    if kind == "Melee" and isMeleeTool(t) then return t end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function findToolByNames(names)
+    local c = char()
+    local bp = plr:FindFirstChild("Backpack")
+    for _, src in ipairs({ c, bp }) do
+        if src then
+            for _, t in ipairs(src:GetChildren()) do
+                if t:IsA("Tool") then
+                    local nm = string.lower(t.Name)
+                    for _, want in ipairs(names) do
+                        if nm:find(string.lower(want), 1, true) then return t end
+                    end
+                end
             end
         end
     end
@@ -1453,20 +1490,20 @@ local function findBoss(maxRange)
     return best, bestD
 end
 
---====================== MOVEMENT (SILKY C++ TWEEN + CACHED NOCLIP) ======================
--- v4.1: Tween truc tiep tren HumanoidRootPart (C++ muot 60-144fps, KHONG kep 6s, KHONG khung)
-local moveBV      = nil      -- BodyVelocity: bay tu do (WASD)
-local clipBV      = nil      -- BodyClip: triet tieu trong luc khi dang bay/farm
-local activeTween = nil      -- TweenService truc tiep tren HRP
-local origCollide = {}
-local noclipParts = {}       -- cache BaseParts cua character de khong goi GetDescendants 60 lan/s
-local noclipChar  = nil
+--====================== MOVEMENT (240Hz LINEARVELOCITY + CACHED NOCLIP) ======================
+-- v4.2: bay bang LinearVelocity (Constraint C++ 240Hz) -> dong bo vat ly 100%, KHONG khung, KHONG tele nguoc
+local flyAtt       = nil
+local flyLV        = nil
+local flyGyro      = nil
+local origCollide  = {}
+local noclipParts  = {}
+local noclipChar   = nil
 local noclipActive = false
 
 local Move = {
-    target = nil, speed = 300, t = 0, lastDist = 1e9,
+    target = nil, speed = 280, t = 0, lastDist = 1e9,
     stuck = 0, active = false, reT = 0, follow = nil,
-    yOffset = 0,
+    yOffset = 0, streamT = 0, flatDir = Vector3.new(0, 0, -1),
 }
 
 -- Hold: giu nhan vat lo lung tren dau quai khi dang danh
@@ -1475,44 +1512,89 @@ local function clearHold()
     Hold.part, Hold.model = nil, nil
 end
 
-local function releaseBV()
-    if moveBV then safe(function() moveBV:Destroy() end); moveBV = nil end
+local function releaseFlightRig()
+    if flyLV then safe(function() flyLV:Destroy() end); flyLV = nil end
+    if flyGyro then safe(function() flyGyro:Destroy() end); flyGyro = nil end
+    if flyAtt then safe(function() flyAtt:Destroy() end); flyAtt = nil end
+    local h = hum()
+    if h then safe(function() h.AutoRotate = true end) end
 end
 
-local function ensureBV()
+local function ensureFlightRig()
     local r = hrp()
-    if not r then return nil end
-    if moveBV and moveBV.Parent == r then return moveBV end
-    releaseBV()
-    moveBV = safe(function()
-        local b = Instance.new("BodyVelocity")
-        b.Name = "PulseX_Fly"
-        b.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-        b.Velocity = Vector3.zero
-        b.Parent = r
-        return b
+    if not r then return nil, nil end
+    if flyLV and flyLV.Parent == r and flyAtt and flyAtt.Parent == r then
+        return flyLV, flyGyro
+    end
+    releaseFlightRig()
+
+    local h = hum()
+    if h then
+        safe(function()
+            h.Sit = false
+            h.AutoRotate = false
+            h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+            h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+        end)
+    end
+
+    flyAtt = safe(function()
+        local a = Instance.new("Attachment")
+        a.Name = "PulseX_Att"
+        a.Parent = r
+        return a
     end)
-    return moveBV
+
+    -- LinearVelocity: chuan vat ly moi cua Roblox (240Hz), fallback BodyVelocity neu executor cu
+    flyLV = safe(function()
+        if not flyAtt then return nil end
+        local lv = Instance.new("LinearVelocity")
+        lv.Name = "PulseX_LV"
+        lv.Attachment0 = flyAtt
+        lv.RelativeTo = Enum.ActuatorRelativeTo.World
+        lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+        lv.MaxForce = math.huge
+        lv.VectorVelocity = Vector3.zero
+        lv.Parent = r
+        return lv
+    end)
+    if not flyLV then
+        flyLV = safe(function()
+            local bv = Instance.new("BodyVelocity")
+            bv.Name = "PulseX_LV"
+            bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+            bv.P = 15000
+            bv.Velocity = Vector3.zero
+            bv.Parent = r
+            return bv
+        end)
+    end
+
+    -- Giu nhan vat thang dung on dinh, khong xoay lac khi bay
+    flyGyro = safe(function()
+        local g = Instance.new("BodyGyro")
+        g.Name = "PulseX_Gyro"
+        g.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+        g.P = 15000
+        g.D = 500
+        g.CFrame = CFrame.new(Vector3.zero, Move.flatDir)
+        g.Parent = r
+        return g
+    end)
+
+    return flyLV, flyGyro
 end
 
-local function ensureClip()
-    local r = hrp()
-    if not r then return nil end
-    if clipBV and clipBV.Parent == r then return clipBV end
-    if clipBV then safe(function() clipBV:Destroy() end); clipBV = nil end
-    clipBV = safe(function()
-        local b = Instance.new("BodyVelocity")
-        b.Name = "PulseX_Clip"
-        b.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-        b.Velocity = Vector3.zero
-        b.Parent = r
-        return b
+local function setRigVelocity(vec)
+    local lv = ensureFlightRig()
+    if not lv then return end
+    safe(function()
+        if lv:IsA("LinearVelocity") then
+            lv.VectorVelocity = vec
+        else
+            lv.Velocity = vec
+        end
     end)
-    return clipBV
-end
-
-local function releaseClip()
-    if clipBV then safe(function() clipBV:Destroy() end); clipBV = nil end
 end
 
 local function refreshNoClipCache()
@@ -1541,6 +1623,8 @@ local function applyNoClip()
             p.CanCollide = false
         end
     end
+    local h = hum()
+    if h and h.Sit then safe(function() h.Sit = false end) end
     noclipActive = true
 end
 
@@ -1555,20 +1639,16 @@ local function restoreNoClip()
     noclipActive = false
 end
 
-local function cancelTween()
-    if activeTween then
-        safe(function() activeTween:Cancel() end)
-        activeTween = nil
-    end
-end
-
 local function stopMove()
-    cancelTween()
     Move.target = nil
     Move.follow = nil
-    Move.t, Move.stuck, Move.reT = 0, 0, 0
+    Move.t, Move.stuck, Move.reT, Move.streamT = 0, 0, 0, 0
     Move.active = false
-    releaseClip()
+    if not Hold.part and not F.Fly then
+        releaseFlightRig()
+    else
+        setRigVelocity(Vector3.zero)
+    end
     local r = hrp()
     if r then
         safe(function()
@@ -1578,28 +1658,7 @@ local function stopMove()
     end
 end
 
-local function startTweenTo(r, dest, spd)
-    cancelTween()
-    local dist = (dest - r.Position).Magnitude
-    if dist <= 3 then
-        safe(function() r.CFrame = CFrame.new(dest) end)
-        return false
-    end
-    -- KHONG kep max 6s: dist/spd giu dung 1 toc do deu cho ca xa lan gan
-    local dur = math.max(dist / spd, 0.03)
-    local look = r.CFrame.LookVector
-    local flat = Vector3.new(look.X, 0, look.Z)
-    if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) end
-    local destCF = CFrame.new(dest, dest + flat.Unit * 10)
-    local h = hum()
-    if h and h.Sit then safe(function() h.Sit = false end) end
-    ensureClip()
-    activeTween = TS:Create(r, TweenInfo.new(dur, Enum.EasingStyle.Linear), { CFrame = destCF })
-    activeTween:Play()
-    return true
-end
-
--- bay toi 1 diem bang C++ Tween toc do DEU (studs/s), muot khong khung
+-- bay toi 1 diem bang LinearVelocity 240Hz toc do DEU (khong khung, khong tele nguoc)
 local function moveTo(pos, speed, follow, yOffset)
     if not pos then return end
     local r = hrp()
@@ -1608,7 +1667,7 @@ local function moveTo(pos, speed, follow, yOffset)
     local dest = pos + Vector3.new(0, oy, 0)
 
     if F.TPMode == "instant" then
-        cancelTween()
+        releaseFlightRig()
         safe(function()
             r.CFrame = CFrame.new(dest)
             r.AssemblyLinearVelocity = Vector3.zero
@@ -1616,17 +1675,30 @@ local function moveTo(pos, speed, follow, yOffset)
         return
     end
 
-    local spd = math.clamp(speed or F.FlySpeed or 300, 100, 350)
+    local spd = math.clamp(speed or F.FlySpeed or 280, 100, 325)
+    local delta = dest - r.Position
+    local flat = Vector3.new(delta.X, 0, delta.Z)
+    Move.flatDir = (flat.Magnitude > 0.1) and flat.Unit or Vector3.new(0, 0, -1)
+
     Move.target = dest
     Move.follow = follow
     Move.yOffset = oy
     Move.speed = spd
-    Move.t, Move.stuck, Move.reT = 0, 0, 0
-    Move.lastDist = (dest - r.Position).Magnitude
+    Move.t, Move.stuck, Move.reT, Move.streamT = 0, 0, 0, 0
+    Move.lastDist = delta.Magnitude
     Move.active = true
+
     applyNoClip()
-    if not startTweenTo(r, dest, spd) then
-        stopMove()
+    local _, gyro = ensureFlightRig()
+    if gyro then
+        safe(function() gyro.CFrame = CFrame.new(Vector3.zero, Move.flatDir) end)
+    end
+
+    -- Nap truoc map o diem den neu bay xa (tranh khung do StreamingEnabled)
+    if delta.Magnitude > 1200 then
+        task.spawn(function()
+            safe(function() plr:RequestStreamAroundAsync(dest) end)
+        end)
     end
 end
 
@@ -1634,49 +1706,40 @@ end
 local function stepMove(dt)
     -- bay tu do (WASD)
     if F.Fly and not Move.target then
-        local b = ensureBV()
-        if b then
-            local cam = workspace.CurrentCamera
-            local dir = Vector3.zero
-            if cam then
-                if UIS:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
-                if UIS:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
-                if UIS:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
-                if UIS:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
-                if UIS:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
-                if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
-            end
-            local spd = math.clamp(F.FlySpeed or 300, 100, 350)
-            b.Velocity = (dir.Magnitude > 0) and (dir.Unit * spd) or Vector3.zero
+        local cam = workspace.CurrentCamera
+        local dir = Vector3.zero
+        if cam then
+            if UIS:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
+            if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
         end
+        local spd = math.clamp(F.FlySpeed or 280, 100, 325)
+        setRigVelocity((dir.Magnitude > 0) and (dir.Unit * spd) or Vector3.zero)
         return
     end
 
     if not Move.target then
-        if not F.Fly then releaseBV() end
-        -- dang danh quai -> khoa vi tri tren dau quai moi frame
+        -- dang danh quai -> giu lo lung muot tren dau quai bang LinearVelocity
         local hh = Hold.model and Hold.model:FindFirstChildOfClass("Humanoid")
         if F.Farm and not F.Stop and Hold.part and Hold.part.Parent and hh and hh.Health > 0 then
             local r = hrp()
             if r then
-                safe(function()
-                    local above = Hold.part.Position + Vector3.new(0, F.Height, 0)
-                    local dHold = (above - r.Position).Magnitude
-                    if dHold <= 35 then
-                        r.CFrame = CFrame.new(above)
-                    else
-                        local step = math.clamp(F.FlySpeed or 300, 100, 350) * math.min(dt, 0.05)
-                        r.CFrame = CFrame.new(r.Position + (above - r.Position).Unit * math.min(step, dHold))
-                    end
-                    r.AssemblyLinearVelocity = Vector3.zero
-                    r.AssemblyAngularVelocity = Vector3.zero
-                    local b = ensureClip()
-                    if b then b.Velocity = Vector3.zero end
-                end)
+                local above = Hold.part.Position + Vector3.new(0, F.Height, 0)
+                local diff = above - r.Position
+                local dHold = diff.Magnitude
+                if dHold <= 2.5 then
+                    setRigVelocity(Vector3.zero)
+                else
+                    local spd = math.clamp(F.FlySpeed or 280, 100, 325)
+                    setRigVelocity(diff.Unit * math.clamp(dHold * 16, 15, spd))
+                end
             end
         else
             if Hold.part then clearHold() end
-            if clipBV then releaseClip() end
+            if flyLV or flyGyro then releaseFlightRig() end
         end
         return
     end
@@ -1685,43 +1748,52 @@ local function stepMove(dt)
     if not r then stopMove(); return end
     if F.Stop then stopMove(); return end
 
-    -- giu van toc vat ly = 0 de trong luc khong keo nguoc Tween
-    safe(function()
-        r.AssemblyLinearVelocity = Vector3.zero
-        r.AssemblyAngularVelocity = Vector3.zero
-        local b = ensureClip()
-        if b then b.Velocity = Vector3.zero end
-    end)
-
-    local dist = (Move.target - r.Position).Magnitude
-
-    -- da toi noi hoac tween da hoan tat
-    if dist <= 5 then
-        stopMove()
-        return
-    end
-    if activeTween and activeTween.PlaybackState == Enum.PlaybackState.Completed then
-        if dist > 8 then
-            -- server co the da keo lech nhe -> tiep tuc tween muot toi dich
-            startTweenTo(r, Move.target, Move.speed)
-        else
-            stopMove()
-        end
-        return
-    end
-
-    -- muc tieu di dong: chi tao lai tween khi muc tieu dich chuyen > 25 studs (khong khung)
+    -- muc tieu di dong: cap nhat diem den muot ma khong dung bay
     Move.reT = Move.reT + dt
-    if Move.reT > 0.5 and Move.follow then
+    if Move.reT > 0.25 and Move.follow then
         Move.reT = 0
         local np = safe(Move.follow)
         if np then
-            local nd = np + Vector3.new(0, Move.yOffset or 0, 0)
-            if (nd - Move.target).Magnitude > 25 then
-                Move.target = nd
-                startTweenTo(r, nd, Move.speed)
-            end
+            Move.target = np + Vector3.new(0, Move.yOffset or 0, 0)
         end
+    end
+
+    local curPos = r.Position
+    local delta = Move.target - curPos
+    local dist = delta.Magnitude
+
+    -- da toi noi -> dung em khong giat
+    if dist <= 4 then
+        setRigVelocity(Vector3.zero)
+        safe(function()
+            r.CFrame = CFrame.new(Move.target, Move.target + Move.flatDir * 10)
+        end)
+        stopMove()
+        return
+    end
+
+    -- van toc deu tuyet doi (giam toc em o 22 studs cuoi de khong bi vuot dich)
+    local spd = math.clamp(Move.speed or F.FlySpeed or 280, 100, 325)
+    local velMag = (dist > 22) and spd or math.clamp(dist * 12, 24, spd)
+    setRigVelocity(delta.Unit * velMag)
+
+    -- cap nhat huong mat theo huong bay
+    local flat = Vector3.new(delta.X, 0, delta.Z)
+    if flat.Magnitude > 1 then
+        Move.flatDir = flat.Unit
+        if flyGyro then
+            safe(function() flyGyro.CFrame = CFrame.new(Vector3.zero, Move.flatDir) end)
+        end
+    end
+
+    -- nap truoc chunk map phia truoc khi bay duong dai
+    Move.streamT = Move.streamT + dt
+    if Move.streamT > 1.8 and dist > 1200 then
+        Move.streamT = 0
+        local ahead = curPos + delta.Unit * 900
+        task.spawn(function()
+            safe(function() plr:RequestStreamAroundAsync(ahead) end)
+        end)
     end
 
     -- phat hien ket
@@ -2321,7 +2393,7 @@ local function loadConfig()
             if tv == fv then F[k] = v end
         end
     end
-    F.FlySpeed = math.clamp(F.FlySpeed or 300, 100, 350)
+    F.FlySpeed = math.clamp(F.FlySpeed or 280, 100, 325)
     if F.ChestDelay > 0 and F.ChestDelay < 1 then F.ChestDelay = 8 end
     F.ChestDelay = math.clamp(F.ChestDelay or 8, 0, 40)
     safe(function() setFullbright(F.Fullbright) end)
@@ -2579,7 +2651,7 @@ button(pgTP, "Ve Spawn", function()
 end, 6)
 
 header(pgTP, "CAI DAT BAY", 7)
-stepper(pgTP, "Toc do bay (an toan)", "FlySpeed", 20, 100, 350, 8)
+stepper(pgTP, "Toc do bay (an toan)", "FlySpeed", 25, 100, 325, 8)
 local modeBtn
 modeBtn = button(pgTP, "Che do: Bay muot", function()
     F.TPMode = (F.TPMode == "fly") and "instant" or "fly"
@@ -2680,6 +2752,7 @@ button(pgMisc, "STOP PulseX", function()
     setLowCPU(false)
     restoreNoClip()
     stopMove()
+    releaseFlightRig()
     safe(function()
         local h = hum()
         if h then
@@ -2936,36 +3009,84 @@ button(pgShop, "Doi Toc (3000 Fragments)", function()
 end, 9)
 
 header(pgShop, "VO THUAT (FIGHTING STYLE)", 10)
--- Goi du 2 buoc (check/unlock + mua/trang bi) theo dung remote Blox Fruits
+-- Map ten hien thi -> ten Tool thuc te trong Backpack + remote mua/trang bi
 local STYLES = {
-    { "Black Leg",       function() invoke("BuyBlackLeg", true);       return invoke("BuyBlackLeg") end },
-    { "Electro",         function() invoke("BuyElectro", true);        return invoke("BuyElectro") end },
-    { "Fishman Karate",  function() invoke("BuyFishmanKarate", true);  return invoke("BuyFishmanKarate") end },
-    { "Dragon Claw",     function() invoke("BlackbeardReward", "DragonClaw", "1"); return invoke("BlackbeardReward", "DragonClaw", "2") end },
-    { "Superhuman",      function() invoke("BuySuperhuman", true);     return invoke("BuySuperhuman") end },
-    { "Death Step",      function() invoke("BuyDeathStep", true);      return invoke("BuyDeathStep") end },
-    { "Sharkman Karate", function() invoke("BuySharkmanKarate", true); return invoke("BuySharkmanKarate") end },
-    { "Electric Claw",   function() invoke("BuyElectricClaw", true);   return invoke("BuyElectricClaw") end },
-    { "Dragon Talon",    function() invoke("BuyDragonTalon", true);    return invoke("BuyDragonTalon") end },
-    { "Godhuman",        function() invoke("BuyGodhuman", true);       return invoke("BuyGodhuman") end },
-    { "Sanguine Art",    function() invoke("BuySanguineArt", true);    return invoke("BuySanguineArt") end },
+    { label = "Black Leg (Dark Step)",  tools = { "Dark Step", "Black Leg" },       cmd = "BuyBlackLeg" },
+    { label = "Electro (Electric)",     tools = { "Electric", "Electro" },          cmd = "BuyElectro" },
+    { label = "Fishman (Water Kung Fu)",tools = { "Water Kung Fu", "Fishman" },     cmd = "BuyFishmanKarate" },
+    { label = "Dragon Claw (Breath)",   tools = { "Dragon Breath", "Dragon Claw" }, bb = "DragonClaw" },
+    { label = "Superhuman",             tools = { "Superhuman" },                   cmd = "BuySuperhuman" },
+    { label = "Death Step",             tools = { "Death Step" },                   cmd = "BuyDeathStep" },
+    { label = "Sharkman Karate",        tools = { "Sharkman Karate" },              cmd = "BuySharkmanKarate", rf = "RF/SharkmanMaster" },
+    { label = "Electric Claw",          tools = { "Electric Claw" },                cmd = "BuyElectricClaw" },
+    { label = "Dragon Talon",           tools = { "Dragon Talon" },                 cmd = "BuyDragonTalon" },
+    { label = "Godhuman",               tools = { "Godhuman" },                     cmd = "BuyGodhuman" },
+    { label = "Sanguine Art",           tools = { "Sanguine Art" },                 cmd = "BuySanguineArt" },
 }
-for i, st in ipairs(STYLES) do
-    button(pgShop, st[1], function()
-        task.spawn(function()
-            local res = st[2]()
-            task.wait(0.15)
-            local got = findTool("Melee")
-            if got and got.Name:lower():find(st[1]:lower():sub(1, 5), 1, true) then
-                toast((F.Lang == "en" and "Equipped: " or "Da doi vo: ") .. got.Name, "ok")
-            elseif type(res) == "string" and res ~= "" then
-                toast(st[1] .. ": " .. res, "err")
-            elseif res == 1 or res == true then
-                toast(st[1] .. " - OK!", "ok")
-            else
-                toast(st[1] .. (F.Lang == "en" and ": Not unlocked / Not enough Beli" or ": Chua mo khoa hoac khong du Beli/Frag"), "err")
+
+local function buyOrEquipStyle(st)
+    -- 1. Neu dang co san trong tui/tren tay -> cam len ngay
+    local already = findToolByNames(st.tools)
+    if already then
+        local h = hum()
+        if h then safe(function() h:EquipTool(already) end) end
+        toast((F.Lang == "en" and "Already equipped: " or "Dang co san: ") .. already.Name, "ok")
+        return
+    end
+
+    -- Bo cam vu khi hien tai de server doi tool sach
+    local h = hum()
+    if h then safe(function() h:UnequipTools() end) end
+
+    local res1, res2 = nil, nil
+    if st.bb then
+        res1 = invoke("BlackbeardReward", st.bb, "1")
+        res2 = invoke("BlackbeardReward", st.bb, "2")
+    else
+        -- Thu goi truc tiep truoc (nhanh nhat cho vo da so huu)
+        res1 = invoke(st.cmd)
+        task.wait(0.25)
+        if not findToolByNames(st.tools) then
+            -- Thu quy trinh 2 buoc (check/confirm roi mua/doi)
+            invoke(st.cmd, true)
+            task.wait(0.1)
+            res2 = invoke(st.cmd)
+        end
+        -- Rieng Sharkman Karate (ban update 2025/2026 co RF/SharkmanMaster)
+        if st.rf and not findToolByNames(st.tools) then
+            local rf = netRemote(st.rf)
+            if rf then
+                safe(function() rf:InvokeServer("Buy") end)
+                safe(function() rf:InvokeServer("Equip") end)
             end
-        end)
+        end
+    end
+
+    -- Cho toi da 1.0s de Backpack cap nhat tool moi (ho tro ping cao)
+    local got = nil
+    for _ = 1, 10 do
+        got = findToolByNames(st.tools)
+        if got then break end
+        task.wait(0.1)
+    end
+
+    if got then
+        local h2 = hum()
+        if h2 then safe(function() h2:EquipTool(got) end) end
+        toast((F.Lang == "en" and "Switched to: " or "Da doi vo: ") .. got.Name, "ok")
+        return
+    end
+
+    local msg = (type(res2) == "string" and res2 ~= "" and res2)
+        or (type(res1) == "string" and res1 ~= "" and res1)
+        or tostring(res2 ~= nil and res2 or res1)
+    safe(function() print("[PulseX Shop]", st.label, "res1=", res1, "res2=", res2) end)
+    toast(st.label .. " -> " .. msg, "err")
+end
+
+for i, st in ipairs(STYLES) do
+    button(pgShop, st.label, function()
+        task.spawn(buyOrEquipStyle, st)
     end, 10 + i)
 end
 
@@ -3009,7 +3130,7 @@ toggle(pgCfg, "Bao khi nhan vat chet", "HookDeath", nil, 8)
 toggle(pgCfg, "Bao khi len level", "HookLevel", nil, 9)
 button(pgCfg, "Gui thu webhook", function()
     if not F.HookURL or F.HookURL == "" then toast("Chua co URL webhook"); return end
-    hook("Test webhook tu PulseX v4.0", true)
+    hook("Test webhook tu PulseX v4.2", true)
     toast("Da gui thu (khong thay gi = executor chan POST)")
 end, 10)
 note(pgCfg, "Webhook can executor ho tro request / http_request. Velocity PC co the chan POST, luc do se khong thay tin nhan nao.", 11)
@@ -3622,7 +3743,7 @@ local function playIntro()
         Position = UDim2.new(0, 0, 0, 86),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "BLOX FRUITS  •  v4.1",
+        Text = "BLOX FRUITS  •  v4.2",
         TextColor3 = ACCENT,
         TextTransparency = 1,
         TextSize = 10,
@@ -3695,9 +3816,9 @@ local function playIntro()
 end
 
 --====================== START ======================
-setAction("PulseX v4.1")
+setAction("PulseX v4.2")
 task.spawn(function()
     safe(playIntro)
-    toast(F.Lang == "en" and "PulseX v4.1 - Ready!" or "PulseX v4.1 - San sang!", "ok")
+    toast(F.Lang == "en" and "PulseX v4.2 - Ready!" or "PulseX v4.2 - San sang!", "ok")
 end)
-safe(function() print("[PulseX] v4.1 loaded OK") end)
+safe(function() print("[PulseX] v4.2 loaded OK") end)
