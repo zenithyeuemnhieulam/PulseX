@@ -1,9 +1,9 @@
 --[[
 =====================================================================
-    PulseX  v4.6   |   Blox Fruits        (17/12/2026)
+    PulseX  v4.7   |   Blox Fruits        (21/12/2026)
     ---------------------------------------------------------------
     - Khong Rayfield / khong Drawing / khong loadstring
-    - Chay: Velocity (PC), Delta, Fluxus, Arceus X, CodeX, Hydrogen
+    - Chay: Velocity, Volcano, Solara, Delta, Fluxus, Arceus X, CodeX, Hydrogen
     - Bam RightShift de an/hien UI  (an UI se co nut PX de mo lai)
 
     v4.5 them / fix so voi 4.4:
@@ -186,42 +186,107 @@ local F = {
 
 local PX = {}
 
---====================== SERVICES ======================
-local Players    = game:GetService("Players")
-local UIS        = game:GetService("UserInputService")
-local RS         = game:GetService("RunService")
-local TS         = game:GetService("TweenService")
-local Lighting   = game:GetService("Lighting")
-local VU         = game:GetService("VirtualUser")
-local TP         = game:GetService("TeleportService")
-local VIM        = game:GetService("VirtualInputManager")
-local RServ      = game:GetService("ReplicatedStorage")
-local CollS      = game:GetService("CollectionService")
-
-local plr = Players.LocalPlayer
-
 local function safe(fn, ...)
     local ok, res = pcall(fn, ...)
     if ok then return res end
     return nil
 end
 
+safe(function() print("[PulseX] Booting v4.7...") end)
+
+if not safe(function() return game:IsLoaded() end) then
+    safe(function() game.Loaded:Wait() end)
+end
+
+--====================== SERVICES ======================
+function PX.svc(name)
+    return safe(function() return game:GetService(name) end)
+        or safe(function() return game:FindService(name) end)
+end
+
+local Players    = PX.svc("Players")
+local UIS        = PX.svc("UserInputService")
+local RS         = PX.svc("RunService")
+local TS         = PX.svc("TweenService")
+local Lighting   = PX.svc("Lighting")
+local VU         = PX.svc("VirtualUser")
+local TP         = PX.svc("TeleportService")
+local VIM        = PX.svc("VirtualInputManager")
+local RServ      = PX.svc("ReplicatedStorage")
+local CollS      = PX.svc("CollectionService")
+
+local plr = Players and Players.LocalPlayer or nil
+if not plr and Players then
+    local t0 = os.clock()
+    while not plr and (os.clock() - t0) < 15 do
+        task.wait(0.1)
+        plr = Players.LocalPlayer
+    end
+end
+
 --====================== GUI ROOT ======================
-function PX.guiParent()
-    local p
-    p = safe(function() return gethui() end)
-    if p then return p end
-    p = safe(function() return game:GetService("CoreGui") end)
-    if p then return p end
-    p = safe(function() return plr:FindFirstChildOfClass("PlayerGui") end)
-    if p then return p end
-    return safe(function() return plr:WaitForChild("PlayerGui", 10) end)
+function PX.cleanOldGui(parent)
+    if not parent then return end
+    safe(function()
+        for _, ch in ipairs(parent:GetChildren()) do
+            if ch:IsA("ScreenGui") and tostring(ch.Name):sub(1, 7) == "PulseX_" then
+                ch:Destroy()
+            end
+        end
+    end)
+end
+
+function PX.mountGui(gui)
+    local cands = {}
+    local hui = safe(function() return type(gethui) == "function" and gethui() or nil end)
+    if hui then
+        if safe(function() return hui:IsA("ScreenGui") end) then
+            local hp = safe(function() return hui.Parent end)
+            if hp then cands[#cands + 1] = hp end
+        end
+        cands[#cands + 1] = hui
+    end
+    local cg = PX.svc("CoreGui")
+    if cg then cands[#cands + 1] = cg end
+    local pg = safe(function()
+        return plr and (plr:FindFirstChildOfClass("PlayerGui") or plr:WaitForChild("PlayerGui", 10)) or nil
+    end)
+    if pg then cands[#cands + 1] = pg end
+
+    for _, p in ipairs(cands) do
+        PX.cleanOldGui(p)
+    end
+    for _, p in ipairs(cands) do
+        safe(function() gui.Parent = p end)
+        if gui.Parent == p then break end
+    end
+
+    -- Self-healing watchdog: if gethui/CoreGui container does not actually render (AbsoluteSize == 0), move to CoreGui/PlayerGui
+    task.spawn(function()
+        task.wait(0.25)
+        if not gui or F.Stop then return end
+        local okSize = safe(function() return gui.Parent ~= nil and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 end)
+        if not okSize then
+            if cg and gui.Parent ~= cg then
+                safe(function() gui.Parent = cg end)
+                task.wait(0.15)
+            end
+            okSize = safe(function() return gui.Parent ~= nil and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 end)
+            if not okSize then
+                local pg2 = safe(function()
+                    return plr and (plr:FindFirstChildOfClass("PlayerGui") or plr:WaitForChild("PlayerGui", 10)) or nil
+                end)
+                if pg2 then safe(function() gui.Parent = pg2 end) end
+            end
+            if PX.fit then safe(PX.fit) end
+        end
+    end)
 end
 
 if getgenv and getgenv().PulseX_Gui then
     safe(function() getgenv().PulseX_Gui:Destroy() end)
 end
-safe(function() RS:UnbindFromRenderStep("PulseX_Move") end)
+safe(function() if RS then RS:UnbindFromRenderStep("PulseX_Move") end end)
 
 local sg = Instance.new("ScreenGui")
 sg.Name = "PulseX_" .. tostring(math.random(100000, 999999))
@@ -229,10 +294,7 @@ sg.ResetOnSpawn = false
 sg.IgnoreGuiInset = true
 sg.DisplayOrder = 999999
 sg.Enabled = true
-safe(function() sg.Parent = PX.guiParent() end)
-if not sg.Parent then
-    safe(function() sg.Parent = plr:WaitForChild("PlayerGui", 10) end)
-end
+PX.mountGui(sg)
 if getgenv then getgenv().PulseX_Gui = sg end
 
 --====================== COLORS (PulseX Neon) ======================
@@ -529,7 +591,7 @@ PX.VerPill = PX.mk("TextLabel", {
     Position = UDim2.new(0, 114, 0.5, -9),
     Size = UDim2.new(0, 38, 0, 18),
     Font = Enum.Font.GothamBold,
-    Text = "v4.6",
+    Text = "v4.7",
     TextColor3 = ACCENT,
     TextSize = 10,
 }, PX.Top)
@@ -1271,13 +1333,16 @@ function PX.doAttack(kind)
     safe(function()
         local cam = workspace.CurrentCamera
         local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
-        VU:CaptureController()
-        VU:ClickButton1(Vector2.new(vp.X / 2, vp.Y / 2))
+        if VU then
+            VU:CaptureController()
+            VU:ClickButton1(Vector2.new(vp.X / 2, vp.Y / 2))
+        end
     end)
 end
 
 function PX.pressKey(key)
     local ok = safe(function()
+        if not VIM then return nil end
         VIM:SendKeyEvent(true, key, false, game)
         task.wait(0.03)
         VIM:SendKeyEvent(false, key, false, game)
@@ -2545,7 +2610,7 @@ function PX.hopServer()
 end
 
 --====================== CONFIG SAVE / LOAD ======================
-local HttpS = game:GetService("HttpService")
+PX.HttpS = PX.svc("HttpService")
 PX.CONFIG_FILE = "PulseX_Config.json"
 PX.CONFIG_KEY  = "PulseX_Config"
 PX.CFG_SKIP = { Action = true, Stop = true }
@@ -2579,7 +2644,7 @@ function PX.fileRead(name)
 end
 
 function PX.saveConfig()
-    local data = safe(function() return HttpS:JSONEncode(PX.cfgTable()) end)
+    local data = safe(function() return PX.HttpS:JSONEncode(PX.cfgTable()) end)
     if not data then data = "{}" end
     if PX.fileWrite(PX.CONFIG_FILE, data) then return "file" end
     if getgenv then
@@ -2595,7 +2660,7 @@ function PX.loadConfig()
     local data = PX.fileRead(PX.CONFIG_FILE)
     if not data and getgenv then data = getgenv()[PX.CONFIG_KEY] end
     if not data then return false end
-    local t = safe(function() return HttpS:JSONDecode(data) end)
+    local t = safe(function() return PX.HttpS:JSONDecode(data) end)
     if type(t) ~= "table" then return false end
     for k, v in pairs(t) do
         if F[k] ~= nil and not PX.CFG_SKIP[k] then
@@ -2642,7 +2707,7 @@ function PX.hook(text, force)
     if not force and (os.clock() - PX.lastHook) < 2 then return end
     PX.lastHook = os.clock()
     local body = safe(function()
-        return HttpS:JSONEncode({ content = "**PulseX** | " .. tostring(text) })
+        return PX.HttpS:JSONEncode({ content = "**PulseX** | " .. tostring(text) })
     end)
     if not body then return end
     PX.httpPost(F.HookURL, body)
@@ -3629,7 +3694,7 @@ PX.toggle(PX.pgCfg, "Bao khi nhan vat chet", "HookDeath", nil, 8)
 PX.toggle(PX.pgCfg, "Bao khi len level", "HookLevel", nil, 9)
 PX.button(PX.pgCfg, "Gui thu webhook", function()
     if not F.HookURL or F.HookURL == "" then PX.toast("Chua co URL webhook"); return end
-    PX.hook("Test webhook tu PulseX v4.6", true)
+    PX.hook("Test webhook tu PulseX v4.7", true)
     PX.toast("Da gui thu (khong thay gi = executor chan POST)")
 end, 10)
 PX.note(PX.pgCfg, "Webhook can executor ho tro request / http_request. Velocity PC co the chan POST, luc do se khong thay tin nhan nao.", 11)
@@ -4188,7 +4253,7 @@ end)
 --====================== ANTI AFK ======================
 safe(function()
     plr.Idled:Connect(function()
-        if F.AntiAFK then
+        if F.AntiAFK and VU then
             VU:CaptureController()
             VU:ClickButton2(Vector2.new())
         end
@@ -4204,6 +4269,8 @@ function PX.playIntro()
         BorderSizePixel = 0,
         ZIndex = 50,
     }, sg)
+
+    PX.introOverlay = overlay
 
     local function spawnRing(col, delayT, maxSz, dur)
         task.delay(delayT or 0, function()
@@ -4274,7 +4341,7 @@ function PX.playIntro()
         Position = UDim2.new(0, 0, 0, 86),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "BLOX FRUITS  •  v4.6",
+        Text = "BLOX FRUITS  •  v4.7",
         TextColor3 = ACCENT,
         TextTransparency = 1,
         TextSize = 10,
@@ -4347,11 +4414,28 @@ function PX.playIntro()
 end
 
 --====================== START ======================
-PX.setAction("PulseX v4.6")
+PX.setAction("PulseX v4.7")
 task.spawn(function()
     safe(PX.playIntro)
-    PX.toast(F.Lang == "en" and "PulseX v4.6 - Ready!" or "PulseX v4.6 - San sang!", "ok")
+    safe(function()
+        if PX.introOverlay then
+            PX.introOverlay:Destroy()
+            PX.introOverlay = nil
+        end
+    end)
+    if not PX.uiVisible and not PX.FloatBtn.Visible then
+        safe(function()
+            PX.uiVisible = true
+            PX.FloatBtn.Visible = false
+            PX.Main.Visible = true
+            PX.fit()
+            PX.scr.Scale = PX.baseScale
+        end)
+    end
+    PX.toast(F.Lang == "en" and "PulseX v4.7 - Ready!" or "PulseX v4.7 - San sang!", "ok")
     task.wait(1)
     safe(PX.checkGachaTime, true)
 end)
-safe(function() print("[PulseX] v4.6 loaded OK") end)
+safe(function()
+    print("[PulseX] v4.7 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+end)
