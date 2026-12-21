@@ -1,190 +1,130 @@
 --[[
 =====================================================================
-    PulseX  v4.7   |   Blox Fruits        (21/12/2026)
+    PulseX Hub  v5.0   |   Blox Fruits        (21/12/2026)
     ---------------------------------------------------------------
-    - Khong Rayfield / khong Drawing / khong loadstring
-    - Chay: Velocity, Volcano, Solara, Delta, Fluxus, Arceus X, CodeX, Hydrogen
-    - Bam RightShift de an/hien UI  (an UI se co nut PX de mo lai)
-
-    v4.5 them / fix so voi 4.4:
-      * HET GIAT KHI BAY & KHI DANH QUAI:
-        - dung BindToRenderStep truoc Camera (khong bi lech 1 frame giua nhan vat va camera)
-        - them vung dem do cao bay mac dinh (khong dao dong len xuong) + diem neo Hold muot khi danh M1
-      * QUEST DAO CA TIKI (SUBMERGED ISLAND Lv 2600-2810) & HO TRO CLIENT TIENG VIET:
-        - bo sung full quest Submerged Island (Reef Bandit -> Grand Devotee) + tu quet EnemySpawns cho Lv 2750-2810
-        - ho tro Quest UI Tieng Viet ("Danh bai 8 ...") + DisplayName quai + tu tim vi tri NPC Quest / tau ngam
-      * FIX RANDOM FRUIT (GACHA) + DEM NGUOC THOI GIAN & THONG BAO:
-        - xem con bao nhieu phut nua random duoc, tu bay toi Zioles neu dung qua xa, tu bao xanh khi den gio
-      * FIX DOI VO (FIGHTING STYLE) & TOOLTIP TIENG VIET:
-        - nhan dien dung ToolTip Tieng Viet ("Can chien", "Kiem", "Sung", "Trai Ac Quy") va ten vo Viet hoa
-        - neu server tu choi doi vo tu xa (0 / 2) -> tu bay toi dung NPC vo thuat roi doi + cam len tay
-
-    v3.1 them so voi 3.0:
-      * Tab RAID   : auto vao raid, auto danh, mua chip, start/leave
-      * Tab SEA    : auto danh Sea Beast / Terrorshark, auto ne khi HP thap
-      * Tab PVP    : auto danh player gan nhat, TP sau lung, reset nhan vat
-      * Tab STATUS : Level / Beli / Fragment / Ping / Players realtime,
-                     server hop, rejoin, copy JobID
-      * Fix: quest chi nhan lai khi doi level (khong spam remote)
-      * Fix: tu tat farm khi HP thap (tab Sea) de khoi chet
-      * Fix: ESP chi refresh khi co bat, do lag hon
-
-    v4.0 them so voi 3.5:
-      * SONG NGU (Tieng Viet / English): nut VI/EN ngay thanh tieu de, doi ngon ngu toan bo UI tuc thi
-      * HIEU UNG MO SCRIPT & THONG BAO MOI:
-        - Intro PulseX 3 vong song xung kich + dong trang thai khoi dong + thanh nang luong gradient
-        - Toast thong bao co tieu de PULSEX + thanh dem nguoc thoi gian duoi day
-      * THEM TELEPORT DAO (Sea 3) & TAB SHOP (mua nhanh ky nang, Gacha, Roll Bone, Reset Stat, Doi Toc)
-
-    v3.5 them so voi 3.4:
-      * HIEU UNG KHOI DONG PULSEX (Intro Splash):
-        - vong song xung kich (Pulse Rings) bung tu tam + logo PX neon + thanh tai gradient -> mo cua so chinh bang hieu ung zoom muot
-      * UI MOI (Neon Cyber-Glass PulseX):
-        - bang mau Obsidian + Electric Cyan / Neon Violet, vien cua so gradient xoay nhe lien tuc
-        - cong tac gat truot (Sliding Switch) muot thay cho nut BAT/TAT cu
-        - nut bam co hover + hieu ung nhan, o nhap tu phat sang vien khi focus
-        - tab dang chon co thanh chi bao neon, status bar co cham nhip dap (Pulse Dot)
-        - toast truot tu phai vao, nut noi PX keo tha duoc + hieu ung an/hien cua so muot
-
-    v3.4 fix so voi 3.3:
-      * LOI BAY TOC DO DEU (xa hay gan cung 1 toc do, khong bi tele nguoc):
-        - bo kẹp thoi gian tween 6s (ban cu bay xa bi tang toc len >1000 studs/s -> anti-cheat keo nguoc)
-        - di chuyen theo buoc deu moi frame (step = speed * min(dt, 0.05)), gioi han an toan 100-350 studs/s
-        - tu bat NoClip lien tuc (RunService.Stepped) khi dang bay/farm/chest -> khong dam tuong bi day nguoc
-      * FIX LUM RUONG (CHEST):
-        - dung CollectionService("_ChestTagged") + ChestModels thay vi GetDescendants (het lag, het bat nham do trang tri / ruong da mo)
-        - bay thang vao tam ruong (khong cong +4 Y, khong dung cach 10 studs) + cham vat ly + firetouchinterest + prompt
-        - tu bo qua ruong loi / da thu (chestCooldown) de chuyen sang ruong tiep theo, khong dung im khi list[1] bi blacklist
-        - fix don vi ChestDelay (mac dinh 0.4s) va hien thi dung format tren stepper
-      * FIX CHI TIET KHAC:
-        - tat Chest / Fruit / Boss / Raid / Sea / PvP la dung bay ngay
-        - uu tien di chuyen khong de Fruit / Raid / Sea / PvP gianh nhau voi Farm / Boss / Dodge
-        - nearestMob / findChests / findFruits / findBoss tu bo qua muc tieu dang bi blacklist
-
-    v3.3 them / fix so voi 3.2:
-      * FARM CO CHE DO: Quai gan nhat / Theo ten / Theo Quest / Theo Level / Mastery
-      * Dung LO LUNG tren dau quai (chinh do cao) - khong bi quai dam
-      * Fast Attack qua RE/RegisterAttack + RE/RegisterHit (loi -> tu ve danh thuong)
-      * Bring Mob: gom quai cung ten lai 1 cho
-      * Chon vu khi: Melee / Sword / Gun / Blox Fruit (truoc day cam bua tool dau tien)
-      * Mastery: danh M1 toi khi quai con X% HP roi doi vu khi + xa skill ket lieu
-      * Quest: bang quest Sea 3 dung ten NPC quest, tu nho vi tri NPC, het quest tu nhan lai
-        (ban cu goi StartQuest bang TEN QUAI -> khong bao gio nhan duoc)
-      * Doc quest dang nhan tu UI -> farm dung quai cua quest
-      * Khong co quai trong tam -> tu bay toi diem spawn (workspace._WorldOrigin.EnemySpawns)
-      * Auto Buso Haki that su (ban cu co bien Buso nhung khong dung)
-      * Fix: WalkSpeed/JumpPower bi ep ve 20/50 lien tuc -> gio phai bat moi ap
-      * Fix: Farm / Boss / Fruit / Chest gianh nhau di chuyen -> co thu tu uu tien
-      * Fix: bo click VirtualUser vao toa do co dinh (bam nham UI)
-
-    v3.2 them so voi 3.1:
-      * LOI DI CHUYEN MOI: Tween + NoClip + BodyClip (het truot/xuyen map)
-        - tween CFrame muot, BodyClip triet tieu luc roi, NoClip khong ket tuong
-        - tu cap nhat diem den khi quai di chuyen (follow target)
-      * ESP thanh he TICKER: moi module 1 interval rieng -> khong nhay, do lag
-        - them ESP Boss, hien khoang cach tren dau muc tieu
-      * Tab BOSS: auto tim + danh boss, loc ten boss, quet boss quanh day
-      * Tab CONFIG: luu / tai cau hinh (file hoac bo nho), xoa cau hinh
-      * Webhook Discord: bao khi nhat fruit / chet / len level
-      * Low CPU Mode: tat shadow, fog, giam quality -> may yeu do giat
-      * Sidebar thanh thanh cuon (11 tab khong bi tran)
-      * Fix: STOP tra lai CanCollide + tat Low CPU sach se
-
-    v3.0:
-      * DI CHUYEN BANG BAY (BodyVelocity) thay vi di cung CFrame
-        -> khong bi roi xuyen map, khong bi teleport nguoc
-      * Tu bo qua muc tieu khong toi duoc (khong bi ket 1 cho)
-      * Chest nhat 3 cach (Prompt -> ClickDetector -> Touch)
-      * ESP khong con nhap nhay
-      * Chet / respawn van chay tiep, tu equip lai tool
-      * Them: bay tu do, auto skill (farm mastery), auto quest,
-        auto tang stat, auto Buso Haki
+    - Pure Roblox ScreenGui (No Rayfield / No Drawing / No external lib)
+    - Compatible: Velocity, Volcano, Solara, Delta, Fluxus, Arceus X, CodeX, Hydrogen
+    - Two-layer Smoked Glass UI + Sidebar Search + 12 Streamlined Tabs
+    - Bilingual VI / EN + 5 Live Themes (PulseX Cyan, Banana Gold, Violet, Crimson, Emerald)
+    - RightShift to toggle UI (or draggable floating PX emblem)
 =====================================================================
 ]]
 
---====================== STATE ======================
+--====================== STATE (BACKWARD COMPAT + v5.0) ======================
 local F = {
-    Lang        = "vi",       -- "vi" | "en"
+    Lang           = "vi",           -- "vi" | "en"
+    Theme          = "PulseX Cyan",  -- live theme key
     -- farm
-    Farm        = false,
-    Attack      = false,
-    Skill       = false,
-    Range       = 300,
-    AttackDist  = 14,
-    TargetName  = "",
-    MobName     = "",
-    FarmMode    = "Nearest",  -- Nearest | Name | Quest | Level | Mastery
-    Weapon      = "Melee",    -- Melee | Sword | Gun | Blox Fruit
-    Height      = 10,         -- do cao lo lung tren dau quai
-    FastAttack  = true,
-    BringMob    = true,
-    BringRange  = 250,
-    MasteryHP   = 30,         -- % HP quai de bat dau xa skill
-    MasteryWeapon = "Blox Fruit",
-    SkillKeys   = "ZXCV",
-    QuestOverride = "",       -- vd: "TikiQuest3,2,Skull Slayer"
-    SpeedOn     = false,
-    JumpOn      = false,
-    -- chest / fruit
-    Chest       = false,
-    ChestDelay  = 8,          -- x0.05s = 0.4s
-    Fruit       = false,
-    FruitRange  = 4000,
-    GachaNotify = true,
+    Farm           = false,
+    Attack         = false,
+    Skill          = false,
+    SkZ            = true,
+    SkX            = true,
+    SkC            = true,
+    SkV            = true,
+    SkF            = false,
+    AutoClick      = true,
+    Range          = 300,
+    AttackDist     = 14,
+    TargetName     = "",
+    MobName        = "",
+    SelectedMob    = "",
+    FarmMode       = "Level",        -- Level | Quest | Nearest | Name | Bones | Katakuri | Mastery
+    Weapon         = "Melee",        -- Melee | Sword | Gun | Blox Fruit
+    Height         = 12,
+    FastAttack     = true,
+    BringMob       = true,
+    BringRange     = 280,
+    MasteryHP      = 30,
+    MasteryWeapon  = "Blox Fruit",
+    SkillKeys      = "ZXCV",
+    QuestOverride  = "",
+    AutoCakeDim    = false,
+    SafeSky        = false,
+    SafeSkyHP      = 30,
+    AutoV3         = false,
+    AutoV4         = false,
+    AutoKen        = false,
+    SpeedOn        = false,
+    JumpOn         = false,
+    -- chest / fruit / shop
+    Chest          = false,
+    ChestHop       = false,
+    ChestDelay     = 8,              -- x0.05s = 0.4s
+    Fruit          = false,
+    AutoStoreFruit = false,
+    FruitRange     = 5000,
+    AutoGacha      = false,
+    GachaNotify    = true,
     GachaReadyUnix = 0,
+    AutoBone       = false,
+    SelectedStyle  = "Dragon Talon",
     -- quest / stat
-    Quest       = false,
-    StatAuto    = false,
+    Quest          = true,
+    StatAuto       = false,
+    StatPriority   = "Melee",
     -- moving
-    FlySpeed    = 220,        -- mac dinh 220 (100..300) an toan tuyet doi, khong bi keo nguoc
-    FlyHeight   = 120,        -- do cao bay mac dinh (40..350): luon len cao roi moi bay ngang
-    TPMode      = "fly",      -- "fly" | "instant"
-    Fly         = false,      -- bay tu do
+    FlySpeed       = 220,
+    FlyHeight      = 120,
+    TPMode         = "fly",          -- "fly" | "instant"
+    Fly            = false,
+    SelectedIsland = "",
     -- esp
-    ESPPlayer   = false,
-    ESPMob      = false,
-    ESPChest    = false,
-    ESPFruit    = false,
-    ESPBoss     = false,
-    ESPDist     = false,
-    -- misc
-    Speed       = 20,
-    Jump        = 50,
-    NoClip      = false,
-    AntiAFK     = true,
-    Fullbright  = false,
-    Buso        = false,
+    ESPPlayer      = false,
+    ESPMob         = false,
+    ESPChest       = false,
+    ESPFruit       = false,
+    ESPBoss        = false,
+    ESPIsland      = false,
+    ESPDist        = true,
+    -- misc / perf
+    Speed          = 40,
+    Jump           = 50,
+    NoClip         = false,
+    AntiAFK        = true,
+    Fullbright     = false,
+    NoFog          = false,
+    LowCPU         = false,
+    Buso           = true,
     -- raid
-    RaidAuto    = false,
-    RaidKill    = false,
-    RaidType    = "Normal",     -- "Normal" | "Advanced"
+    RaidAuto       = false,
+    RaidKill       = false,
+    RaidType       = "Normal",       -- "Normal" | "Advanced"
+    RaidChip       = "Flame",
     -- sea event
-    SeaKill     = false,
-    SeaDodge    = false,
-    SeaHP       = 30,           -- % HP de ne
-    SeaRange    = 600,
+    SeaKill        = false,
+    SeaDodge       = false,
+    SeaHP          = 30,
+    SeaRange       = 800,
+    BoatSpeedOn    = false,
+    BoatSpeed      = 300,
     -- pvp
-    PvPAuto     = false,
-    PvPRange    = 200,
-    PvPBehind   = false,
-    -- status
-    HopDelay    = 3,
+    PvPAuto        = false,
+    PvPRange       = 300,
+    PvPBehind      = true,
+    SelectedPlayer = "",
+    -- status / server
+    InputJobId     = "",
+    SpamJoin       = false,
+    HopDelay       = 3,
     -- boss
-    BossAuto    = false,
-    BossRange   = 4000,
-    BossName    = "",
-    -- webhook / config / perf
-    HookURL     = "",
-    HookFruit   = true,
-    HookDeath   = true,
-    HookLevel   = true,
-    LowCPU      = false,
+    BossAuto       = false,
+    BossRange      = 5000,
+    BossName       = "",
+    SelectedBoss   = "",
+    -- webhook
+    HookURL        = "",
+    HookFruit      = true,
+    HookEvent      = true,
+    HookDeath      = true,
+    HookLevel      = true,
     -- system
-    Action      = "San sang",
-    Stop        = false,
+    Action         = "San sang",
+    Stop           = false,
 }
 
 local PX = {}
+PX.SessionStart = os.clock()
 
 local function safe(fn, ...)
     local ok, res = pcall(fn, ...)
@@ -192,7 +132,7 @@ local function safe(fn, ...)
     return nil
 end
 
-safe(function() print("[PulseX] Booting v4.7...") end)
+safe(function() print("[PulseX] Booting v5.0...") end)
 
 if not safe(function() return game:IsLoaded() end) then
     safe(function() game.Loaded:Wait() end)
@@ -204,16 +144,17 @@ function PX.svc(name)
         or safe(function() return game:FindService(name) end)
 end
 
-local Players    = PX.svc("Players")
-local UIS        = PX.svc("UserInputService")
-local RS         = PX.svc("RunService")
-local TS         = PX.svc("TweenService")
-local Lighting   = PX.svc("Lighting")
-local VU         = PX.svc("VirtualUser")
-local TP         = PX.svc("TeleportService")
-local VIM        = PX.svc("VirtualInputManager")
-local RServ      = PX.svc("ReplicatedStorage")
-local CollS      = PX.svc("CollectionService")
+local Players   = PX.svc("Players")
+local UIS       = PX.svc("UserInputService")
+local RS        = PX.svc("RunService")
+local TS        = PX.svc("TweenService")
+local Lighting  = PX.svc("Lighting")
+local VU        = PX.svc("VirtualUser")
+local TP        = PX.svc("TeleportService")
+local VIM       = PX.svc("VirtualInputManager")
+local RServ     = PX.svc("ReplicatedStorage")
+local CollS     = PX.svc("CollectionService")
+local HttpS     = PX.svc("HttpService")
 
 local plr = Players and Players.LocalPlayer or nil
 if not plr and Players then
@@ -224,7 +165,7 @@ if not plr and Players then
     end
 end
 
---====================== GUI ROOT ======================
+--====================== GUI ROOT (SELF-HEALING) ======================
 function PX.cleanOldGui(parent)
     if not parent then return end
     safe(function()
@@ -253,15 +194,12 @@ function PX.mountGui(gui)
     end)
     if pg then cands[#cands + 1] = pg end
 
-    for _, p in ipairs(cands) do
-        PX.cleanOldGui(p)
-    end
+    for _, p in ipairs(cands) do PX.cleanOldGui(p) end
     for _, p in ipairs(cands) do
         safe(function() gui.Parent = p end)
         if gui.Parent == p then break end
     end
 
-    -- Self-healing watchdog: if gethui/CoreGui container does not actually render (AbsoluteSize == 0), move to CoreGui/PlayerGui
     task.spawn(function()
         task.wait(0.25)
         if not gui or F.Stop then return end
@@ -297,153 +235,262 @@ sg.Enabled = true
 PX.mountGui(sg)
 if getgenv then getgenv().PulseX_Gui = sg end
 
---====================== COLORS (PulseX Neon) ======================
-local BG      = Color3.fromRGB(11, 13, 20)
-local BG2     = Color3.fromRGB(18, 22, 34)
-local BG3     = Color3.fromRGB(28, 34, 52)
-local HOVER   = Color3.fromRGB(36, 44, 68)
-local BORDER  = Color3.fromRGB(45, 54, 82)
-local ACCENT  = Color3.fromRGB(0, 240, 255)
-local ACCENT2 = Color3.fromRGB(145, 95, 255)
-local TXT     = Color3.fromRGB(240, 244, 255)
-local MUTED   = Color3.fromRGB(138, 148, 178)
-local OFF     = Color3.fromRGB(46, 52, 74)
-local RED     = Color3.fromRGB(235, 72, 96)
+--====================== THEMES (2-LAYER SMOKED GLASS) ======================
+PX.THEMES = {
+    ["PulseX Cyan"] = {
+        Accent    = Color3.fromRGB(0, 224, 255),
+        AccentBtn = Color3.fromRGB(0, 178, 212),
+        AccentSel = Color3.fromRGB(0, 138, 170),
+        AccentDim = Color3.fromRGB(0, 132, 158),
+    },
+    ["Banana Gold"] = {
+        Accent    = Color3.fromRGB(228, 198, 90),
+        AccentBtn = Color3.fromRGB(198, 176, 102),
+        AccentSel = Color3.fromRGB(168, 148, 76),
+        AccentDim = Color3.fromRGB(155, 142, 96),
+    },
+    ["Neon Violet"] = {
+        Accent    = Color3.fromRGB(165, 110, 255),
+        AccentBtn = Color3.fromRGB(132, 82, 220),
+        AccentSel = Color3.fromRGB(108, 66, 185),
+        AccentDim = Color3.fromRGB(115, 86, 172),
+    },
+    ["Crimson Pulse"] = {
+        Accent    = Color3.fromRGB(255, 86, 112),
+        AccentBtn = Color3.fromRGB(214, 62, 88),
+        AccentSel = Color3.fromRGB(168, 48, 68),
+        AccentDim = Color3.fromRGB(165, 72, 88),
+    },
+    ["Emerald"] = {
+        Accent    = Color3.fromRGB(52, 232, 158),
+        AccentBtn = Color3.fromRGB(36, 186, 126),
+        AccentSel = Color3.fromRGB(28, 146, 98),
+        AccentDim = Color3.fromRGB(48, 150, 110),
+    },
+}
+PX.THEME_NAMES = { "PulseX Cyan", "Banana Gold", "Neon Violet", "Crimson Pulse", "Emerald" }
+
+local THEME = {
+    Shell     = Color3.fromRGB(20, 23, 30),
+    ShellRim  = Color3.fromRGB(185, 192, 208),
+    Panel     = Color3.fromRGB(14, 16, 20),
+    Row       = Color3.fromRGB(24, 27, 33),
+    RowHover  = Color3.fromRGB(31, 35, 44),
+    RowStroke = Color3.fromRGB(39, 43, 52),
+    Input     = Color3.fromRGB(33, 37, 45),
+    InputDim  = Color3.fromRGB(22, 25, 31),
+    TabActive = Color3.fromRGB(27, 31, 39),
+    Text      = Color3.fromRGB(240, 243, 248),
+    Muted     = Color3.fromRGB(142, 148, 162),
+    BoxOff    = Color3.fromRGB(19, 21, 26),
+    DropBg    = Color3.fromRGB(18, 20, 25),
+    Danger    = Color3.fromRGB(235, 72, 96),
+    Ok        = Color3.fromRGB(52, 232, 158),
+    Warn      = Color3.fromRGB(255, 202, 86),
+    Accent    = PX.THEMES["PulseX Cyan"].Accent,
+    AccentBtn = PX.THEMES["PulseX Cyan"].AccentBtn,
+    AccentSel = PX.THEMES["PulseX Cyan"].AccentSel,
+    AccentDim = PX.THEMES["PulseX Cyan"].AccentDim,
+}
+
+PX.accentHooks = {}
+function PX.bindAccent(fn)
+    PX.accentHooks[#PX.accentHooks + 1] = fn
+    safe(fn)
+end
+function PX.applyTheme(name)
+    local p = PX.THEMES[name] or PX.THEMES["PulseX Cyan"]
+    F.Theme = PX.THEMES[name] and name or "PulseX Cyan"
+    THEME.Accent    = p.Accent
+    THEME.AccentBtn = p.AccentBtn
+    THEME.AccentSel = p.AccentSel
+    THEME.AccentDim = p.AccentDim
+    for _, fn in ipairs(PX.accentHooks) do safe(fn) end
+end
 
 --====================== BILINGUAL (VI / EN) ======================
 local EN_MAP = {
     -- Tabs
-    ["FARM"] = "FARM", ["CHEST"] = "CHEST", ["BAY / TP"] = "TELEPORT",
-    ["ESP"] = "ESP", ["MISC"] = "MISC", ["RAID"] = "RAID",
-    ["SEA EVENT"] = "SEA EVENT", ["PVP"] = "PVP", ["STATUS"] = "STATUS",
-    ["BOSS"] = "BOSS", ["SHOP"] = "SHOP", ["CONFIG"] = "SETTINGS",
-    -- Headers
-    ["AUTO FARM"] = "AUTO FARM", ["CAI DAT FARM"] = "FARM SETTINGS",
-    ["MASTERY"] = "MASTERY FARM", ["QUEST"] = "QUEST SYSTEM", ["KHAC"] = "OTHER",
-    ["DEVIL FRUIT"] = "DEVIL FRUIT", ["BAY TOI"] = "FLY TO",
-    ["TELEPORT DAO (SEA 3)"] = "ISLAND TELEPORT (SEA 3)",
-    ["CAI DAT BAY"] = "FLIGHT SETTINGS", ["HIGHLIGHT"] = "ESP OVERLAY",
-    ["NHAN VAT"] = "CHARACTER & VISUAL", ["SERVER"] = "SERVER",
-    ["TAT SCRIPT"] = "TERMINATE", ["AUTO RAID"] = "AUTO RAID",
-    ["THAO TAC"] = "ACTIONS", ["SEA BEAST"] = "SEA EVENTS",
-    ["AN TOAN"] = "SAFETY", ["AUTO PVP"] = "AUTO PVP",
-    ["HANH DONG"] = "ACTIONS", ["THONG TIN"] = "ACCOUNT STATUS",
-    ["AUTO BOSS"] = "AUTO BOSS", ["LUU / TAI CAU HINH"] = "LANGUAGE & CONFIG",
-    ["WEBHOOK DISCORD"] = "DISCORD WEBHOOK",
-    ["KY NANG & TIEN ICH"] = "ABILITIES & UTILITIES",
-    ["VO THUAT (FIGHTING STYLE)"] = "FIGHTING STYLES",
-    -- Toggles & Buttons
-    ["Auto Farm"] = "Auto Farm",
-    ["Fast Attack (RegisterHit)"] = "Fast Attack (RegisterHit)",
-    ["Bring Mob (gom quai)"] = "Bring Mob (Group Mobs)",
-    ["Auto Skill khi danh"] = "Auto Skill while Farming",
-    ["Auto Attack (danh tai cho)"] = "Auto Attack (Stationary)",
-    ["Auto Buso Haki"] = "Auto Buso Haki",
-    ["Auto tang stat"] = "Auto Add Stats",
-    ["Tu nhan quest (Quest / Level)"] = "Auto Accept Quest (Quest / Level)",
-    ["Nhan quest ngay (dung gan NPC)"] = "Accept Quest Now (near NPC)",
-    ["Ghi vi tri NPC quest = vi tri dang dung"] = "Save Current Pos as Quest NPC",
-    ["Toi quai gan nhat"] = "Fly to Nearest Mob",
-    ["Auto nhat chest"] = "Auto Collect Chests",
-    ["Toi chest gan nhat"] = "Fly to Nearest Chest",
-    ["Dem so chest"] = "Count Available Chests",
-    ["Auto nhat Devil Fruit"] = "Auto Collect Devil Fruits",
-    ["Toi fruit gan nhat"] = "Fly to Nearest Fruit",
-    ["Toi player gan nhat"] = "Fly to Nearest Player",
-    ["Ve Spawn"] = "Fly to Spawn",
-    ["Bay tu do (WASD + Space/Ctrl)"] = "Free Fly (WASD + Space/Ctrl)",
-    ["Dung bay / dung di chuyen"] = "Stop Moving Immediately",
-    ["ESP Player (xanh duong)"] = "Player ESP (Blue)",
-    ["ESP Quai (do)"] = "Mob ESP (Red)",
-    ["ESP Chest (vang)"] = "Chest ESP (Gold)",
-    ["ESP Fruit (xanh la)"] = "Devil Fruit ESP (Green)",
-    ["ESP Boss (tim)"] = "Boss ESP (Purple)",
-    ["Hien khoang cach tren dau"] = "Show Name & Distance",
-    ["Xoa het ESP"] = "Clear All ESP",
-    ["Ap WalkSpeed tuy chinh"] = "Enable Custom WalkSpeed",
-    ["Ap JumpPower tuy chinh"] = "Enable Custom JumpPower",
-    ["NoClip (xuyen tuong)"] = "NoClip (Walk Through Walls)",
-    ["Anti AFK"] = "Anti-AFK",
-    ["Fullbright (sang map)"] = "Fullbright",
-    ["Low CPU (may yeu, do giat)"] = "Low CPU Mode (FPS Boost)",
-    ["Bat / tat Buso Haki"] = "Toggle Buso Haki",
-    ["Rejoin server"] = "Rejoin Server",
-    ["Copy JobID"] = "Copy JobID",
-    ["STOP PulseX"] = "STOP & CLOSE PulseX",
-    ["Auto vao raid (tu start)"] = "Auto Start Raid",
-    ["Auto danh quai trong raid"] = "Auto Kill Raid Mobs",
-    ["Mua chip raid"] = "Buy Raid Chip",
-    ["Start Raid"] = "Start Raid",
-    ["Leave Raid"] = "Leave Raid",
-    ["Kiem tra dang trong raid"] = "Check Raid Status",
-    ["Liet ke raid co san"] = "List Available Raids",
-    ["Auto danh Sea Beast"] = "Auto Kill Sea Beast",
-    ["Toi Sea Beast gan nhat"] = "Fly to Nearest Sea Beast",
-    ["Quet Sea Beast quanh day"] = "Scan Nearby Sea Beasts",
-    ["Auto ne khi HP thap"] = "Auto Dodge on Low HP",
-    ["Auto danh player gan nhat"] = "Auto Attack Nearest Player",
-    ["TP sau lung truoc khi danh"] = "Stay Behind Target",
-    ["TP sau lung player gan nhat"] = "TP Behind Nearest Player",
-    ["Reset nhan vat"] = "Reset Character",
-    ["Server hop (doi server)"] = "Server Hop",
-    ["Rejoin server hien tai"] = "Rejoin Current Server",
-    ["Auto tim + danh boss"] = "Auto Find & Kill Boss",
-    ["Toi boss gan nhat"] = "Fly to Nearest Boss",
-    ["Quet boss quanh day"] = "Scan Nearby Bosses",
-    ["Luu cau hinh hien tai"] = "Save Current Config",
-    ["Tai cau hinh da luu"] = "Load Saved Config",
-    ["Xoa cau hinh da luu"] = "Delete Saved Config",
-    ["Bao khi nhat duoc Devil Fruit"] = "Notify on Devil Fruit Pickup",
-    ["Bao khi nhan vat chet"] = "Notify on Character Death",
-    ["Bao khi len level"] = "Notify on Level Up",
-    ["Gui thu webhook"] = "Send Test Webhook",
-    ["Random Fruit (Blox Fruit Gacha)"] = "Random Fruit (Blox Fruit Gacha)",
-    ["Xem thoi gian Random Fruit"] = "Check Gacha Cooldown",
-    ["Bao khi den gio Random Fruit"] = "Notify When Gacha Ready",
-    ["Submerged Island (Dao Ca Tiki)"] = "Submerged Island (Tiki Underwater)",
-    ["Doi Xuong (Roll Bone)"] = "Roll Bones (Random Surprise)",
-    ["Mua Geppo (Nhay tren khong)"] = "Buy Air Jump (Geppo)",
-    ["Mua Buso Haki (Vu trang)"] = "Buy Aura (Buso Haki)",
+    ["Cua hang"] = "Shop",
+    ["Trang thai & SV"] = "Status And Server",
+    ["Nhan vat"] = "LocalPlayer",
+    ["Cai dat Farm"] = "Setting Farm",
+    ["Auto Farm"] = "Farming",
+    ["Boss & Ruong"] = "Boss & Chest",
+    ["Trai & Raid"] = "Fruit And Raid",
+    ["Su kien Bien"] = "Sea Event",
+    ["ESP"] = "ESP",
+    ["PVP"] = "PVP",
+    ["Webhook"] = "Tab Webhook",
+    ["Cai dat"] = "Setting",
+    -- Section headers
+    ["Cua hang & Tien ich"] = "Misc Shop",
+    ["Vo thuat (Fighting Style)"] = "Fighting Shop",
+    ["Thong tin Server"] = "Status",
+    ["Dieu khien Server"] = "Server",
+    ["Di chuyen & Dao"] = "Movement & Islands",
+    ["Chi so & Toc"] = "Character & Race",
+    ["Cau hinh danh & vu khi"] = "Config Farm",
+    ["An toan & Chi so"] = "Safety & Stats",
+    ["Chon & Giu Skill"] = "Hold & Select Skill",
+    ["Che do Farm chinh"] = "Farming Mode",
+    ["Nhiem vu (Quest)"] = "Quest System",
+    ["Quai & Tuy chon"] = "Target Mob",
+    ["Auto Boss"] = "Auto Boss",
+    ["Auto Nhat Ruong"] = "Auto Chest",
+    ["Trai Ac Quy"] = "Devil Fruit",
+    ["Auto Raid"] = "Raids",
+    ["San Su kien Bien"] = "Sea Events",
+    ["Dao Bi An & Thuyen"] = "Special Islands & Boat",
+    ["Hien thi Xuyen tuong"] = "ESP Overlay",
+    ["Auto PVP"] = "Auto PVP",
+    ["Hanh dong PVP"] = "Actions",
+    ["Thong bao Discord"] = "Discord Webhook",
+    ["Giao dien & Ngon ngu"] = "Theme & Language",
+    ["Toi uu FPS / Fix Lag"] = "Performance & Visuals",
+    ["Cau hinh & Thoat"] = "Config & Unload",
+    -- Controls
+    ["Random Fruit (Gacha)"] = "Random Fruit (Gacha)",
+    ["Tu dong Random Fruit"] = "Auto Random Fruit",
+    ["Bao khi den gio Random"] = "Notify When Gacha Ready",
+    ["Xem thoi gian Random"] = "Check Gacha Cooldown",
+    ["Doi Xuong (Roll Bone)"] = "Roll Bones",
+    ["Tu dong Doi Xuong"] = "Auto Roll Bones",
+    ["Mua Geppo (Nhay khong)"] = "Buy Air Jump (Geppo)",
+    ["Mua Buso Haki"] = "Buy Aura (Buso Haki)",
     ["Mua Soru (Toc bien)"] = "Buy Flash Step (Soru)",
-    ["Mua Ken Haki (Quan sat)"] = "Buy Instinct (Ken Haki)",
-    ["Reset Stat (2500 Fragments)"] = "Stat Refund (2500 Fragments)",
-    ["Doi Toc (3000 Fragments)"] = "Race Reroll (3000 Fragments)",
-    -- Steppers & TextBoxes
-    ["Khoang cach tim quai"] = "Mob Search Range",
-    ["Do cao tren dau quai"] = "Hover Height Above Mob",
-    ["Ban kinh gom quai"] = "Bring Mob Radius",
-    ["Khoang cach danh (raid/sea/boss)"] = "Attack Distance (Raid/Sea/Boss)",
-    ["Xa skill khi quai con (% HP)"] = "Use Skills Below (% HP)",
-    ["Delay moi chest (giay)"] = "Delay Per Chest",
-    ["Ban kinh tim fruit"] = "Fruit Search Range",
-    ["Toc do bay (an toan)"] = "Flight Speed (Safe)",
-    ["Do cao bay mac dinh"] = "Default Flight Altitude",
-    ["NPC VO THUAT (SEA 3)"] = "FIGHTING STYLE NPCS (SEA 3)",
-    ["Ban kinh tim"] = "Search Range",
-    ["HP % de ne"] = "Dodge HP (%)",
-    ["Ban kinh"] = "PvP Range",
-    ["Ban kinh tim boss"] = "Boss Search Range",
-    ["Loc ten quai (de trong = moi quai)"] = "Filter mob name (empty = all)",
-    ["Phim skill (vd: ZXCV, ZX, ZXCVF)"] = "Skill keys (e.g. ZXCV, ZXCVF)",
-    ["Quest tuy chinh: TenQuest,So,TenQuai"] = "Custom Quest: QuestName,Num,MobName",
-    ["Ten boss (cach nhau dau phay, de trong = mac dinh)"] = "Boss names (comma-separated, empty = default)",
-    ["Dan URL webhook Discord vao day"] = "Paste Discord Webhook URL here",
-    -- Cycle labels / values
-    ["Che do"] = "Farm Mode",
-    ["Vu khi danh"] = "Main Weapon",
-    ["Vu khi ket lieu"] = "Finisher Weapon",
-    ["Quai gan nhat"] = "Nearest Mob",
-    ["Theo ten quai"] = "By Mob Name",
-    ["Theo Quest"] = "Active Quest",
-    ["Theo Level"] = "Auto Level",
-    ["Farm Mastery"] = "Mastery Farm",
-    ["San sang"] = "Ready",
+    ["Mua Ken Haki"] = "Buy Instinct (Ken Haki)",
+    ["Reset Stat (2500 Frag)"] = "Stat Refund (2500 Frag)",
+    ["Doi Toc (3000 Frag)"] = "Race Reroll (3000 Frag)",
+    ["Mua Toc Cyborg"] = "Buy Cyborg Race",
+    ["Mua Toc Ghoul"] = "Buy Ghoul Race",
+    ["Vao phe Hai Tac"] = "Join Pirates",
+    ["Vao phe Hai Quan"] = "Join Marines",
+    ["Nhap toan bo Code 2x EXP"] = "Redeem All Codes",
+    ["Mo Shop Trai Ac Quy"] = "Open Fruit Shop",
+    ["Mo Bang Danh Hieu"] = "Open Titles NPC",
+    ["Chon Vo Thuat"] = "Select Fighting Style",
+    ["Mua / Doi Vo da chon"] = "Buy / Equip Selected Style",
+    ["Ve Sea 1"] = "Travel Sea 1",
+    ["Sang Sea 2"] = "Travel Sea 2",
+    ["Sang Sea 3"] = "Travel Sea 3",
+    ["Nhap JobId"] = "Input JobId",
+    ["Spam Join JobId"] = "Spam Join JobId",
+    ["Vao JobId"] = "Join JobId",
+    ["Copy JobId"] = "Copy JobId",
+    ["Doi Server (Hop)"] = "Hop Server",
+    ["Vao lai Server (Rejoin)"] = "Rejoin Server",
+    ["Dung bay ngay lap tuc"] = "Stop Moving Immediately",
+    ["Che do di chuyen"] = "Movement Mode",
+    ["Toc do bay (100-300)"] = "Flight Speed (100-300)",
+    ["Do cao bay mac dinh"] = "Cruise Altitude",
+    ["Bay tu do (WASD)"] = "Free Fly (WASD)",
+    ["Chon Dao"] = "Select Island",
+    ["Bay toi Dao da chon"] = "Fly to Selected Island",
+    ["Bay ve Spawn"] = "Fly to Spawn",
+    ["Bat WalkSpeed tuy chinh"] = "Enable WalkSpeed",
+    ["Bat JumpPower tuy chinh"] = "Enable JumpPower",
+    ["NoClip (Xuyen tuong)"] = "NoClip (Pass Walls)",
+    ["Auto Bat Toc V3"] = "Auto Race V3",
+    ["Auto Bat Toc V4"] = "Auto Race V4",
+    ["Chon Vu Khi"] = "Select Weapon",
+    ["Fast Attack (RegisterHit)"] = "Fast Attack (RegisterHit)",
+    ["Auto Click M1"] = "Auto Click M1",
+    ["Auto Buso Haki"] = "Auto Buso Haki",
+    ["Auto Ken Haki"] = "Auto Ken Haki",
+    ["Gom quai (Bring Mob)"] = "Bring Mob",
+    ["Ban kinh gom quai"] = "Bring Radius",
+    ["Do cao tren dau quai"] = "Hover Height",
+    ["Khoang cach tim quai"] = "Search Range",
+    ["Khoang cach danh"] = "Attack Distance",
+    ["Thoat len troi khi yeu mau"] = "Safe Mode: Sky Escape",
+    ["Nguong mau (%)"] = "Low HP %",
+    ["Auto tang chi so (Stat)"] = "Auto Add Stats",
+    ["Chi so uu tien"] = "Priority Stat",
+    ["Auto dung Skill"] = "Auto Use Skill",
+    ["Vu khi ket lieu (Mastery)"] = "Mastery Finisher Weapon",
+    ["Xa skill khi quai con (% HP)"] = "Use Skill Below (% HP)",
+    ["Che do Farm"] = "Select Method Farm",
+    ["Auto Farm"] = "Auto Farm",
+    ["Tu nhan Quest"] = "Auto Accept Quest",
+    ["Quest tuy chinh (Ten,So,Quai)"] = "Custom Quest (Name,Num,Mob)",
+    ["Nhan Quest ngay"] = "Accept Quest Now",
+    ["Luu vi tri NPC Quest"] = "Save Quest NPC Position",
+    ["Chon Quai"] = "Select Mob",
+    ["Lam moi danh sach Quai"] = "Refresh Mobs",
+    ["Loc ten quai"] = "Filter Mob Name",
+    ["Auto vao chieu Cake Prince"] = "Auto Cake Prince Dimension",
+    ["Auto Attack tai cho"] = "Stationary Auto Attack",
+    ["Chon Boss"] = "Select Boss",
+    ["Lam moi danh sach Boss"] = "Refresh Bosses",
+    ["Auto danh Boss"] = "Auto Kill Boss",
+    ["Bay toi Boss gan nhat"] = "Fly to Nearest Boss",
+    ["Ban kinh tim Boss"] = "Boss Search Range",
+    ["Loc ten Boss (cach dau phay)"] = "Custom Boss Filter",
+    ["Auto nhat Ruong"] = "Auto Collect Chests",
+    ["Het Ruong tu doi Server"] = "Auto Hop When No Chests",
+    ["Delay moi Ruong (x0.05s)"] = "Chest Delay (x0.05s)",
+    ["Bay toi Ruong gan nhat"] = "Fly to Nearest Chest",
+    ["Dem so Ruong"] = "Count Chests",
+    ["Auto nhat Devil Fruit"] = "Auto Collect Fruits",
+    ["Auto cat Fruit vao tui"] = "Auto Store Fruits",
+    ["Bay toi Fruit gan nhat"] = "Fly to Nearest Fruit",
+    ["Ban kinh tim Fruit"] = "Fruit Range",
+    ["Chon Chip Raid"] = "Select Raid Chip",
+    ["Loai Raid"] = "Raid Type",
+    ["Mua Chip Raid"] = "Buy Raid Chip",
+    ["Auto vao Raid"] = "Auto Start Raid",
+    ["Auto danh & qua dao Raid"] = "Auto Kill Raid & Next Island",
+    ["Bat dau Raid"] = "Start Raid",
+    ["Roi khoi Raid"] = "Leave Raid",
+    ["Auto san Sea Event"] = "Auto Kill Sea Events",
+    ["Auto ne khi yeu mau"] = "Auto Dodge Low HP",
+    ["Ban kinh tim Sea Event"] = "Sea Event Range",
+    ["Bay toi Sea Event gan nhat"] = "Fly to Nearest Sea Event",
+    ["Quet Sea Event quanh day"] = "Scan Sea Events",
+    ["Bay toi Dao Bi An (Mirage)"] = "Fly to Mirage Island",
+    ["Bay toi Dao Cao (Kitsune)"] = "Fly to Kitsune Island",
+    ["Bay toi Dao Nui Lua"] = "Fly to Prehistoric Island",
+    ["Tang toc do Thuyen"] = "Boost Boat Speed",
+    ["Toc do Thuyen"] = "Boat Speed",
+    ["ESP Nguoi choi"] = "ESP Players",
+    ["ESP Quai thuong"] = "ESP Mobs",
+    ["ESP Boss"] = "ESP Bosses",
+    ["ESP Ruong"] = "ESP Chests",
+    ["ESP Devil Fruit"] = "ESP Devil Fruits",
+    ["ESP Dao Bi An / Kitsune"] = "ESP Special Islands",
+    ["Hien ten & khoang cach"] = "Show Name & Distance",
+    ["Xoa sach ESP"] = "Clear All ESP",
+    ["Chon Nguoi choi"] = "Select Player",
+    ["Lam moi Nguoi choi"] = "Refresh Players",
+    ["Auto danh Nguoi choi"] = "Auto Attack Player",
+    ["Luon o sau lung dich"] = "Stay Behind Target",
+    ["Ban kinh PVP"] = "PvP Range",
+    ["Bay toi muc tieu"] = "Fly to Target",
+    ["TP sau lung muc tieu"] = "TP Behind Target",
+    ["Bat PvP"] = "Enable PvP",
+    ["Reset Nhan vat"] = "Reset Character",
+    ["URL Webhook Discord"] = "Discord Webhook URL",
+    ["Bao nhat Fruit / Gacha"] = "Notify Fruit / Gacha",
+    ["Bao Boss / Dao Bi An"] = "Notify Boss / Special Island",
+    ["Bao khi len Level"] = "Notify Level Up",
+    ["Bao khi chet"] = "Notify Death",
+    ["Gui thu Webhook"] = "Send Test Webhook",
+    ["Ngon ngu"] = "Language",
+    ["Mau giao dien (Theme)"] = "UI Theme",
+    ["Che do Low CPU / Fix Lag"] = "Low CPU / Fix Lag",
+    ["Xoa suong mu (Remove Fog)"] = "Remove Fog",
+    ["Fullbright (Sang map)"] = "Fullbright",
+    ["Xoa hieu ung tang FPS"] = "FPS Boost (Clear Particles)",
+    ["Anti AFK"] = "Anti-AFK",
+    ["Luu cau hinh"] = "Save Config",
+    ["Tai cau hinh"] = "Load Config",
+    ["Xoa cau hinh"] = "Delete Config",
+    ["TAT & Go PulseX"] = "STOP & Unload PulseX",
 }
 
 local function tr(s)
-    if F.Lang == "en" then
-        return EN_MAP[s] or s
-    end
+    if F.Lang == "en" then return EN_MAP[s] or s end
     return s
 end
 
@@ -456,7 +503,7 @@ function PX.refreshLang()
     for _, fn in ipairs(PX.langHooks) do safe(fn) end
 end
 
---====================== UI HELPERS ======================
+--====================== UI PRIMITIVES ======================
 function PX.mk(class, props, parent)
     local o = Instance.new(class)
     if props then
@@ -467,66 +514,43 @@ function PX.mk(class, props, parent)
 end
 
 function PX.corner(obj, r)
-    PX.mk("UICorner", { CornerRadius = UDim.new(0, r or 6) }, obj)
-end
-
-function PX.pulseGrad(parent, rot)
-    return PX.mk("UIGradient", {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, ACCENT),
-            ColorSequenceKeypoint.new(0.5, ACCENT2),
-            ColorSequenceKeypoint.new(1, ACCENT),
-        }),
-        Rotation = rot or 45,
-    }, parent)
+    return PX.mk("UICorner", { CornerRadius = UDim.new(0, r or 5) }, obj)
 end
 
 function PX.tw(obj, dur, props, style, dir)
+    if not TS then return nil end
     local t = TS:Create(
         obj,
-        TweenInfo.new(dur or 0.2, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out),
+        TweenInfo.new(dur or 0.18, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out),
         props
     )
     t:Play()
     return t
 end
 
---====================== WINDOW ======================
+--====================== TWO-LAYER SMOKED GLASS WINDOW ======================
 PX.Main = PX.mk("Frame", {
-    BackgroundColor3 = BG,
+    BackgroundColor3 = THEME.Shell,
+    BackgroundTransparency = 0.36,
     BorderSizePixel = 0,
     AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.new(0.5, 0, 0.5, 0),
-    Size = UDim2.new(0, 540, 0, 360),
+    Size = UDim2.new(0, 560, 0, 375),
     ClipsDescendants = true,
     Visible = false,
 }, sg)
-PX.corner(PX.Main, 12)
-PX.MainStroke = PX.mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.6, Transparency = 0.2 }, PX.Main)
-PX.MainGrad = PX.pulseGrad(PX.MainStroke, 0)
-
--- nen glow nhe o goc tren cua so
-PX.BgGlow = PX.mk("Frame", {
-    BackgroundColor3 = Color3.new(1, 1, 1),
-    BackgroundTransparency = 0.94,
-    Size = UDim2.new(1, 0, 0, 120),
-    BorderSizePixel = 0,
-    ZIndex = 0,
+PX.corner(PX.Main, 7)
+PX.MainStroke = PX.mk("UIStroke", {
+    Color = THEME.ShellRim,
+    Thickness = 1,
+    Transparency = 0.72,
 }, PX.Main)
-PX.mk("UIGradient", {
-    Color = ColorSequence.new(ACCENT, ACCENT2),
-    Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 0),
-        NumberSequenceKeypoint.new(1, 1),
-    }),
-    Rotation = 90,
-}, PX.BgGlow)
 
 PX.baseScale = 1
 PX.scr = PX.mk("UIScale", { Scale = 1 }, PX.Main)
 function PX.fit()
     local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-    PX.baseScale = math.clamp(math.min(vp.X / 580, vp.Y / 400), 0.55, 1)
+    PX.baseScale = math.clamp(math.min((vp.X - 24) / 560, (vp.Y - 24) / 375), 0.55, 1.05)
     if PX.Main.Visible then PX.scr.Scale = PX.baseScale end
 end
 PX.fit()
@@ -534,118 +558,77 @@ safe(function()
     workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(PX.fit)
 end)
 
--- Title bar
+-- Outer Top Bar (30px)
 PX.Top = PX.mk("Frame", {
-    BackgroundColor3 = BG2,
-    Size = UDim2.new(1, 0, 0, 40),
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, 30),
     BorderSizePixel = 0,
 }, PX.Main)
-PX.corner(PX.Top, 12)
-PX.mk("Frame", {
-    BackgroundColor3 = BG2,
-    Position = UDim2.new(0, 0, 0, 26),
-    Size = UDim2.new(1, 0, 0, 14),
-    BorderSizePixel = 0,
-}, PX.Top)
 
--- duong vien neon phat sang duoi title bar
-PX.TopLine = PX.mk("Frame", {
-    BackgroundColor3 = Color3.new(1, 1, 1),
-    Position = UDim2.new(0, 0, 1, -1),
-    Size = UDim2.new(1, 0, 0, 1),
+PX.TopEmblem = PX.mk("Frame", {
+    BackgroundColor3 = THEME.Accent,
+    Position = UDim2.new(0, 8, 0.5, -10),
+    Size = UDim2.new(0, 20, 0, 20),
     BorderSizePixel = 0,
 }, PX.Top)
-PX.pulseGrad(PX.TopLine, 0)
-
--- Logo badge PX
-PX.LogoBadge = PX.mk("Frame", {
-    BackgroundColor3 = Color3.new(1, 1, 1),
-    Position = UDim2.new(0, 10, 0.5, -12),
-    Size = UDim2.new(0, 24, 0, 24),
-    BorderSizePixel = 0,
-}, PX.Top)
-PX.corner(PX.LogoBadge, 7)
-PX.pulseGrad(PX.LogoBadge, 45)
+PX.corner(PX.TopEmblem, 10)
+PX.bindAccent(function() PX.TopEmblem.BackgroundColor3 = THEME.Accent end)
 PX.mk("TextLabel", {
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 1, 0),
     Font = Enum.Font.GothamBlack,
     Text = "PX",
-    TextColor3 = Color3.fromRGB(10, 12, 20),
-    TextSize = 11,
-}, PX.LogoBadge)
+    TextColor3 = THEME.Panel,
+    TextSize = 9,
+}, PX.TopEmblem)
 
-PX.TitleLbl = PX.mk("TextLabel", {
+PX.TopTitle = PX.mk("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 42, 0, 0),
-    Size = UDim2.new(0, 90, 1, 0),
-    Font = Enum.Font.GothamBlack,
-    Text = "PULSEX",
-    TextColor3 = TXT,
-    TextSize = 14,
-    TextXAlignment = Enum.TextXAlignment.Left,
-}, PX.Top)
-
-PX.VerPill = PX.mk("TextLabel", {
-    BackgroundColor3 = BG3,
-    Position = UDim2.new(0, 114, 0.5, -9),
-    Size = UDim2.new(0, 38, 0, 18),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.new(0.5, 0, 0.5, 0),
+    Size = UDim2.new(0, 280, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "v4.7",
-    TextColor3 = ACCENT,
-    TextSize = 10,
+    Text = "PulseX Hub - Blox Fruits",
+    TextColor3 = Color3.fromRGB(246, 248, 252),
+    TextSize = 13,
 }, PX.Top)
-PX.corner(PX.VerPill, 9)
-PX.mk("UIStroke", { Color = ACCENT, Thickness = 1, Transparency = 0.65 }, PX.VerPill)
 
--- Nut chuyen ngon ngu nhanh VI / EN ngay thanh tieu de
 PX.LangPill = PX.mk("TextButton", {
-    BackgroundColor3 = BG3,
-    Position = UDim2.new(1, -120, 0.5, -12),
-    Size = UDim2.new(0, 44, 0, 24),
+    BackgroundColor3 = THEME.Panel,
+    BackgroundTransparency = 0.2,
+    Position = UDim2.new(1, -64, 0.5, -10),
+    Size = UDim2.new(0, 30, 0, 20),
     BorderSizePixel = 0,
-    Font = Enum.Font.GothamBlack,
+    Font = Enum.Font.GothamBold,
     Text = "VI",
-    TextColor3 = ACCENT,
-    TextSize = 10,
+    TextColor3 = THEME.Accent,
+    TextSize = 9,
     AutoButtonColor = false,
 }, PX.Top)
-PX.corner(PX.LangPill, 6)
-PX.mk("UIStroke", { Color = ACCENT2, Thickness = 1, Transparency = 0.45 }, PX.LangPill)
-PX.LangPill.MouseEnter:Connect(function() PX.tw(PX.LangPill, 0.12, { BackgroundColor3 = HOVER }) end)
-PX.LangPill.MouseLeave:Connect(function() PX.tw(PX.LangPill, 0.12, { BackgroundColor3 = BG3 }) end)
+PX.corner(PX.LangPill, 4)
+PX.LangStroke = PX.mk("UIStroke", { Color = THEME.AccentDim, Thickness = 1, Transparency = 0.35 }, PX.LangPill)
+PX.bindAccent(function()
+    PX.LangPill.TextColor3 = THEME.Accent
+    PX.LangStroke.Color = THEME.AccentDim
+end)
 
 PX.HideBtn = PX.mk("TextButton", {
-    BackgroundColor3 = BG3,
-    Position = UDim2.new(1, -68, 0.5, -12),
-    Size = UDim2.new(0, 26, 0, 24),
+    BackgroundColor3 = THEME.Panel,
+    BackgroundTransparency = 0.2,
+    Position = UDim2.new(1, -30, 0.5, -10),
+    Size = UDim2.new(0, 22, 0, 20),
     BorderSizePixel = 0,
     Font = Enum.Font.GothamBold,
     Text = "—",
-    TextColor3 = MUTED,
-    TextSize = 13,
+    TextColor3 = THEME.Muted,
+    TextSize = 12,
     AutoButtonColor = false,
 }, PX.Top)
-PX.corner(PX.HideBtn, 6)
-PX.HideBtn.MouseEnter:Connect(function() PX.tw(PX.HideBtn, 0.14, { BackgroundColor3 = HOVER, TextColor3 = TXT }) end)
-PX.HideBtn.MouseLeave:Connect(function() PX.tw(PX.HideBtn, 0.14, { BackgroundColor3 = BG3, TextColor3 = MUTED }) end)
+PX.corner(PX.HideBtn, 4)
+PX.HideBtn.MouseEnter:Connect(function() PX.tw(PX.HideBtn, 0.12, { TextColor3 = THEME.Text }) end)
+PX.HideBtn.MouseLeave:Connect(function() PX.tw(PX.HideBtn, 0.12, { TextColor3 = THEME.Muted }) end)
 
-PX.CloseBtn = PX.mk("TextButton", {
-    BackgroundColor3 = BG3,
-    Position = UDim2.new(1, -36, 0.5, -12),
-    Size = UDim2.new(0, 26, 0, 24),
-    BorderSizePixel = 0,
-    Font = Enum.Font.GothamBold,
-    Text = "×",
-    TextColor3 = RED,
-    TextSize = 16,
-    AutoButtonColor = false,
-}, PX.Top)
-PX.corner(PX.CloseBtn, 6)
-PX.CloseBtn.MouseEnter:Connect(function() PX.tw(PX.CloseBtn, 0.14, { BackgroundColor3 = RED, TextColor3 = Color3.new(1, 1, 1) }) end)
-PX.CloseBtn.MouseLeave:Connect(function() PX.tw(PX.CloseBtn, 0.14, { BackgroundColor3 = BG3, TextColor3 = RED }) end)
-
--- Drag
+-- Window Dragging
 PX.dragging, PX.dragStart, PX.startPos = false, nil, nil
 PX.Top.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -657,120 +640,211 @@ PX.Top.InputBegan:Connect(function(input)
         end)
     end
 end)
-UIS.InputChanged:Connect(function(input)
-    if PX.dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local d = input.Position - PX.dragStart
-        PX.Main.Position = UDim2.new(PX.startPos.X.Scale, PX.startPos.X.Offset + d.X, PX.startPos.Y.Scale, PX.startPos.Y.Offset + d.Y)
-    end
-end)
-
--- Status bar (day cua so + cham nhip dap Pulse Dot)
-PX.StatusBar = PX.mk("Frame", {
-    BackgroundColor3 = BG2,
-    Position = UDim2.new(0, 0, 1, -24),
-    Size = UDim2.new(1, 0, 0, 24),
-    BorderSizePixel = 0,
-}, PX.Main)
-PX.mk("Frame", {
-    BackgroundColor3 = BORDER,
-    BackgroundTransparency = 0.5,
-    Size = UDim2.new(1, 0, 0, 1),
-    BorderSizePixel = 0,
-}, PX.StatusBar)
-
-PX.PulseDot = PX.mk("Frame", {
-    BackgroundColor3 = ACCENT,
-    Position = UDim2.new(0, 10, 0.5, -3),
-    Size = UDim2.new(0, 6, 0, 6),
-    BorderSizePixel = 0,
-}, PX.StatusBar)
-PX.corner(PX.PulseDot, 3)
-
-PX.StatusLbl = PX.mk("TextLabel", {
-    BackgroundTransparency = 1,
-    Position = UDim2.new(0, 22, 0, 0),
-    Size = UDim2.new(1, -30, 1, 0),
-    Font = Enum.Font.GothamMedium,
-    Text = "San sang",
-    TextColor3 = MUTED,
-    TextSize = 10,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-}, PX.StatusBar)
-
-function PX.setAction(s)
-    F.Action = s
-    safe(function() PX.StatusLbl.Text = s end)
+if UIS then
+    UIS.InputChanged:Connect(function(input)
+        if PX.dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local d = input.Position - PX.dragStart
+            PX.Main.Position = UDim2.new(PX.startPos.X.Scale, PX.startPos.X.Offset + d.X, PX.startPos.Y.Scale, PX.startPos.Y.Offset + d.Y)
+        end
+    end)
 end
 
---====================== TOAST ======================
+-- Left Sidebar Panel (152px, opaque charcoal inside glass shell)
+PX.SidebarWrap = PX.mk("Frame", {
+    BackgroundColor3 = THEME.Panel,
+    BackgroundTransparency = 0.08,
+    Position = UDim2.new(0, 6, 0, 32),
+    Size = UDim2.new(0, 152, 1, -38),
+    BorderSizePixel = 0,
+    ClipsDescendants = true,
+}, PX.Main)
+PX.corner(PX.SidebarWrap, 5)
+
+PX.SearchBox = PX.mk("Frame", {
+    BackgroundColor3 = THEME.InputDim,
+    Position = UDim2.new(0, 6, 0, 6),
+    Size = UDim2.new(1, -12, 0, 24),
+    BorderSizePixel = 0,
+}, PX.SidebarWrap)
+PX.corner(PX.SearchBox, 4)
+PX.SearchStroke = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, PX.SearchBox)
+PX.mk("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 6, 0, 0),
+    Size = UDim2.new(0, 14, 1, 0),
+    Font = Enum.Font.GothamBold,
+    Text = "?",
+    TextColor3 = THEME.Muted,
+    TextSize = 10,
+}, PX.SearchBox)
+PX.NavSearch = PX.mk("TextBox", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 20, 0, 0),
+    Size = UDim2.new(1, -24, 1, 0),
+    Font = Enum.Font.GothamMedium,
+    PlaceholderText = "Search section...",
+    Text = "",
+    TextColor3 = THEME.Text,
+    PlaceholderColor3 = THEME.Muted,
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ClearTextOnFocus = false,
+}, PX.SearchBox)
+PX.bindLang(function()
+    PX.NavSearch.PlaceholderText = (F.Lang == "en") and "Search section or Fun..." or "Tim muc / chuc nang..."
+end)
+
+PX.Sidebar = PX.mk("ScrollingFrame", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 4, 0, 35),
+    Size = UDim2.new(1, -8, 1, -40),
+    BorderSizePixel = 0,
+    ScrollBarThickness = 2,
+    ScrollBarImageColor3 = Color3.fromRGB(190, 195, 205),
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+}, PX.SidebarWrap)
+PX.mk("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, PX.Sidebar)
+PX.mk("UIPadding", { PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 4) }, PX.Sidebar)
+
+-- Right Content Panel (5px gap exposing smoked glass)
+PX.RightWrap = PX.mk("Frame", {
+    BackgroundColor3 = THEME.Panel,
+    BackgroundTransparency = 0.08,
+    Position = UDim2.new(0, 163, 0, 32),
+    Size = UDim2.new(1, -169, 1, -38),
+    BorderSizePixel = 0,
+    ClipsDescendants = true,
+}, PX.Main)
+PX.corner(PX.RightWrap, 5)
+
+PX.SubHeader = PX.mk("Frame", {
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, 28),
+    BorderSizePixel = 0,
+}, PX.RightWrap)
+PX.PageTitleLbl = PX.mk("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 10, 0, 0),
+    Size = UDim2.new(0, 180, 1, 0),
+    Font = Enum.Font.GothamBold,
+    Text = "Shop",
+    TextColor3 = THEME.Text,
+    TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+}, PX.SubHeader)
+PX.StatusLbl = PX.mk("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 165, 0, 0),
+    Size = UDim2.new(1, -196, 1, 0),
+    Font = Enum.Font.GothamMedium,
+    Text = "San sang",
+    TextColor3 = THEME.Muted,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Right,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+}, PX.SubHeader)
+PX.SearchIconBtn = PX.mk("TextButton", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(1, -26, 0.5, -10),
+    Size = UDim2.new(0, 20, 0, 20),
+    Font = Enum.Font.GothamBold,
+    Text = "X",
+    TextColor3 = THEME.Muted,
+    TextSize = 10,
+    Visible = false,
+}, PX.SubHeader)
+PX.SearchIconBtn.MouseButton1Click:Connect(function()
+    PX.NavSearch.Text = ""
+end)
+PX.mk("Frame", {
+    BackgroundColor3 = THEME.RowStroke,
+    BackgroundTransparency = 0.35,
+    Position = UDim2.new(0, 8, 1, -1),
+    Size = UDim2.new(1, -16, 0, 1),
+    BorderSizePixel = 0,
+}, PX.SubHeader)
+
+PX.Content = PX.mk("Frame", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 0, 0, 30),
+    Size = UDim2.new(1, 0, 1, -34),
+}, PX.RightWrap)
+
+function PX.setAction(s)
+    F.Action = tostring(s or "")
+    safe(function() if PX.StatusLbl then PX.StatusLbl.Text = F.Action end end)
+end
+
+--====================== TOAST NOTIFICATIONS ======================
 PX.ToastBox = PX.mk("Frame", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(1, -255, 0, 14),
-    Size = UDim2.new(0, 242, 0, 260),
+    Position = UDim2.new(1, -252, 0, 14),
+    Size = UDim2.new(0, 240, 0, 260),
     ClipsDescendants = false,
 }, sg)
 PX.mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, PX.ToastBox)
 
 function PX.toast(msg, kind)
-    local accentCol = (kind == "err" and RED) or (kind == "ok" and Color3.fromRGB(52, 232, 158)) or ACCENT
+    local ac = (kind == "err" and THEME.Danger) or (kind == "ok" and THEME.Ok) or THEME.Accent
     local holder = PX.mk("Frame", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 42),
+        Size = UDim2.new(1, 0, 0, 40),
         LayoutOrder = -math.floor(os.clock() * 100),
     }, PX.ToastBox)
     local card = PX.mk("Frame", {
-        BackgroundColor3 = BG2,
-        Position = UDim2.new(1, 34, 0, 0),
+        BackgroundColor3 = THEME.Panel,
+        BackgroundTransparency = 0.08,
+        Position = UDim2.new(1, 30, 0, 0),
         Size = UDim2.new(1, 0, 1, 0),
         BorderSizePixel = 0,
-        BackgroundTransparency = 0.05,
         ClipsDescendants = true,
     }, holder)
-    PX.corner(card, 9)
-    local st = PX.mk("UIStroke", { Color = accentCol, Thickness = 1.1, Transparency = 0.35 }, card)
-    local bar = PX.mk("Frame", {
-        BackgroundColor3 = accentCol,
+    PX.corner(card, 6)
+    local st = PX.mk("UIStroke", { Color = ac, Thickness = 1, Transparency = 0.4 }, card)
+    PX.mk("Frame", {
+        BackgroundColor3 = ac,
         Size = UDim2.new(0, 3, 1, 0),
         BorderSizePixel = 0,
     }, card)
-    if not kind then PX.pulseGrad(bar, 90) end
     PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 12, 0, 4),
-        Size = UDim2.new(1, -18, 0, 12),
+        Position = UDim2.new(0, 10, 0, 4),
+        Size = UDim2.new(1, -16, 0, 11),
         Font = Enum.Font.GothamBlack,
-        Text = "PULSEX",
-        TextColor3 = accentCol,
-        TextSize = 9,
+        Text = "PULSEX HUB",
+        TextColor3 = ac,
+        TextSize = 8,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, card)
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 12, 0, 17),
-        Size = UDim2.new(1, -18, 0, 18),
+        Position = UDim2.new(0, 10, 0, 16),
+        Size = UDim2.new(1, -16, 0, 18),
         Font = Enum.Font.GothamMedium,
         Text = tostring(msg),
-        TextColor3 = TXT,
-        TextSize = 11,
+        TextColor3 = THEME.Text,
+        TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, card)
     local prog = PX.mk("Frame", {
-        BackgroundColor3 = accentCol,
-        BackgroundTransparency = 0.25,
+        BackgroundColor3 = ac,
+        BackgroundTransparency = 0.3,
         Position = UDim2.new(0, 0, 1, -2),
         Size = UDim2.new(1, 0, 0, 2),
         BorderSizePixel = 0,
     }, card)
-    PX.tw(card, 0.28, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quint)
+    PX.tw(card, 0.24, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quint)
     PX.tw(prog, 2.5, { Size = UDim2.new(0, 0, 0, 2) }, Enum.EasingStyle.Linear)
     task.delay(2.5, function()
         safe(function()
-            PX.tw(card, 0.24, { Position = UDim2.new(1, 34, 0, 0), BackgroundTransparency = 1 })
-            PX.tw(lbl, 0.2, { TextTransparency = 1 })
-            PX.tw(st, 0.2, { Transparency = 1 })
-            task.wait(0.26)
+            PX.tw(card, 0.2, { Position = UDim2.new(1, 30, 0, 0), BackgroundTransparency = 1 })
+            PX.tw(lbl, 0.18, { TextTransparency = 1 })
+            PX.tw(st, 0.18, { Transparency = 1 })
+            task.wait(0.22)
             holder:Destroy()
         end)
     end)
@@ -784,90 +858,128 @@ end
 PX.LangPill.MouseButton1Click:Connect(PX.switchLanguage)
 PX.bindLang(function() PX.LangPill.Text = F.Lang:upper() end)
 
---====================== TABS ======================
-PX.Sidebar = PX.mk("ScrollingFrame", {
-    BackgroundColor3 = BG2,
-    Position = UDim2.new(0, 0, 0, 40),
-    Size = UDim2.new(0, 114, 1, -64),
-    BorderSizePixel = 0,
-    ScrollBarThickness = 2,
-    ScrollBarImageColor3 = ACCENT,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-}, PX.Main)
-PX.mk("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, PX.Sidebar)
-PX.mk("UIPadding", {
-    PaddingTop = UDim.new(0, 8),
-    PaddingBottom = UDim.new(0, 8),
-    PaddingLeft = UDim.new(0, 8),
-    PaddingRight = UDim.new(0, 8),
-}, PX.Sidebar)
-
--- duong chia doc giua sidebar va noi dung
-PX.mk("Frame", {
-    BackgroundColor3 = BORDER,
-    BackgroundTransparency = 0.5,
-    Position = UDim2.new(0, 114, 0, 40),
-    Size = UDim2.new(0, 1, 1, -64),
-    BorderSizePixel = 0,
-}, PX.Main)
-
-PX.Content = PX.mk("Frame", {
-    BackgroundTransparency = 1,
-    Position = UDim2.new(0, 122, 0, 48),
-    Size = UDim2.new(1, -130, 1, -78),
-}, PX.Main)
-
-PX.pages, PX.tabBtns, PX.tabBars = {}, {}, {}
+--====================== TABS & SEARCH INDEX ======================
+PX.pages, PX.tabBtns, PX.tabBars, PX.tabTitles, PX.tabOrder = {}, {}, {}, {}, {}
+PX.searchItems = {}
 PX.activeTab = nil
+PX.uiSync = {}
+
+function PX.regSearch(tabName, row, keyText)
+    if not tabName or not row then return end
+    PX.searchItems[#PX.searchItems + 1] = {
+        tab = tabName,
+        row = row,
+        text = string.lower(tostring(keyText or "") .. " " .. tostring(EN_MAP[keyText] or "")),
+    }
+end
 
 function PX.showPage(name)
     PX.activeTab = name
     for n, p in pairs(PX.pages) do p.Visible = (n == name) end
+    local lblFn = PX.tabTitles[name]
+    if lblFn then PX.PageTitleLbl.Text = tr(lblFn) end
     for n, b in pairs(PX.tabBtns) do
         local bar = PX.tabBars[n]
         if n == name then
-            PX.tw(b, 0.16, { BackgroundColor3 = HOVER, TextColor3 = ACCENT })
-            if bar then PX.tw(bar, 0.18, { BackgroundTransparency = 0, Size = UDim2.new(0, 3, 0, 16) }) end
+            b.BackgroundColor3 = THEME.TabActive
+            b.BackgroundTransparency = 0
+            b.TextColor3 = Color3.fromRGB(255, 255, 255)
+            b.Font = Enum.Font.GothamBold
+            if bar then
+                bar.BackgroundColor3 = THEME.Accent
+                bar.Visible = true
+            end
         else
-            PX.tw(b, 0.16, { BackgroundColor3 = BG, TextColor3 = MUTED })
-            if bar then PX.tw(bar, 0.16, { BackgroundTransparency = 1, Size = UDim2.new(0, 3, 0, 4) }) end
+            b.BackgroundTransparency = 1
+            b.TextColor3 = Color3.fromRGB(196, 202, 214)
+            b.Font = Enum.Font.GothamSemibold
+            if bar then bar.Visible = false end
         end
     end
 end
+PX.bindAccent(function()
+    if PX.activeTab then PX.showPage(PX.activeTab) end
+end)
+PX.bindLang(function()
+    if PX.activeTab and PX.tabTitles[PX.activeTab] then
+        PX.PageTitleLbl.Text = tr(PX.tabTitles[PX.activeTab])
+    end
+end)
+
+function PX.applySearch(q)
+    q = string.lower(tostring(q or "")):gsub("^%s*(.-)%s*$", "%1")
+    PX.SearchIconBtn.Visible = (q ~= "")
+    if q == "" then
+        for _, it in ipairs(PX.searchItems) do
+            if it.row then it.row.Visible = true end
+        end
+        return
+    end
+    local hitsByTab = {}
+    for _, it in ipairs(PX.searchItems) do
+        local m = it.text:find(q, 1, true) ~= nil
+        if it.row then it.row.Visible = m end
+        if m then hitsByTab[it.tab] = (hitsByTab[it.tab] or 0) + 1 end
+    end
+    if not PX.activeTab or not hitsByTab[PX.activeTab] then
+        for _, tn in ipairs(PX.tabOrder) do
+            if hitsByTab[tn] then
+                PX.showPage(tn)
+                break
+            end
+        end
+    end
+end
+PX.NavSearch:GetPropertyChangedSignal("Text"):Connect(function()
+    PX.applySearch(PX.NavSearch.Text)
+end)
+PX.NavSearch.Focused:Connect(function() PX.SearchStroke.Color = THEME.Accent end)
+PX.NavSearch.FocusLost:Connect(function() PX.SearchStroke.Color = THEME.RowStroke end)
 
 function PX.newTab(name, label, order)
     local b = PX.mk("TextButton", {
-        BackgroundColor3 = BG,
-        Size = UDim2.new(1, 0, 0, 28),
+        BackgroundColor3 = THEME.TabActive,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 25),
         BorderSizePixel = 0,
-        Font = Enum.Font.GothamBold,
-        Text = "  " .. tr(label),
-        TextColor3 = MUTED,
-        TextSize = 10,
+        Font = Enum.Font.GothamSemibold,
+        Text = "   " .. tr(label),
+        TextColor3 = Color3.fromRGB(196, 202, 214),
+        TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
         LayoutOrder = order,
         AutoButtonColor = false,
     }, PX.Sidebar)
-    PX.corner(b, 7)
-    PX.bindLang(function() b.Text = "  " .. tr(label) end)
+    PX.corner(b, 4)
+    PX.bindLang(function() b.Text = "   " .. tr(label) end)
+
     local bar = PX.mk("Frame", {
-        BackgroundColor3 = ACCENT,
-        BackgroundTransparency = 1,
+        BackgroundColor3 = THEME.Accent,
         AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, 3, 0.5, 0),
-        Size = UDim2.new(0, 3, 0, 4),
+        Position = UDim2.new(0, 2, 0.5, 0),
+        Size = UDim2.new(0, 3, 0, 14),
         BorderSizePixel = 0,
+        Visible = false,
     }, b)
     PX.corner(bar, 2)
+
     PX.tabBtns[name] = b
     PX.tabBars[name] = bar
+    PX.tabTitles[name] = label
+    PX.tabOrder[#PX.tabOrder + 1] = name
+
     b.MouseEnter:Connect(function()
-        if PX.activeTab ~= name then PX.tw(b, 0.12, { BackgroundColor3 = BG3, TextColor3 = TXT }) end
+        if PX.activeTab ~= name then
+            b.BackgroundTransparency = 0.55
+            b.TextColor3 = Color3.fromRGB(240, 244, 250)
+        end
     end)
     b.MouseLeave:Connect(function()
-        if PX.activeTab ~= name then PX.tw(b, 0.12, { BackgroundColor3 = BG, TextColor3 = MUTED }) end
+        if PX.activeTab ~= name then
+            b.BackgroundTransparency = 1
+            b.TextColor3 = Color3.fromRGB(196, 202, 214)
+        end
     end)
     b.MouseButton1Click:Connect(function() PX.showPage(name) end)
 
@@ -875,128 +987,143 @@ function PX.newTab(name, label, order)
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 1, 0),
         BorderSizePixel = 0,
-        ScrollBarThickness = 2,
-        ScrollBarImageColor3 = ACCENT,
+        ScrollBarThickness = 3,
+        ScrollBarImageColor3 = Color3.fromRGB(200, 204, 212),
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
         Visible = false,
     }, PX.Content)
-    PX.mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, pg)
-    PX.mk("UIPadding", { PaddingBottom = UDim.new(0, 8), PaddingRight = UDim.new(0, 4) }, pg)
+    pg:SetAttribute("PXTab", name)
+    PX.mk("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, pg)
+    PX.mk("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 10) }, pg)
     PX.pages[name] = pg
     return pg
 end
 
---====================== WIDGETS ======================
-function PX.header(parent, text, order)
+--====================== BANANA-STYLE WIDGETS ======================
+-- Centered bold section title + full-width accent underline
+function PX.section(parent, text, order)
     local row = PX.mk("Frame", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, -4, 0, 20),
+        Size = UDim2.new(1, 0, 0, 24),
         LayoutOrder = order or 1,
     }, parent)
-    local bar = PX.mk("Frame", {
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        Position = UDim2.new(0, 2, 0.5, -5),
-        Size = UDim2.new(0, 3, 0, 10),
+    local lbl = PX.mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 0, 0, 2),
+        Size = UDim2.new(1, 0, 0, 18),
+        Font = Enum.Font.GothamBold,
+        Text = tr(text),
+        TextColor3 = THEME.Text,
+        TextSize = 11.5,
+        TextXAlignment = Enum.TextXAlignment.Center,
+    }, row)
+    local line = PX.mk("Frame", {
+        BackgroundColor3 = THEME.Accent,
+        AnchorPoint = Vector2.new(0.5, 1),
+        Position = UDim2.new(0.5, 0, 1, -1),
+        Size = UDim2.new(0.96, 0, 0, 1.5),
         BorderSizePixel = 0,
     }, row)
-    PX.corner(bar, 2)
-    PX.pulseGrad(bar, 90)
+    PX.bindLang(function() lbl.Text = tr(text) end)
+    PX.bindAccent(function() line.BackgroundColor3 = THEME.Accent end)
+    return row
+end
+
+-- Read-only live status row
+function PX.infoRow(parent, initText, order)
+    local row = PX.mk("Frame", {
+        BackgroundColor3 = THEME.Row,
+        Size = UDim2.new(1, 0, 0, 26),
+        BorderSizePixel = 0,
+        LayoutOrder = order or 1,
+    }, parent)
+    PX.corner(row, 4)
+    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.new(0, 10, 0, 0),
-        Size = UDim2.new(1, -12, 1, 0),
-        Font = Enum.Font.GothamBlack,
-        Text = tr(text),
-        TextColor3 = ACCENT2,
-        TextSize = 10,
+        Size = UDim2.new(1, -18, 1, 0),
+        Font = Enum.Font.GothamMedium,
+        Text = tostring(initText or ""),
+        TextColor3 = Color3.fromRGB(216, 222, 232),
+        TextSize = 10.5,
         TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
-    PX.bindLang(function() lbl.Text = tr(text) end)
+    return lbl, row
 end
 
-function PX.note(parent, text, order)
-    PX.mk("TextLabel", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, -4, 0, 0),
-        AutomaticSize = Enum.AutomaticSize.Y,
-        Font = Enum.Font.Gotham,
-        Text = text,
-        TextColor3 = MUTED,
-        TextSize = 9,
-        TextWrapped = true,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        LayoutOrder = order or 1,
-    }, parent)
-end
-
-PX.uiSync = {}
-
-function PX.toggle(parent, label, key, cb, order)
+-- Toggle row with right-aligned rounded-square checkbox
+function PX.toggle(parent, label, key, cb, order, desc)
+    local h = desc and 44 or 31
     local row = PX.mk("TextButton", {
-        BackgroundColor3 = BG2,
-        Size = UDim2.new(1, -4, 0, 32),
+        BackgroundColor3 = THEME.Row,
+        Size = UDim2.new(1, 0, 0, h),
         BorderSizePixel = 0,
         Text = "",
         AutoButtonColor = false,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 8)
-    local st = PX.mk("UIStroke", { Color = BORDER, Thickness = 1, Transparency = 0.55 }, row)
+    PX.corner(row, 4)
+    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
 
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 11, 0, 0),
-        Size = UDim2.new(1, -64, 1, 0),
-        Font = Enum.Font.GothamMedium,
+        Position = UDim2.new(0, 10, 0, desc and 5 or 0),
+        Size = UDim2.new(1, -40, 0, desc and 17 or h),
+        Font = Enum.Font.GothamSemibold,
         Text = tr(label),
-        TextColor3 = TXT,
+        TextColor3 = THEME.Text,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
     PX.bindLang(function() lbl.Text = tr(label) end)
 
-    -- Cong tac gat truot (Sliding Pill Switch)
-    local track = PX.mk("Frame", {
-        BackgroundColor3 = OFF,
-        Position = UDim2.new(1, -48, 0.5, -10),
-        Size = UDim2.new(0, 38, 0, 20),
+    if desc then
+        PX.mk("TextLabel", {
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 10, 0, 22),
+            Size = UDim2.new(1, -42, 0, 18),
+            Font = Enum.Font.Gotham,
+            Text = tostring(desc),
+            TextColor3 = THEME.Muted,
+            TextSize = 9,
+            TextWrapped = true,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        }, row)
+    end
+
+    local box = PX.mk("Frame", {
+        BackgroundColor3 = THEME.BoxOff,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -10, 0.5, 0),
+        Size = UDim2.new(0, 17, 0, 17),
         BorderSizePixel = 0,
     }, row)
-    PX.corner(track, 10)
-
-    local knob = PX.mk("Frame", {
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        Position = UDim2.new(0, 3, 0.5, -7),
-        Size = UDim2.new(0, 14, 0, 14),
-        BorderSizePixel = 0,
-    }, track)
-    PX.corner(knob, 7)
+    PX.corner(box, 3)
+    local bst = PX.mk("UIStroke", { Color = THEME.AccentDim, Thickness = 1.5 }, box)
 
     local function paint(anim)
         local on = F[key] == true
-        local tCol = on and ACCENT or OFF
-        local kPos = on and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
-        local sCol = on and ACCENT or BORDER
-        local sTr  = on and 0.45 or 0.55
+        local bgCol = on and THEME.Accent or THEME.BoxOff
+        local sCol  = on and THEME.Accent or THEME.AccentDim
         if anim then
-            PX.tw(track, 0.18, { BackgroundColor3 = tCol })
-            PX.tw(knob, 0.18, { Position = kPos }, Enum.EasingStyle.Back)
-            PX.tw(st, 0.18, { Color = sCol, Transparency = sTr })
+            PX.tw(box, 0.14, { BackgroundColor3 = bgCol })
+            PX.tw(bst, 0.14, { Color = sCol })
         else
-            track.BackgroundColor3 = tCol
-            knob.Position = kPos
-            st.Color = sCol
-            st.Transparency = sTr
+            box.BackgroundColor3 = bgCol
+            bst.Color = sCol
         end
     end
     paint(false)
-
+    PX.bindAccent(function() paint(false) end)
     PX.uiSync["t_" .. key] = function() paint(false) end
 
-    row.MouseEnter:Connect(function() PX.tw(row, 0.12, { BackgroundColor3 = BG3 }) end)
-    row.MouseLeave:Connect(function() PX.tw(row, 0.12, { BackgroundColor3 = BG2 }) end)
+    row.MouseEnter:Connect(function() row.BackgroundColor3 = THEME.RowHover end)
+    row.MouseLeave:Connect(function() row.BackgroundColor3 = THEME.Row end)
     row.MouseButton1Click:Connect(function()
         F[key] = not F[key]
         paint(true)
@@ -1004,149 +1131,322 @@ function PX.toggle(parent, label, key, cb, order)
         local stTxt = F[key] and (F.Lang == "en" and "ON" or "BAT") or (F.Lang == "en" and "OFF" or "TAT")
         PX.toast(tr(label) .. ": " .. stTxt, F[key] and "ok" or nil)
     end)
+
+    PX.regSearch(parent:GetAttribute("PXTab"), row, label)
     return row
 end
 
-function PX.button(parent, label, cb, order, color)
-    local baseCol = color or BG3
-    local b = PX.mk("TextButton", {
-        BackgroundColor3 = baseCol,
-        Size = UDim2.new(1, -4, 0, 32),
-        BorderSizePixel = 0,
-        Font = Enum.Font.GothamBold,
-        Text = tr(label),
-        TextColor3 = TXT,
-        TextSize = 11,
-        AutoButtonColor = false,
-        LayoutOrder = order or 1,
-    }, parent)
-    PX.corner(b, 8)
-    PX.bindLang(function()
-        if EN_MAP[label] then b.Text = tr(label) end
-    end)
-    local st = PX.mk("UIStroke", { Color = color and color or BORDER, Thickness = 1, Transparency = 0.45 }, b)
-    b.MouseEnter:Connect(function()
-        if not color then PX.tw(b, 0.12, { BackgroundColor3 = HOVER }) end
-        PX.tw(st, 0.12, { Color = color or ACCENT, Transparency = 0.25 })
-    end)
-    b.MouseLeave:Connect(function()
-        PX.tw(b, 0.12, { BackgroundColor3 = baseCol })
-        PX.tw(st, 0.12, { Color = color or BORDER, Transparency = 0.45 })
-    end)
-    b.MouseButton1Click:Connect(function() safe(cb) end)
-    return b
-end
-
-function PX.stepper(parent, label, key, step, minv, maxv, order, setter, fmt)
+-- Action button row with right-aligned compact accent "Click" button
+function PX.button(parent, label, cb, order, customColor)
     local row = PX.mk("Frame", {
-        BackgroundColor3 = BG2,
-        Size = UDim2.new(1, -4, 0, 32),
+        BackgroundColor3 = THEME.Row,
+        Size = UDim2.new(1, 0, 0, 31),
         BorderSizePixel = 0,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 8)
-    PX.mk("UIStroke", { Color = BORDER, Thickness = 1, Transparency = 0.55 }, row)
+    PX.corner(row, 4)
+    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
+
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 11, 0, 0),
-        Size = UDim2.new(1, -120, 1, 0),
-        Font = Enum.Font.GothamMedium,
+        Position = UDim2.new(0, 10, 0, 0),
+        Size = UDim2.new(1, -100, 1, 0),
+        Font = Enum.Font.GothamSemibold,
         Text = tr(label),
-        TextColor3 = TXT,
+        TextColor3 = THEME.Text,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
     PX.bindLang(function() lbl.Text = tr(label) end)
-    local val = PX.mk("TextLabel", {
-        BackgroundColor3 = BG,
-        Position = UDim2.new(1, -108, 0.5, -10),
-        Size = UDim2.new(0, 46, 0, 20),
-        Font = Enum.Font.GothamBold,
-        Text = fmt and fmt(F[key]) or tostring(F[key]),
-        TextColor3 = ACCENT,
-        TextSize = 10,
-    }, row)
-    PX.corner(val, 6)
-    local minus = PX.mk("TextButton", {
-        BackgroundColor3 = BG3,
-        Position = UDim2.new(1, -56, 0.5, -10),
-        Size = UDim2.new(0, 22, 0, 20),
+
+    local btn = PX.mk("TextButton", {
+        BackgroundColor3 = customColor or THEME.AccentBtn,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -8, 0.5, 0),
+        Size = UDim2.new(0, 76, 0, 20),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamBold,
-        Text = "-",
-        TextColor3 = TXT,
-        TextSize = 13,
+        Text = "Click",
+        TextColor3 = Color3.fromRGB(252, 252, 255),
+        TextSize = 10.5,
         AutoButtonColor = false,
     }, row)
-    PX.corner(minus, 6)
-    local plus = PX.mk("TextButton", {
-        BackgroundColor3 = BG3,
-        Position = UDim2.new(1, -30, 0.5, -10),
-        Size = UDim2.new(0, 22, 0, 20),
-        BorderSizePixel = 0,
-        Font = Enum.Font.GothamBold,
-        Text = "+",
-        TextColor3 = TXT,
-        TextSize = 13,
-        AutoButtonColor = false,
-    }, row)
-    PX.corner(plus, 6)
+    PX.corner(btn, 4)
+    if not customColor then
+        PX.bindAccent(function() btn.BackgroundColor3 = THEME.AccentBtn end)
+    end
+    btn.MouseEnter:Connect(function() PX.tw(btn, 0.1, { BackgroundTransparency = 0.2 }) end)
+    btn.MouseLeave:Connect(function() PX.tw(btn, 0.1, { BackgroundTransparency = 0 }) end)
+    btn.MouseButton1Click:Connect(function() safe(cb) end)
 
-    for _, btn in ipairs({ minus, plus }) do
-        btn.MouseEnter:Connect(function() PX.tw(btn, 0.1, { BackgroundColor3 = ACCENT, TextColor3 = BG }) end)
-        btn.MouseLeave:Connect(function() PX.tw(btn, 0.1, { BackgroundColor3 = BG3, TextColor3 = TXT }) end)
-    end
-
-    local function apply()
-        F[key] = math.clamp(F[key], minv, maxv)
-        val.Text = fmt and fmt(F[key]) or tostring(F[key])
-        if setter then safe(setter, F[key]) end
-    end
-    PX.uiSync["s_" .. key] = function()
-        val.Text = fmt and fmt(F[key]) or tostring(F[key])
-    end
-    minus.MouseButton1Click:Connect(function() F[key] = F[key] - step; apply() end)
-    plus.MouseButton1Click:Connect(function() F[key] = F[key] + step; apply() end)
+    PX.regSearch(parent:GetAttribute("PXTab"), row, label)
+    return btn, row
 end
 
-function PX.textbox(parent, placeholder, key, order, cb)
-    local box = PX.mk("TextBox", {
-        BackgroundColor3 = BG2,
-        Size = UDim2.new(1, -4, 0, 32),
+-- Recessed numeric input row (Banana style TextBox + subtle -/+ buttons)
+function PX.numbox(parent, label, key, step, minv, maxv, order, cb)
+    local row = PX.mk("Frame", {
+        BackgroundColor3 = THEME.Row,
+        Size = UDim2.new(1, 0, 0, 31),
         BorderSizePixel = 0,
-        Font = Enum.Font.GothamMedium,
-        PlaceholderText = tr(placeholder),
-        Text = F[key] or "",
-        TextColor3 = TXT,
-        PlaceholderColor3 = MUTED,
-        TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        ClearTextOnFocus = false,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(box, 8)
-    PX.bindLang(function() box.PlaceholderText = tr(placeholder) end)
-    local st = PX.mk("UIStroke", { Color = BORDER, Thickness = 1, Transparency = 0.55 }, box)
-    PX.mk("UIPadding", { PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 8) }, box)
-    box.Focused:Connect(function() PX.tw(st, 0.15, { Color = ACCENT, Transparency = 0.15 }) end)
-    PX.uiSync["b_" .. key] = function()
-        box.Text = F[key] or ""
+    PX.corner(row, 4)
+    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
+
+    local lbl = PX.mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 10, 0, 0),
+        Size = UDim2.new(1, -124, 1, 0),
+        Font = Enum.Font.GothamSemibold,
+        Text = tr(label),
+        TextColor3 = THEME.Text,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    }, row)
+    PX.bindLang(function() lbl.Text = tr(label) end)
+
+    local wrap = PX.mk("Frame", {
+        BackgroundColor3 = THEME.Input,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -8, 0.5, 0),
+        Size = UDim2.new(0, 104, 0, 21),
+        BorderSizePixel = 0,
+    }, row)
+    PX.corner(wrap, 4)
+    local wst = PX.mk("UIStroke", { Color = Color3.fromRGB(50, 55, 66), Thickness = 1 }, wrap)
+
+    local minus = PX.mk("TextButton", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(0, 20, 1, 0),
+        Font = Enum.Font.GothamBold,
+        Text = "-",
+        TextColor3 = THEME.Muted,
+        TextSize = 12,
+    }, wrap)
+    local tb = PX.mk("TextBox", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 20, 0, 0),
+        Size = UDim2.new(1, -40, 1, 0),
+        Font = Enum.Font.GothamBold,
+        Text = tostring(F[key]),
+        TextColor3 = THEME.Text,
+        TextSize = 10.5,
+        ClearTextOnFocus = false,
+    }, wrap)
+    local plus = PX.mk("TextButton", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(1, -20, 0, 0),
+        Size = UDim2.new(0, 20, 1, 0),
+        Font = Enum.Font.GothamBold,
+        Text = "+",
+        TextColor3 = THEME.Muted,
+        TextSize = 12,
+    }, wrap)
+
+    local function apply(v)
+        local n = math.clamp(tonumber(v) or F[key] or minv, minv, maxv)
+        F[key] = n
+        tb.Text = tostring(n)
+        if cb then safe(cb, n) end
     end
+    tb.Focused:Connect(function() wst.Color = THEME.Accent end)
+    tb.FocusLost:Connect(function()
+        wst.Color = Color3.fromRGB(50, 55, 66)
+        apply(tb.Text)
+    end)
+    minus.MouseButton1Click:Connect(function() apply((F[key] or 0) - (step or 1)) end)
+    plus.MouseButton1Click:Connect(function() apply((F[key] or 0) + (step or 1)) end)
+    PX.uiSync["n_" .. key] = function() tb.Text = tostring(F[key]) end
+
+    PX.regSearch(parent:GetAttribute("PXTab"), row, label)
+    return row
+end
+
+-- Two-line text input row ("Title" + recessed "Type here" TextBox)
+function PX.textbox(parent, label, key, order, cb)
+    local row = PX.mk("Frame", {
+        BackgroundColor3 = THEME.Row,
+        Size = UDim2.new(1, 0, 0, 48),
+        BorderSizePixel = 0,
+        LayoutOrder = order or 1,
+    }, parent)
+    PX.corner(row, 4)
+    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
+
+    local lbl = PX.mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 10, 0, 4),
+        Size = UDim2.new(1, -20, 0, 16),
+        Font = Enum.Font.GothamSemibold,
+        Text = tr(label),
+        TextColor3 = THEME.Text,
+        TextSize = 10.5,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    }, row)
+    PX.bindLang(function() lbl.Text = tr(label) end)
+
+    local box = PX.mk("TextBox", {
+        BackgroundColor3 = THEME.Input,
+        Position = UDim2.new(0, 10, 0, 22),
+        Size = UDim2.new(1, -20, 0, 20),
+        BorderSizePixel = 0,
+        Font = Enum.Font.GothamMedium,
+        PlaceholderText = "Type here",
+        Text = tostring(F[key] or ""),
+        TextColor3 = THEME.Text,
+        PlaceholderColor3 = THEME.Muted,
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ClearTextOnFocus = false,
+    }, row)
+    PX.corner(box, 4)
+    PX.mk("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }, box)
+    local st = PX.mk("UIStroke", { Color = Color3.fromRGB(50, 55, 66), Thickness = 1 }, box)
+    box.Focused:Connect(function() st.Color = THEME.Accent end)
     box.FocusLost:Connect(function()
-        PX.tw(st, 0.15, { Color = BORDER, Transparency = 0.55 })
+        st.Color = Color3.fromRGB(50, 55, 66)
         F[key] = box.Text
         if cb then safe(cb, box.Text) end
     end)
-    return box
+    PX.uiSync["b_" .. key] = function() box.Text = tostring(F[key] or "") end
+
+    PX.regSearch(parent:GetAttribute("PXTab"), row, label)
+    return box, row
+end
+
+-- Inline expanding dropdown ("Label: Value  >") -> expands inline downward
+function PX.dropdown(parent, label, key, optionsOrFn, order, cb)
+    local open = false
+    local wrap = PX.mk("Frame", {
+        BackgroundColor3 = THEME.Row,
+        Size = UDim2.new(1, 0, 0, 31),
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        LayoutOrder = order or 1,
+    }, parent)
+    PX.corner(wrap, 4)
+    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, wrap)
+
+    local head = PX.mk("TextButton", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 31),
+        Text = "",
+        AutoButtonColor = false,
+    }, wrap)
+    local lbl = PX.mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 10, 0, 0),
+        Size = UDim2.new(1, -34, 1, 0),
+        Font = Enum.Font.GothamSemibold,
+        Text = "",
+        TextColor3 = THEME.Text,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    }, head)
+    local chev = PX.mk("TextLabel", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -10, 0.5, 0),
+        Size = UDim2.new(0, 16, 0, 16),
+        Font = Enum.Font.GothamBold,
+        Text = ">",
+        TextColor3 = THEME.Muted,
+        TextSize = 12,
+    }, head)
+
+    local list = PX.mk("ScrollingFrame", {
+        BackgroundColor3 = THEME.DropBg,
+        Position = UDim2.new(0, 6, 0, 33),
+        Size = UDim2.new(1, -12, 0, 0),
+        BorderSizePixel = 0,
+        ScrollBarThickness = 2,
+        ScrollBarImageColor3 = THEME.Accent,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    }, wrap)
+    PX.corner(list, 4)
+    PX.mk("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+    PX.mk("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3) }, list)
+
+    local function updateTitle()
+        local v = tostring(F[key] or "")
+        lbl.Text = (v ~= "") and (tr(label) .. ": " .. v) or tr(label)
+    end
+    updateTitle()
+    PX.bindLang(updateTitle)
+    PX.uiSync["d_" .. key] = updateTitle
+
+    local function buildOptions()
+        for _, ch in ipairs(list:GetChildren()) do
+            if ch:IsA("TextButton") then ch:Destroy() end
+        end
+        local opts = (type(optionsOrFn) == "function") and (safe(optionsOrFn) or {}) or (optionsOrFn or {})
+        local count = 0
+        for i, opt in ipairs(opts) do
+            count = count + 1
+            local optStr = tostring(opt)
+            local sel = (tostring(F[key] or "") == optStr)
+            local b = PX.mk("TextButton", {
+                BackgroundColor3 = sel and THEME.AccentSel or THEME.Row,
+                Size = UDim2.new(1, -2, 0, 23),
+                BorderSizePixel = 0,
+                Font = sel and Enum.Font.GothamBold or Enum.Font.GothamMedium,
+                Text = "  " .. optStr,
+                TextColor3 = sel and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(214, 218, 226),
+                TextSize = 10.5,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                LayoutOrder = i,
+                AutoButtonColor = false,
+            }, list)
+            PX.corner(b, 3)
+            b.MouseButton1Click:Connect(function()
+                F[key] = optStr
+                updateTitle()
+                open = false
+                chev.Text = ">"
+                wrap.Size = UDim2.new(1, 0, 0, 31)
+                list.Size = UDim2.new(1, -12, 0, 0)
+                if cb then safe(cb, optStr) end
+            end)
+        end
+        local lh = math.min(math.max(count, 1) * 25 + 6, 134)
+        list.Size = UDim2.new(1, -12, 0, lh)
+        wrap.Size = UDim2.new(1, 0, 0, 38 + lh)
+    end
+
+    head.MouseButton1Click:Connect(function()
+        open = not open
+        if open then
+            chev.Text = "v"
+            buildOptions()
+        else
+            chev.Text = ">"
+            wrap.Size = UDim2.new(1, 0, 0, 31)
+            list.Size = UDim2.new(1, -12, 0, 0)
+        end
+    end)
+
+    PX.bindAccent(function()
+        list.ScrollBarImageColor3 = THEME.Accent
+        if open then buildOptions() end
+    end)
+
+    PX.regSearch(parent:GetAttribute("PXTab"), wrap, label)
+    return { refresh = function() updateTitle(); if open then buildOptions() end end }, wrap
 end
 
 function PX.syncAll()
     for _, fn in pairs(PX.uiSync) do safe(fn) end
 end
 
---====================== GAME HELPERS ======================
-function PX.char() return plr.Character end
+--====================== GAME & COMBAT HELPERS ======================
+function PX.char() return plr and plr.Character or nil end
 function PX.hrp()
     local c = PX.char()
     return c and c:FindFirstChild("HumanoidRootPart") or nil
@@ -1155,8 +1455,34 @@ function PX.hum()
     local c = PX.char()
     return c and c:FindFirstChildOfClass("Humanoid") or nil
 end
+function PX.enemiesFolder()
+    return workspace:FindFirstChild("Enemies")
+end
+function PX.statValue(name)
+    local ok, v = pcall(function()
+        if name == "Level" then return plr.Data.Level.Value end
+        if name == "Beli" then return plr.Data.Beli.Value end
+        if name == "Fragments" then return plr.Data.Fragments.Value end
+        if name == "Race" then return plr.Data.Race.Value end
+        return nil
+    end)
+    return ok and v or "?"
+end
+function PX.pingValue()
+    local ok, p = pcall(function()
+        local stats = game:GetService("Stats")
+        local net = stats.Network.ServerStatsItem["Data Ping"]
+        return math.floor(net:GetValue())
+    end)
+    return ok and p or 0
+end
+function PX.hpPercent()
+    local h = PX.hum()
+    if not h or h.MaxHealth <= 0 then return 100 end
+    return (h.Health / h.MaxHealth) * 100
+end
 
--- tim tool theo loai (ho tro ca ToolTip tieng Anh & tieng Viet + ten vo thuat thuc te)
+-- Tool & Fighting Style recognition (EN + VI ToolTip + WeaponName attr)
 PX.MELEE_NAMES = {
     "combat", "dark step", "black leg", "cuoc hac am", "electric", "electro", "dien",
     "water kung fu", "fishman karate", "karate nguoi ca", "dragon breath", "dragon claw",
@@ -1205,7 +1531,7 @@ end
 
 function PX.findTool(kind)
     local c = PX.char()
-    local bp = plr:FindFirstChild("Backpack")
+    local bp = plr and plr:FindFirstChild("Backpack")
     for _, src in ipairs({ c, bp }) do
         if src then
             for _, t in ipairs(src:GetChildren()) do
@@ -1218,7 +1544,7 @@ end
 
 function PX.findToolByNames(names)
     local c = PX.char()
-    local bp = plr:FindFirstChild("Backpack")
+    local bp = plr and plr:FindFirstChild("Backpack")
     for _, src in ipairs({ c, bp }) do
         if src then
             for _, t in ipairs(src:GetChildren()) do
@@ -1247,9 +1573,8 @@ function PX.equipTool(kind)
         safe(function() h:EquipTool(t) end)
         return t
     end
-    -- khong co loai do -> cam tam tool bat ky
     if not cur then
-        local bp = plr:FindFirstChild("Backpack")
+        local bp = plr and plr:FindFirstChild("Backpack")
         local any = bp and bp:FindFirstChildOfClass("Tool")
         if any then safe(function() h:EquipTool(any) end) end
         return any
@@ -1260,7 +1585,7 @@ end
 function PX.findNPCPos(names, fallbackPos)
     local containers = {
         workspace:FindFirstChild("NPCs"),
-        RServ:FindFirstChild("NPCs"),
+        RServ and RServ:FindFirstChild("NPCs"),
     }
     for _, folder in ipairs(containers) do
         if folder then
@@ -1281,23 +1606,20 @@ function PX.findNPCPos(names, fallbackPos)
     return fallbackPos
 end
 
--- remote Net (RE/RegisterAttack, RE/RegisterHit) - cache, tim lai sau 10s neu thieu
+-- Remote Net cache (RE/RegisterAttack, RE/RegisterHit, etc.)
 PX.netCache, PX.netMiss = {}, {}
 function PX.netRemote(name)
+    if not RServ then return nil end
     local v = PX.netCache[name]
     if v and v.Parent then return v end
     if PX.netMiss[name] and os.clock() - PX.netMiss[name] < 10 then return nil end
-    v = RServ:FindFirstChild(name, true)
+    v = safe(function() return RServ:FindFirstChild(name, true) end)
     PX.netCache[name] = v
     PX.netMiss[name] = (not v) and os.clock() or nil
     return v
 end
 
-function PX.enemiesFolder()
-    return workspace:FindFirstChild("Enemies")
-end
-
--- Fast attack: danh toi da 8 quai trong tam 1 luc
+-- Fast Attack (hits up to 8 mobs simultaneously)
 function PX.fastAttack(range)
     local r = PX.hrp()
     local folder = PX.enemiesFolder()
@@ -1308,7 +1630,7 @@ function PX.fastAttack(range)
     for _, m in ipairs(folder:GetChildren()) do
         local h = m:FindFirstChildOfClass("Humanoid")
         local p = m:FindFirstChild("HumanoidRootPart")
-        if h and p and h.Health > 0 and (p.Position - r.Position).Magnitude <= (range or 60) then
+        if h and p and h.Health > 0 and (p.Position - r.Position).Magnitude <= (range or 65) then
             local part = m:FindFirstChild("Head") or p
             main = main or part
             hits[#hits + 1] = { m, part }
@@ -1327,17 +1649,19 @@ function PX.doAttack(kind)
     local c = PX.char()
     if not c then return end
     PX.equipTool(kind)
-    if F.FastAttack and PX.fastAttack((F.Height or 10) + 50) then return end
-    local tool = c:FindFirstChildOfClass("Tool")
-    if tool then safe(function() tool:Activate() end) end
-    safe(function()
-        local cam = workspace.CurrentCamera
-        local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
-        if VU then
-            VU:CaptureController()
-            VU:ClickButton1(Vector2.new(vp.X / 2, vp.Y / 2))
+    local didFast = F.FastAttack and PX.fastAttack((F.Height or 12) + 52)
+    if F.AutoClick or not didFast then
+        local tool = c:FindFirstChildOfClass("Tool")
+        if tool then safe(function() tool:Activate() end) end
+        if not didFast and VU then
+            safe(function()
+                local cam = workspace.CurrentCamera
+                local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
+                VU:CaptureController()
+                VU:ClickButton1(Vector2.new(vp.X / 2, vp.Y / 2))
+            end)
         end
-    end)
+    end
 end
 
 function PX.pressKey(key)
@@ -1353,7 +1677,23 @@ function PX.pressKey(key)
     end
 end
 
--- so khop ten quai (ho tro tieng Viet DisplayName, so nhieu, bo "[Lv. xxx]" / "[Cap xxx]")
+PX.skillIdx = 0
+function PX.doSkill(kind)
+    local c = PX.char()
+    if not c then return end
+    PX.equipTool(kind)
+    local keys = {}
+    if F.SkZ then keys[#keys + 1] = Enum.KeyCode.Z end
+    if F.SkX then keys[#keys + 1] = Enum.KeyCode.X end
+    if F.SkC then keys[#keys + 1] = Enum.KeyCode.C end
+    if F.SkV then keys[#keys + 1] = Enum.KeyCode.V end
+    if F.SkF then keys[#keys + 1] = Enum.KeyCode.F end
+    if #keys == 0 then return end
+    PX.skillIdx = PX.skillIdx % #keys + 1
+    PX.pressKey(keys[PX.skillIdx])
+end
+
+-- Mob name matching (supports Vietnamese DisplayName & strips [Lv. xxx])
 function PX.stripLevelTag(s)
     return tostring(s or ""):lower():gsub("%s*%[.-%]", ""):gsub("^%s*(.-)%s*$", "%1")
 end
@@ -1363,19 +1703,15 @@ function PX.nameMatch(modelName, want, displayName)
     local b = PX.stripLevelTag(want)
     if b == "" then return false end
     local a = PX.stripLevelTag(modelName)
-    if a ~= "" and (a:find(b, 1, true) ~= nil or b:find(a, 1, true) ~= nil) then
-        return true
-    end
+    if a ~= "" and (a:find(b, 1, true) ~= nil or b:find(a, 1, true) ~= nil) then return true end
     if displayName and displayName ~= "" then
         local d = PX.stripLevelTag(displayName)
-        if d ~= "" and (d:find(b, 1, true) ~= nil or b:find(d, 1, true) ~= nil) then
-            return true
-        end
+        if d ~= "" and (d:find(b, 1, true) ~= nil or b:find(d, 1, true) ~= nil) then return true end
     end
     return false
 end
 
--- blacklist: bo qua muc tieu khong toi duoc
+-- Blacklist unreachable targets
 PX.blacklist = {}
 function PX.isBlacklisted(pos)
     local now = os.clock()
@@ -1394,13 +1730,10 @@ function PX.blacklistAdd(pos, dur)
     if #PX.blacklist > 20 then table.remove(PX.blacklist, 1) end
 end
 
--- quai gan nhat. filter = nil -> dung F.MobName ; "" -> moi quai
--- tra ve: HumanoidRootPart, Model
 function PX.nearestMob(maxRange, filter, ignoreBL)
     local r = PX.hrp()
-    if not r then return nil end
     local folder = PX.enemiesFolder()
-    if not folder then return nil end
+    if not r or not folder then return nil, nil end
     if filter == nil then filter = F.MobName or "" end
     local best, bestM, bestD = nil, nil, maxRange or 400
     for _, m in ipairs(folder:GetChildren()) do
@@ -1416,7 +1749,44 @@ function PX.nearestMob(maxRange, filter, ignoreBL)
     return best, bestM
 end
 
--- diem spawn quai (khi quai chua load trong tam nhin)
+function PX.nearestMobAny(maxRange, nameList)
+    local r = PX.hrp()
+    local folder = PX.enemiesFolder()
+    if not r or not folder then return nil, nil end
+    local best, bestM, bestD = nil, nil, maxRange or 4000
+    for _, m in ipairs(folder:GetChildren()) do
+        local h = m:FindFirstChildOfClass("Humanoid")
+        local p = m:FindFirstChild("HumanoidRootPart")
+        if h and p and h.Health > 0 and not PX.isBlacklisted(p.Position) then
+            local matched = false
+            for _, w in ipairs(nameList) do
+                if PX.nameMatch(m.Name, w, h.DisplayName) then matched = true; break end
+            end
+            if matched then
+                local d = (p.Position - r.Position).Magnitude
+                if d < bestD then best, bestM, bestD = p, m, d end
+            end
+        end
+    end
+    return best, bestM
+end
+
+function PX.listMobNames()
+    local seen, out = {}, {}
+    local folder = PX.enemiesFolder()
+    if folder then
+        for _, m in ipairs(folder:GetChildren()) do
+            local nm = m.Name:gsub("%s*%[.-%]", ""):gsub("%s+$", "")
+            if nm ~= "" and not seen[nm] then
+                seen[nm] = true
+                out[#out + 1] = nm
+            end
+        end
+    end
+    table.sort(out)
+    return (#out > 0) and out or { "No mobs nearby" }
+end
+
 function PX.spawnPointFor(name)
     if not name or name == "" then return nil end
     local r = PX.hrp()
@@ -1433,37 +1803,39 @@ function PX.spawnPointFor(name)
     return best
 end
 
--- gom quai cung ten ve 1 cho (uu tien neo vao Hold.anchor de khong day muc tieu chinh)
+-- Bring Mob (with SimulationRadius boost for smoother clustering)
 function PX.bringMobs(model)
     local folder = PX.enemiesFolder()
     local root = model and model:FindFirstChild("HumanoidRootPart")
     if not folder or not root then return end
+    if type(sethiddenproperty) == "function" then
+        safe(function() sethiddenproperty(plr, "SimulationRadius", math.huge) end)
+    end
     local targetCF = (PX.Hold.anchor and CFrame.new(PX.Hold.anchor.X, root.Position.Y, PX.Hold.anchor.Z)) or root.CFrame
     for _, m in ipairs(folder:GetChildren()) do
         if m ~= model and m.Name == model.Name then
             local p = m:FindFirstChild("HumanoidRootPart")
             local h = m:FindFirstChildOfClass("Humanoid")
-            if p and h and h.Health > 0 and (p.Position - root.Position).Magnitude <= F.BringRange then
+            if p and h and h.Health > 0 and (p.Position - root.Position).Magnitude <= (F.BringRange or 280) then
                 safe(function()
                     p.CFrame = targetCF
                     p.CanCollide = false
                     p.AssemblyLinearVelocity = Vector3.zero
                     h.WalkSpeed = 0
+                    h.JumpPower = 0
                 end)
             end
         end
     end
 end
 
--- chest (dung CollectionService("_ChestTagged") + ChestModels, khong quet GetDescendants gay lag)
-PX.chestCache, PX.chestTime = {}, 0
-PX.chestTried = {} -- [part] = os.clock() + cooldown (tranh ket 1 ruong)
+--====================== CHEST & DEVIL FRUIT ======================
+PX.chestCache, PX.chestTime, PX.chestTried = {}, 0, {}
 
 function PX.isChestReady(obj, part)
     if not obj or not obj.Parent or not part or not part.Parent then return false end
     if safe(function() return obj:GetAttribute("IsDisabled") end) == true then return false end
     if safe(function() return part:GetAttribute("IsDisabled") end) == true then return false end
-    -- ruong da nhat thuong bi an (Transparency >= 1 va khong con TouchInterest/Prompt)
     local hasTouch = part:FindFirstChildOfClass("TouchTransmitter") ~= nil
     local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
         or (obj ~= part and obj:FindFirstChildWhichIsA("ProximityPrompt", true) or nil)
@@ -1479,12 +1851,9 @@ function PX.findChests(force, includeTried)
     local now = os.clock()
     if not force and not includeTried and (now - PX.chestTime) < 0.6 then return PX.chestCache end
     if not includeTried then PX.chestTime = now end
-
-    -- don cooldown cu
     for p, exp in pairs(PX.chestTried) do
         if now >= exp or not p or not p.Parent then PX.chestTried[p] = nil end
     end
-
     local out, seen = {}, {}
     local function addCandidate(v)
         if not v or not v.Parent then return end
@@ -1499,20 +1868,14 @@ function PX.findChests(force, includeTried)
         if not ok then return end
         out[#out + 1] = { obj = v, part = part, pos = part.Position, prompt = prompt, cd = cd }
     end
-
-    -- Nguon 1: Blox Fruits tag chinh thuc "_ChestTagged"
-    local tagged = safe(function() return CollS:GetTagged("_ChestTagged") end)
+    local tagged = CollS and safe(function() return CollS:GetTagged("_ChestTagged") end)
     if type(tagged) == "table" then
         for _, v in ipairs(tagged) do addCandidate(v) end
     end
-
-    -- Nguon 2: folder ChestModels (neu co)
     local cm = workspace:FindFirstChild("ChestModels")
     if cm then
         for _, v in ipairs(cm:GetChildren()) do addCandidate(v) end
     end
-
-    -- Nguon 3: Chest1 / Chest2 / Chest3 truc tiep trong workspace
     if #out == 0 then
         for _, v in ipairs(workspace:GetChildren()) do
             local nm = string.lower(v.Name)
@@ -1521,7 +1884,6 @@ function PX.findChests(force, includeTried)
             end
         end
     end
-
     local r = PX.hrp()
     if r then
         table.sort(out, function(a, b)
@@ -1535,44 +1897,39 @@ end
 function PX.openChest(entry)
     if not entry or not entry.part or not entry.part.Parent then return false end
     local r = PX.hrp()
-    -- 1. Dua nhan vat cham truc tiep vao tam ruong (Blox Fruits mo ruong bang Touched)
     if r then
         safe(function()
             r.CFrame = CFrame.new(entry.part.Position)
             r.AssemblyLinearVelocity = Vector3.zero
         end)
     end
-    -- 2. Kich hoat TouchInterest neu executor ho tro
-    if r and firetouchinterest then
+    if r and type(firetouchinterest) == "function" then
         safe(function()
             firetouchinterest(entry.part, r, 0)
-            task.wait(0.05)
+            task.wait(0.04)
             firetouchinterest(entry.part, r, 1)
         end)
     end
-    -- 3. Prompt / ClickDetector (neu ruong dang co)
     if entry.prompt and entry.prompt.Enabled then
         local ok = safe(function() fireproximityprompt(entry.prompt); return true end)
         if not ok then
             safe(function()
                 entry.prompt:InputHoldBegin()
-                task.wait(0.15)
+                task.wait(0.12)
                 entry.prompt:InputHoldEnd()
             end)
         end
     end
     if entry.cd then
         safe(function()
-            if fireclickdetector then fireclickdetector(entry.cd) else entry.cd:Fire() end
+            if type(fireclickdetector) == "function" then fireclickdetector(entry.cd) else entry.cd:Fire() end
         end)
     end
-    -- danh dau da thu de khong bi ket mai 1 ruong neu ruong khong mo duoc
     PX.chestTried[entry.part] = os.clock() + 6
-    PX.chestTime = 0 -- ep refresh danh sach ruong ngay sau khi nhat
+    PX.chestTime = 0
     return true
 end
 
--- fruit
 PX.fruitCache, PX.fruitTime = {}, 0
 function PX.findFruits(force)
     local now = os.clock()
@@ -1580,12 +1937,11 @@ function PX.findFruits(force)
     PX.fruitTime = now
     local out = {}
     for _, v in ipairs(workspace:GetChildren()) do
-        local isTool = safe(function() return v:IsA("Tool") end)
-        if isTool then
+        if safe(function() return v:IsA("Tool") end) then
             local nm = string.lower(v.Name)
-            local tip = safe(function() return v.ToolTip end) or ""
+            local tip = tostring(safe(function() return v.ToolTip end) or "")
             local handle = v:FindFirstChild("Handle") or v:FindFirstChildWhichIsA("BasePart")
-            if handle and (nm:find("fruit", 1, true) or string.lower(tostring(tip)):find("fruit", 1, true)) then
+            if handle and (nm:find("fruit", 1, true) or string.lower(tip):find("fruit", 1, true)) then
                 out[#out + 1] = { part = handle, pos = handle.Position, name = v.Name }
             end
         end
@@ -1600,20 +1956,40 @@ function PX.findFruits(force)
     return out
 end
 
--- (blacklist da duoc chuyen len tren truoc nearestMob)
+function PX.autoStoreFruits()
+    for _, src in ipairs({ PX.char(), plr and plr:FindFirstChild("Backpack") }) do
+        if src then
+            for _, t in ipairs(src:GetChildren()) do
+                if t:IsA("Tool") and PX.isToolKind(t, "Blox Fruit") then
+                    local nm = t.Name
+                    if nm:find("Fruit", 1, true) then
+                        local orig = nm:gsub("%s*Fruit$", "")
+                        local key = orig .. "-" .. orig
+                        PX.invoke("StoreFruit", key, t)
+                        PX.invoke("StoreFruit", nm, t)
+                    end
+                end
+            end
+        end
+    end
+end
 
---====================== BOSS ======================
+--====================== BOSS & SPECIAL ISLANDS ======================
 PX.BOSS_LIST = {
     "gorilla king", "yeti", "snow lurker", "ice admiral", "thunder god",
     "cyborg", "saber expert", "magma admiral", "fishman lord", "wysper",
-    "hydra leader", "kilo admiral", "captain cern", "cursed captain",
+    "hydra leader", "kilo admiral", "captain elephant", "cursed captain",
     "darkbeard", "greybeard", "longma", "soul reaper", "cake queen",
-    "cake prince", "don swan", "dough king", "rip indra", "katakuri",
-    "big mom", "kaido", "leviathan", "indra",
+    "cake prince", "don swan", "dough king", "rip_indra", "rip indra",
+    "katakuri", "beautiful pirate", "stone", "island empress", "tyrant",
+    "big mom", "kaido", "leviathan", "indra", "order", "law",
 }
 
 function PX.isBossName(name)
     local s2 = string.lower(tostring(name))
+    if F.SelectedBoss and F.SelectedBoss ~= "" and F.SelectedBoss ~= "All / Auto" and F.SelectedBoss ~= "No boss nearby" then
+        return s2:find(string.lower(F.SelectedBoss), 1, true) ~= nil
+    end
     if F.BossName and F.BossName ~= "" then
         for part in string.gmatch(string.lower(F.BossName), "[^,]+") do
             local p2 = tostring(part):gsub("^%s*(.-)%s*$", "%1")
@@ -1629,10 +2005,9 @@ end
 
 function PX.findBoss(maxRange)
     local r = PX.hrp()
-    if not r then return nil, nil end
     local folder = PX.enemiesFolder()
-    if not folder then return nil, nil end
-    local best, bestD = nil, maxRange or 4000
+    if not r or not folder then return nil, nil end
+    local best, bestD = nil, maxRange or 5000
     for _, m in ipairs(folder:GetChildren()) do
         local hh = m:FindFirstChildOfClass("Humanoid")
         local p = m:FindFirstChild("HumanoidRootPart")
@@ -1644,25 +2019,68 @@ function PX.findBoss(maxRange)
     return best, bestD
 end
 
---====================== MOVEMENT (RENDERSTEPPED + ZERO-VEL + ANTI-WATER) ======================
--- v4.3:
---   * BodyVelocity(0,0,0) -> AssemblyLinearVelocity = 0 (khong bi AttributeCounterMovement / nuoc bien day nguoc)
---   * RenderStepped muot 60-144FPS theo buoc deu (khong nhay vot nhu TweenService khi lag)
---   * Tu nang do cao tranh mat nuoc bien (Y >= 55 khi bay xa) + tat trang thai Swimming khi bay
+function PX.listBossNames()
+    local out = { "All / Auto" }
+    local folder = PX.enemiesFolder()
+    local seen = {}
+    if folder then
+        for _, m in ipairs(folder:GetChildren()) do
+            local hh = m:FindFirstChildOfClass("Humanoid")
+            if hh and hh.Health > 0 then
+                local low = string.lower(m.Name)
+                local isB = false
+                for _, b in ipairs(PX.BOSS_LIST) do
+                    if low:find(b, 1, true) then isB = true; break end
+                end
+                if isB and not seen[m.Name] then
+                    seen[m.Name] = true
+                    out[#out + 1] = m.Name
+                end
+            end
+        end
+    end
+    return out
+end
+
+function PX.findSpecialIsland(namePart)
+    local loc = workspace:FindFirstChild("_WorldOrigin")
+    local locs = loc and loc:FindFirstChild("Locations")
+    local low = string.lower(tostring(namePart or ""))
+    if locs then
+        for _, v in ipairs(locs:GetChildren()) do
+            if string.lower(v.Name):find(low, 1, true) then
+                local pos = safe(function() return v:IsA("BasePart") and v.Position or v:GetPivot().Position end)
+                if pos then return pos, v end
+            end
+        end
+    end
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        for _, v in ipairs(map:GetChildren()) do
+            if string.lower(v.Name):find(low, 1, true) then
+                local pos = safe(function() return v:IsA("BasePart") and v.Position or v:GetPivot().Position end)
+                if pos then return pos, v end
+            end
+        end
+    end
+    return nil, nil
+end
+
+--====================== 3-STAGE ZERO-VELOCITY FLIGHT ENGINE ======================
 PX.flyBV        = nil
 PX.origCollide  = {}
 PX.noclipParts  = {}
 PX.noclipChar   = nil
 PX.noclipActive = false
+PX.safeSkyActive = false
 
 PX.Move = {
     target = nil, speed = 220, t = 0, lastPos = nil,
     stuck = 0, active = false, reT = 0, follow = nil,
     yOffset = 0, streamT = 0, climbed = false,
 }
-
--- Hold: giu nhan vat lo lung tren dau quai bang diem neo co dinh (khong rung lac camera khi danh M1)
 PX.Hold = { part = nil, model = nil, anchor = nil, look = Vector3.new(0, 0, -1) }
+
 function PX.clearHold()
     PX.Hold.part, PX.Hold.model, PX.Hold.anchor = nil, nil, nil
 end
@@ -1684,7 +2102,6 @@ function PX.ensureZeroBV()
     if not r then return nil end
     if PX.flyBV and PX.flyBV.Parent == r then return PX.flyBV end
     PX.releaseFlightRig()
-
     local h = PX.hum()
     if h then
         safe(function()
@@ -1694,7 +2111,6 @@ function PX.ensureZeroBV()
             h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
         end)
     end
-
     PX.flyBV = safe(function()
         local bv = Instance.new("BodyVelocity")
         bv.Name = "PulseX_ZeroBV"
@@ -1720,18 +2136,13 @@ function PX.refreshNoClipCache()
     end
 end
 
--- NoClip: dung cache parts -> cuc nhe, khong gay khung FPS khi bay
 function PX.applyNoClip()
     local c = PX.char()
     if not c then return end
-    if c ~= PX.noclipChar or #PX.noclipParts == 0 then
-        PX.refreshNoClipCache()
-    end
+    if c ~= PX.noclipChar or #PX.noclipParts == 0 then PX.refreshNoClipCache() end
     for i = 1, #PX.noclipParts do
         local p = PX.noclipParts[i]
-        if p and p.Parent and p.CanCollide then
-            p.CanCollide = false
-        end
+        if p and p.Parent and p.CanCollide then p.CanCollide = false end
     end
     local h = PX.hum()
     if h and h.Sit then safe(function() h.Sit = false end) end
@@ -1743,10 +2154,7 @@ function PX.restoreNoClip()
     for p, v in pairs(PX.origCollide) do
         if p and p.Parent then safe(function() p.CanCollide = v end) end
     end
-    PX.origCollide = {}
-    PX.noclipParts = {}
-    PX.noclipChar = nil
-    PX.noclipActive = false
+    PX.origCollide, PX.noclipParts, PX.noclipChar, PX.noclipActive = {}, {}, nil, false
 end
 
 function PX.stopMove()
@@ -1755,7 +2163,7 @@ function PX.stopMove()
     PX.Move.t, PX.Move.stuck, PX.Move.reT, PX.Move.streamT = 0, 0, 0, 0
     PX.Move.active = false
     PX.Move.climbed = false
-    if not PX.Hold.part and not F.Fly then
+    if not PX.Hold.part and not F.Fly and not PX.safeSkyActive then
         PX.releaseFlightRig()
     elseif PX.flyBV then
         safe(function() PX.flyBV.Velocity = Vector3.zero end)
@@ -1769,14 +2177,12 @@ function PX.stopMove()
     end
 end
 
--- bay toi 1 diem bang RenderStepped + Zero-Velocity (muot, tranh nuoc, khong bi giat lui)
 function PX.moveTo(pos, speed, follow, yOffset)
     if not pos then return end
     local r = PX.hrp()
     if not r then return end
     local oy = yOffset or 0
     local dest = pos + Vector3.new(0, oy, 0)
-
     if F.TPMode == "instant" then
         PX.releaseFlightRig()
         safe(function()
@@ -1785,29 +2191,21 @@ function PX.moveTo(pos, speed, follow, yOffset)
         end)
         return
     end
-
-    local spd = math.clamp(speed or F.FlySpeed or 220, 100, 300)
     PX.Move.target = dest
     PX.Move.follow = follow
     PX.Move.yOffset = oy
-    PX.Move.speed = spd
+    PX.Move.speed = math.clamp(speed or F.FlySpeed or 220, 100, 300)
     PX.Move.t, PX.Move.stuck, PX.Move.reT, PX.Move.streamT = 0, 0, 0, 0
     PX.Move.lastPos = r.Position
     PX.Move.active = true
     PX.Move.climbed = false
-
     PX.applyNoClip()
     PX.ensureZeroBV()
-
-    -- Nap truoc map o diem den neu bay xa
     if (dest - r.Position).Magnitude > 1200 then
-        task.spawn(function()
-            safe(function() plr:RequestStreamAroundAsync(dest) end)
-        end)
+        task.spawn(function() safe(function() plr:RequestStreamAroundAsync(dest) end) end)
     end
 end
 
--- xu ly moi frame truoc khi render (RenderStepped -> 60-144 FPS cuc muot)
 function PX.stepMove(dt)
     local r = PX.hrp()
     if not r then
@@ -1819,10 +2217,22 @@ function PX.stepMove(dt)
         return
     end
 
-    -- bay tu do (WASD)
+    -- Safe Sky Escape when HP is low
+    if PX.safeSkyActive then
+        PX.ensureZeroBV()
+        local skyY = math.max(r.Position.Y, 450)
+        safe(function()
+            r.CFrame = CFrame.new(r.Position.X, skyY, r.Position.Z)
+            r.AssemblyLinearVelocity = Vector3.zero
+            r.AssemblyAngularVelocity = Vector3.zero
+        end)
+        return
+    end
+
+    -- Free Fly (WASD + Space / Ctrl)
     if F.Fly and not PX.Move.target then
         local bv = PX.ensureZeroBV()
-        if bv then
+        if bv and UIS then
             local cam = workspace.CurrentCamera
             local dir = Vector3.zero
             if cam then
@@ -1833,10 +2243,9 @@ function PX.stepMove(dt)
                 if UIS:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
                 if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
             end
-            local spd = math.clamp(F.FlySpeed or 220, 100, 300)
             bv.Velocity = Vector3.zero
             if dir.Magnitude > 0 then
-                local step = spd * math.min(dt, 0.033)
+                local step = math.clamp(F.FlySpeed or 220, 100, 300) * math.min(dt, 0.033)
                 local rot = r.CFrame - r.CFrame.Position
                 safe(function() r.CFrame = CFrame.new(r.Position + dir.Unit * step) * rot end)
             end
@@ -1844,12 +2253,12 @@ function PX.stepMove(dt)
         return
     end
 
+    -- Hold smoothly above mob while attacking
     if not PX.Move.target then
-        -- dang danh quai -> giu neo lo lung em tren dau quai (khong giat theo rung lac cua quai)
         local hh = PX.Hold.model and PX.Hold.model:FindFirstChildOfClass("Humanoid")
-        if F.Farm and PX.Hold.part and PX.Hold.part.Parent and hh and hh.Health > 0 then
+        if (F.Farm or F.BossAuto or F.RaidKill) and PX.Hold.part and PX.Hold.part.Parent and hh and hh.Health > 0 then
             PX.ensureZeroBV()
-            local targetAbove = PX.Hold.part.Position + Vector3.new(0, F.Height, 0)
+            local targetAbove = PX.Hold.part.Position + Vector3.new(0, F.Height or 12, 0)
             if not PX.Hold.anchor or (targetAbove - PX.Hold.anchor).Magnitude > 45 then
                 PX.Hold.anchor = targetAbove
             elseif (targetAbove - PX.Hold.anchor).Magnitude > 6 then
@@ -1878,14 +2287,11 @@ function PX.stepMove(dt)
         return
     end
 
-    -- muc tieu di dong: cap nhat diem den lien tuc
     PX.Move.reT = PX.Move.reT + dt
     if PX.Move.reT > 0.25 and PX.Move.follow then
         PX.Move.reT = 0
         local np = safe(PX.Move.follow)
-        if np then
-            PX.Move.target = np + Vector3.new(0, PX.Move.yOffset or 0, 0)
-        end
+        if np then PX.Move.target = np + Vector3.new(0, PX.Move.yOffset or 0, 0) end
     end
 
     local bv = PX.ensureZeroBV()
@@ -1895,7 +2301,6 @@ function PX.stepMove(dt)
     local dest = PX.Move.target
     local realDist = (dest - curPos).Magnitude
 
-    -- da toi noi
     if realDist <= 4 then
         local rot = r.CFrame - r.CFrame.Position
         safe(function()
@@ -1907,10 +2312,6 @@ function PX.stepMove(dt)
         return
     end
 
-    -- Bay 3 buoc theo do cao mac dinh (F.FlyHeight) co vung dem hysteresis (khong rung len xuong):
-    --   1. Neu dich xa (khoang cach ngang > 45) va chua leo du cao -> bay thang len do cao mac dinh
-    --   2. Da du cao -> bay ngang muot tren khong toi phia tren dich (khong cham nuoc/tuong)
-    --   3. Toi gan phia tren dich (ngang <= 45) -> ha thang em xuong dich
     local horizDist = Vector3.new(dest.X - curPos.X, 0, dest.Z - curPos.Z).Magnitude
     local cruiseY = math.max(F.FlyHeight or 120, dest.Y + 10)
     local steerTarget = dest
@@ -1945,59 +2346,46 @@ function PX.stepMove(dt)
         nextPos = curPos + delta.Unit * math.min(step, deltaMag)
     end
 
-    -- Giu nguyen goc quay thang dung (khong xoay camera/nhan vat lung tung)
     local look = r.CFrame.LookVector
     local flat = Vector3.new(look.X, 0, look.Z)
     if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) end
-    local upright = CFrame.new(nextPos, nextPos + flat.Unit * 10)
-
     safe(function()
-        r.CFrame = upright
+        r.CFrame = CFrame.new(nextPos, nextPos + flat.Unit * 10)
         r.AssemblyLinearVelocity = Vector3.zero
         r.AssemblyAngularVelocity = Vector3.zero
     end)
 
-    -- Nap truoc chunk map phia truoc khi bay xa
     PX.Move.streamT = PX.Move.streamT + dt
     if PX.Move.streamT > 1.8 and realDist > 1200 then
         PX.Move.streamT = 0
         local ahead = curPos + (dest - curPos).Unit * 900
-        task.spawn(function()
-            safe(function() plr:RequestStreamAroundAsync(ahead) end)
-        end)
+        task.spawn(function() safe(function() plr:RequestStreamAroundAsync(ahead) end) end)
     end
 
-    -- Phat hien ket theo quang duong di chuyen thuc te (khong bao ket nham khi dang bay len cao)
     PX.Move.t = PX.Move.t + dt
     if PX.Move.t > 1.8 then
         local moved = PX.Move.lastPos and (curPos - PX.Move.lastPos).Magnitude or 999
-        if moved < 2 then
-            PX.Move.stuck = PX.Move.stuck + 1
-        else
-            PX.Move.stuck = 0
-        end
+        if moved < 2 then PX.Move.stuck = PX.Move.stuck + 1 else PX.Move.stuck = 0 end
         PX.Move.lastPos = curPos
         PX.Move.t = 0
         if PX.Move.stuck >= 3 then
             PX.blacklistAdd(dest, 8)
             PX.stopMove()
-            PX.setAction("Bo qua muc tieu khong toi duoc")
+            PX.setAction("Bo qua muc tieu ket")
         end
     end
 end
 
---====================== ESP (TICKER) ======================
+--====================== TICKER ESP (WITH SPECIAL ISLANDS) ======================
 PX.espMap, PX.espOwner, PX.espLabel = {}, {}, {}
+PX.espNext = { player = 0, mob = 0, chest = 0, fruit = 0, boss = 0, island = 0 }
 
 function PX.setHighlight(inst, color)
     if not inst or not inst.Parent then return end
     local h = PX.espMap[inst]
     if h and h.Parent then
         if h.FillColor ~= color then
-            safe(function()
-                h.FillColor = color
-                h.OutlineColor = color
-            end)
+            safe(function() h.FillColor = color; h.OutlineColor = color end)
         end
         return
     end
@@ -2020,10 +2408,10 @@ function PX.setDistLabel(inst, color, txt)
         bb = safe(function()
             local b = Instance.new("BillboardGui")
             b.Name = "PulseX_Dist"
-            b.Size = UDim2.new(0, 110, 0, 18)
+            b.Size = UDim2.new(0, 125, 0, 18)
             b.StudsOffset = Vector3.new(0, 3, 0)
             b.AlwaysOnTop = true
-            b.MaxDistance = 3000
+            b.MaxDistance = 12000
             b.Adornee = inst
             b.Parent = inst
             local t = Instance.new("TextLabel")
@@ -2032,7 +2420,7 @@ function PX.setDistLabel(inst, color, txt)
             t.Font = Enum.Font.GothamBold
             t.TextSize = 11
             t.TextColor3 = color
-            t.TextStrokeTransparency = 0.4
+            t.TextStrokeTransparency = 0.35
             t.Text = ""
             t.Parent = b
             return b
@@ -2045,7 +2433,6 @@ function PX.setDistLabel(inst, color, txt)
     end
 end
 
--- cap nhat 1 nhom ESP (list = { [instance] = {color=..., text=...} })
 function PX.updateGroup(group, list)
     for inst, owner in pairs(PX.espOwner) do
         if owner == group and (not list[inst] or not inst.Parent) then
@@ -2053,13 +2440,11 @@ function PX.updateGroup(group, list)
             if hl then safe(function() hl:Destroy() end) end
             local lb = PX.espLabel[inst]
             if lb then safe(function() lb:Destroy() end) end
-            PX.espMap[inst] = nil
-            PX.espLabel[inst] = nil
-            PX.espOwner[inst] = nil
+            PX.espMap[inst], PX.espLabel[inst], PX.espOwner[inst] = nil, nil, nil
         end
     end
     for inst, info in pairs(list) do
-        PX.setHighlight(inst, info.color)
+        if not info.noHL then PX.setHighlight(inst, info.color) end
         PX.espOwner[inst] = group
         if F.ESPDist and info.text then
             PX.setDistLabel(inst, info.color, info.text)
@@ -2069,8 +2454,6 @@ function PX.updateGroup(group, list)
         end
     end
 end
-
-PX.espNext = { player = 0, mob = 0, chest = 0, fruit = 0, boss = 0 }
 
 function PX.due(key, iv)
     local now = os.clock()
@@ -2083,10 +2466,9 @@ end
 
 function PX.tickESP()
     local r = PX.hrp()
-
     if PX.due("player", 1.0) then
         local list = {}
-        if F.ESPPlayer then
+        if F.ESPPlayer and Players then
             for _, p in ipairs(Players:GetPlayers()) do
                 if p ~= plr and p.Character then
                     local h = p.Character:FindFirstChild("HumanoidRootPart")
@@ -2099,7 +2481,6 @@ function PX.tickESP()
         end
         PX.updateGroup("player", list)
     end
-
     if PX.due("mob", 0.7) then
         local list = {}
         if F.ESPMob then
@@ -2117,7 +2498,6 @@ function PX.tickESP()
         end
         PX.updateGroup("mob", list)
     end
-
     if PX.due("boss", 1.0) then
         local list = {}
         if F.ESPBoss then
@@ -2135,7 +2515,6 @@ function PX.tickESP()
         end
         PX.updateGroup("boss", list)
     end
-
     if PX.due("chest", 0.5) then
         local list = {}
         if F.ESPChest then
@@ -2146,7 +2525,6 @@ function PX.tickESP()
         end
         PX.updateGroup("chest", list)
     end
-
     if PX.due("fruit", 1.5) then
         local list = {}
         if F.ESPFruit then
@@ -2157,63 +2535,162 @@ function PX.tickESP()
         end
         PX.updateGroup("fruit", list)
     end
+    if PX.due("island", 2.0) then
+        local list = {}
+        if F.ESPIsland then
+            for _, sp in ipairs({
+                { "mirage", "Mirage Island", Color3.fromRGB(0, 235, 255) },
+                { "kitsune", "Kitsune Island", Color3.fromRGB(255, 140, 230) },
+                { "prehistoric", "Prehistoric Island", Color3.fromRGB(255, 120, 60) },
+                { "frozen", "Frozen Dimension", Color3.fromRGB(150, 220, 255) },
+            }) do
+                local pos, inst = PX.findSpecialIsland(sp[1])
+                if pos and inst then
+                    local d = r and math.floor((pos - r.Position).Magnitude) or 0
+                    list[inst] = { color = sp[3], text = sp[2] .. " " .. d .. "m", noHL = true }
+                end
+            end
+        end
+        PX.updateGroup("island", list)
+    end
 end
 
 function PX.clearESP()
     for _, hl in pairs(PX.espMap) do safe(function() hl:Destroy() end) end
     for _, lb in pairs(PX.espLabel) do safe(function() lb:Destroy() end) end
     PX.espMap, PX.espOwner, PX.espLabel = {}, {}, {}
-    PX.espNext = { player = 0, mob = 0, chest = 0, fruit = 0, boss = 0 }
+    PX.espNext = { player = 0, mob = 0, chest = 0, fruit = 0, boss = 0, island = 0 }
 end
 
---====================== LIGHTING ======================
+--====================== LIGHTING / NOFOG / LOWCPU / FPS BOOST ======================
 PX.oldLight = nil
+PX.oldFog   = nil
+
 function PX.setFullbright(on)
+    if not Lighting then return end
     if on then
         if not PX.oldLight then
             PX.oldLight = {
-                Brightness = Lighting.Brightness,
-                ClockTime = Lighting.ClockTime,
-                Ambient = Lighting.Ambient,
-                OutdoorAmbient = Lighting.OutdoorAmbient,
-                FogEnd = Lighting.FogEnd,
+                Brightness = Lighting.Brightness, ClockTime = Lighting.ClockTime,
+                Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, FogEnd = Lighting.FogEnd,
             }
         end
         safe(function()
             Lighting.Brightness = 3
             Lighting.ClockTime = 12
-            Lighting.Ambient = Color3.fromRGB(170, 170, 170)
-            Lighting.OutdoorAmbient = Color3.fromRGB(170, 170, 170)
+            Lighting.Ambient = Color3.fromRGB(175, 175, 175)
+            Lighting.OutdoorAmbient = Color3.fromRGB(175, 175, 175)
             Lighting.FogEnd = 100000
         end)
-    else
-        if PX.oldLight then
-            safe(function()
-                Lighting.Brightness = PX.oldLight.Brightness
-                Lighting.ClockTime = PX.oldLight.ClockTime
-                Lighting.Ambient = PX.oldLight.Ambient
-                Lighting.OutdoorAmbient = PX.oldLight.OutdoorAmbient
-                Lighting.FogEnd = PX.oldLight.FogEnd
-            end)
-            PX.oldLight = nil
-        end
+    elseif PX.oldLight then
+        safe(function()
+            Lighting.Brightness = PX.oldLight.Brightness
+            Lighting.ClockTime = PX.oldLight.ClockTime
+            Lighting.Ambient = PX.oldLight.Ambient
+            Lighting.OutdoorAmbient = PX.oldLight.OutdoorAmbient
+            Lighting.FogEnd = PX.oldLight.FogEnd
+        end)
+        PX.oldLight = nil
     end
 end
 
---====================== REMOTES (quest / stat / haki) ======================
-function PX.commF()
-    local remotes = RServ:FindFirstChild("Remotes")
-    if not remotes then return nil end
-    return remotes:FindFirstChild("CommF_")
+function PX.setNoFog(on)
+    if not Lighting then return end
+    if on then
+        if not PX.oldFog then
+            PX.oldFog = { FogEnd = Lighting.FogEnd, FogStart = Lighting.FogStart }
+        end
+        safe(function()
+            Lighting.FogEnd = 1e6
+            Lighting.FogStart = 1e6
+            for _, v in ipairs(Lighting:GetChildren()) do
+                if v:IsA("Atmosphere") then v.Density = 0; v.Haze = 0 end
+            end
+        end)
+    elseif PX.oldFog then
+        safe(function()
+            Lighting.FogEnd = PX.oldFog.FogEnd
+            Lighting.FogStart = PX.oldFog.FogStart
+        end)
+        PX.oldFog = nil
+    end
 end
 
+PX.lcSaved = nil
+function PX.setLowCPU(on)
+    if not Lighting then return end
+    if on then
+        if PX.lcSaved then return end
+        PX.lcSaved = {
+            shadows = safe(function() return Lighting.GlobalShadows end),
+            fog     = safe(function() return Lighting.FogEnd end),
+            envD    = safe(function() return Lighting.EnvironmentDiffuseScale end),
+            envS    = safe(function() return Lighting.EnvironmentSpecularScale end),
+        }
+        safe(function() Lighting.GlobalShadows = false end)
+        safe(function() Lighting.FogEnd = 100000 end)
+        safe(function() Lighting.EnvironmentDiffuseScale = 0 end)
+        safe(function() Lighting.EnvironmentSpecularScale = 0 end)
+        safe(function()
+            local st = settings()
+            if st and st.Rendering then st.Rendering.QualityLevel = Enum.QualityLevel.Level01 end
+        end)
+    elseif PX.lcSaved then
+        safe(function() Lighting.GlobalShadows = PX.lcSaved.shadows end)
+        safe(function() Lighting.FogEnd = PX.lcSaved.fog or 100000 end)
+        safe(function() Lighting.EnvironmentDiffuseScale = PX.lcSaved.envD or 0 end)
+        safe(function() Lighting.EnvironmentSpecularScale = PX.lcSaved.envS or 0 end)
+        safe(function()
+            local st = settings()
+            if st and st.Rendering then st.Rendering.QualityLevel = Enum.QualityLevel.Level06 end
+        end)
+        PX.lcSaved = nil
+    end
+end
+
+function PX.fpsBoost()
+    safe(function()
+        local t = workspace:FindFirstChildOfClass("Terrain")
+        if t then
+            t.WaterWaveSize = 0
+            t.WaterWaveSpeed = 0
+            t.WaterReflectance = 0
+            t.WaterTransparency = 0
+        end
+        for _, v in ipairs(workspace:GetDescendants()) do
+            if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
+                v.Enabled = false
+            elseif v:IsA("Decal") or v:IsA("Texture") then
+                v.Transparency = 1
+            elseif v:IsA("Explosion") then
+                v.BlastPressure = 0
+                v.BlastRadius = 0
+            end
+        end
+        if Lighting then
+            Lighting.GlobalShadows = false
+            for _, e in ipairs(Lighting:GetChildren()) do
+                if e:IsA("BlurEffect") or e:IsA("SunRaysEffect") or e:IsA("ColorCorrectionEffect") or e:IsA("BloomEffect") or e:IsA("DepthOfFieldEffect") then
+                    e.Enabled = false
+                end
+            end
+        end
+    end)
+    PX.toast(F.Lang == "en" and "FPS Boost applied!" or "Da toi uu FPS (xoa hieu ung)!", "ok")
+end
+
+--====================== REMOTES & SEA DETECTION ======================
+function PX.commF()
+    if not RServ then return nil end
+    local remotes = RServ:FindFirstChild("Remotes")
+    return remotes and remotes:FindFirstChild("CommF_") or nil
+end
 function PX.invoke(...)
     local f = PX.commF()
     if not f then return nil end
     local args = { ... }
     return safe(function() return f:InvokeServer(table.unpack(args)) end)
 end
-
 function PX.invokeMulti(...)
     local f = PX.commF()
     if not f then return false end
@@ -2221,9 +2698,75 @@ function PX.invokeMulti(...)
     return pcall(function() return f:InvokeServer(table.unpack(args)) end)
 end
 
--- ============ QUEST (Sea 3 + Dao Ca Tiki / Submerged Island) ============
--- { level, ten quai, ten quest NPC, so thu tu, ten NPC quest model }
-PX.QUESTS = {
+function PX.getSea()
+    local pid = game.PlaceId
+    if pid == 2753915549 then return 1 end
+    if pid == 4442272183 then return 2 end
+    if pid == 7449423635 or pid == 100117331123089 then return 3 end
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        if map:FindFirstChild("TikiOutpost") or map:FindFirstChild("Turtle") or map:FindFirstChild("CakeLoaf") then return 3 end
+        if map:FindFirstChild("Dressrosa") or map:FindFirstChild("GreenZone") then return 2 end
+    end
+    return 1
+end
+
+--====================== QUEST TABLES (SEA 1 / SEA 2 / SEA 3 / SUBMERGED) ======================
+PX.QUESTS_S1 = {
+    { 1,   "Bandit",             "BanditQuest1",      1 },
+    { 10,  "Monkey",             "JungleQuest",       1 },
+    { 15,  "Gorilla",            "JungleQuest",       2 },
+    { 30,  "Pirate",             "BuggyQuest1",       1 },
+    { 40,  "Brute",              "BuggyQuest1",       2 },
+    { 60,  "Desert Bandit",      "DesertQuest",       1 },
+    { 75,  "Desert Officer",     "DesertQuest",       2 },
+    { 90,  "Snow Bandit",        "SnowQuest",         1 },
+    { 100, "Snowman",            "SnowQuest",         2 },
+    { 120, "Chief Petty Officer","MarineQuest2",      1 },
+    { 150, "Sky Bandit",         "SkyQuest",          1 },
+    { 175, "Dark Master",        "SkyQuest",          2 },
+    { 190, "Prisoner",           "PrisonerQuest",     1 },
+    { 210, "Dangerous Prisoner", "PrisonerQuest",     2 },
+    { 250, "Toga Warrior",       "ColosseumQuest",    1 },
+    { 275, "Gladiator",          "ColosseumQuest",    2 },
+    { 300, "Military Soldier",   "MagmaQuest",        1 },
+    { 325, "Military Spy",       "MagmaQuest",        2 },
+    { 375, "Fishman Warrior",    "FishmanQuest",      1 },
+    { 400, "Fishman Commando",   "FishmanQuest",      2 },
+    { 450, "God's Guard",        "SkyExp1Quest",      1 },
+    { 475, "Shanda",             "SkyExp1Quest",      2 },
+    { 525, "Royal Squad",        "SkyExp2Quest",      1 },
+    { 550, "Royal Soldier",      "SkyExp2Quest",      2 },
+    { 625, "Galley Pirate",      "FountainQuest",     1 },
+    { 650, "Galley Captain",     "FountainQuest",     2 },
+}
+
+PX.QUESTS_S2 = {
+    { 700,  "Raider",                "Area1Quest",        1 },
+    { 725,  "Mercenary",             "Area1Quest",        2 },
+    { 775,  "Swan Pirate",           "Area2Quest",        1 },
+    { 800,  "Factory Staff",         "Area2Quest",        2 },
+    { 875,  "Marine Lieutenant",     "MarineQuest3",      1 },
+    { 900,  "Marine Captain",        "MarineQuest3",      2 },
+    { 950,  "Zombie",                "ZombieQuest",       1 },
+    { 975,  "Vampire",               "ZombieQuest",       2 },
+    { 1000, "Snow Trooper",          "SnowMountainQuest", 1 },
+    { 1050, "Winter Warrior",        "SnowMountainQuest", 2 },
+    { 1100, "Lab Subordinate",       "IceSideQuest",      1 },
+    { 1125, "Horned Warrior",        "IceSideQuest",      2 },
+    { 1175, "Magma Ninja",           "FireSideQuest",     1 },
+    { 1200, "Lava Pirate",           "FireSideQuest",     2 },
+    { 1250, "Ship Deckhand",         "ShipQuest1",        1 },
+    { 1275, "Ship Engineer",         "ShipQuest1",        2 },
+    { 1300, "Ship Steward",          "ShipQuest2",        1 },
+    { 1325, "Ship Officer",          "ShipQuest2",        2 },
+    { 1350, "Arctic Warrior",        "FrostQuest",        1 },
+    { 1375, "Snow Lurker",           "FrostQuest",        2 },
+    { 1425, "Sea Soldier",           "ForgottenQuest",    1 },
+    { 1450, "Water Fighter",         "ForgottenQuest",    2 },
+}
+
+PX.QUESTS_S3 = {
     { 1500, "Pirate Millionaire",    "PiratePortQuest",     1 },
     { 1525, "Pistol Billionaire",    "PiratePortQuest",     2 },
     { 1575, "Dragon Crew Warrior",   "AmazonQuest",         1 },
@@ -2262,7 +2805,6 @@ PX.QUESTS = {
     { 2525, "Isle Champion",         "TikiQuest2",          2 },
     { 2550, "Serpent Hunter",        "TikiQuest3",          1 },
     { 2575, "Skull Slayer",          "TikiQuest3",          2 },
-    -- Dao Ca Tiki / Submerged Island (Lv 2600 - 2810)
     { 2600, "Reef Bandit",           "SubmergedQuest1",     1, "Submerged Quest Giver 1" },
     { 2625, "Coral Pirate",          "SubmergedQuest1",     2, "Submerged Quest Giver 1" },
     { 2650, "Sea Chanter",           "SubmergedQuest2",     1, "Submerged Quest Giver 2" },
@@ -2271,7 +2813,16 @@ PX.QUESTS = {
     { 2725, "Grand Devotee",         "SubmergedQuest3",     2, "Submerged Quest Giver 3" },
 }
 
--- Quet EnemySpawns de tim bai quai cap cao nhat (neu game mo rong Lv 2750-2810 tren Submerged)
+PX.BONE_MOBS = { "Reborn Skeleton", "Living Zombie", "Demonic Soul", "Posessed Mummy" }
+PX.CAKE_MOBS = { "Cookie Crafter", "Cake Guard", "Baking Staff", "Head Baker" }
+
+function PX.questTableForSea()
+    local s = PX.getSea()
+    if s == 1 then return PX.QUESTS_S1 end
+    if s == 2 then return PX.QUESTS_S2 end
+    return PX.QUESTS_S3
+end
+
 function PX.bestSpawnMobForLevel(lvl)
     if (lvl or 0) < 2750 then return nil end
     local wo = workspace:FindFirstChild("_WorldOrigin")
@@ -2281,9 +2832,7 @@ function PX.bestSpawnMobForLevel(lvl)
     for _, s in ipairs(es:GetChildren()) do
         if s:IsA("BasePart") then
             local mob, lvStr = s.Name:match("^(.-)%s*%[[Ll][Vv]%.?%s*(%d+)%]")
-            if not mob then
-                mob, lvStr = s.Name:match("^(.-)%s*%[.-(%d+)%]")
-            end
+            if not mob then mob, lvStr = s.Name:match("^(.-)%s*%[.-(%d+)%]") end
             local lvNum = tonumber(lvStr)
             if mob and lvNum and lvNum > bestLv and lvNum <= lvl and not PX.isBossName(mob) then
                 bestLv = lvNum
@@ -2294,7 +2843,6 @@ function PX.bestSpawnMobForLevel(lvl)
     return bestName
 end
 
--- quest theo level (hoac theo o nhap tay "TenQuest,So,TenQuai")
 function PX.currentQuest()
     local ov = tostring(F.QuestOverride or "")
     if ov ~= "" then
@@ -2303,15 +2851,15 @@ function PX.currentQuest()
             return { 0, (mob ~= "" and mob) or F.MobName or "", qn, tonumber(num) }
         end
     end
+    local tbl = PX.questTableForSea()
     local lvl = safe(function() return plr.Data.Level.Value end) or 0
-    local pick = PX.QUESTS[1]
-    for _, q in ipairs(PX.QUESTS) do
+    local pick = tbl[1]
+    for _, q in ipairs(tbl) do
         if lvl >= q[1] then pick = q end
     end
     return pick
 end
 
--- doc ten quai cua quest dang nhan tu UI (ho tro ca tieng Anh & tieng Viet)
 function PX.questMobFromUI()
     local ok, txt = pcall(function()
         local q = plr.PlayerGui.Main.Quest
@@ -2329,72 +2877,63 @@ function PX.questMobFromUI()
         or txt:match("[Dd]efeat%s+%d+%s+(.+)")
         or txt:match("Đánh bại%s+%d+%s+(.+)")
     if not mob then return nil end
-    mob = mob:gsub("%s+$", "")
-    return mob
+    return mob:gsub("%s+$", "")
 end
 
 function PX.hasQuest()
-    local ok, vis = pcall(function()
-        return plr.PlayerGui.Main.Quest.Visible == true
-    end)
+    local ok, vis = pcall(function() return plr.PlayerGui.Main.Quest.Visible == true end)
     return ok and vis == true
 end
 
--- vi tri NPC quest: tu ghi lai lan dau nhan quest thanh cong hoac quet NPC trong workspace
-PX.questNPCPos = nil
-PX.subTryTick = 0
-
+PX.questNPCPos, PX.subTryTick = nil, 0
 function PX.resolveQuestNPCPos(q)
     if q and q[5] then
         local p = PX.findNPCPos({ q[5], q[3] })
         if p then return p end
     end
-    local bestRF = RServ:FindFirstChild("GetBestQuestNPC", true)
-    if bestRF and bestRF:IsA("RemoteFunction") then
-        local res = safe(function() return bestRF:InvokeServer() end)
-        if typeof(res) == "Vector3" then return res end
-        if typeof(res) == "CFrame" then return res.Position end
-        if typeof(res) == "Instance" then
-            local p = safe(function() return res:GetPivot().Position end)
-            if p then return p end
+    if RServ then
+        local bestRF = safe(function() return RServ:FindFirstChild("GetBestQuestNPC", true) end)
+        if bestRF and bestRF:IsA("RemoteFunction") then
+            local res = safe(function() return bestRF:InvokeServer() end)
+            if typeof(res) == "Vector3" then return res end
+            if typeof(res) == "CFrame" then return res.Position end
+            if typeof(res) == "Instance" then
+                local p = safe(function() return res:GetPivot().Position end)
+                if p then return p end
+            end
         end
     end
     return PX.questNPCPos
 end
 
 function PX.enterSubmergedIfNeeded(r, want)
-    if not r then return false end
+    if not r or PX.getSea() ~= 3 then return false end
     local cq = PX.currentQuest()
     local isSubQuest = cq and tostring(cq[3]):find("Submerged", 1, true) ~= nil
     local sp = PX.spawnPointFor(want) or (cq and PX.spawnPointFor(cq[2]))
     if not isSubQuest and not sp then return false end
     if sp and sp.Position.Y >= -20 then return false end
-
-    -- Neu da o duoi dao ca (Y < -50) thi khong can goi tau ngam
     if r.Position.Y < -50 then return false end
 
     local subDest = (sp and sp.Position)
         or PX.findNPCPos({ "Submerged Quest Giver 3", "Submerged Quest Giver 1", "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
     local horiz = Vector3.new(subDest.X - r.Position.X, 0, subDest.Z - r.Position.Z).Magnitude
-
     if not sp or horiz > 1500 then
         if os.clock() - PX.subTryTick > 6 then
             PX.subTryTick = os.clock()
-            local subRF = RServ:FindFirstChild("RF/SubmarineTransportation", true)
-            if subRF and subRF:IsA("RemoteFunction") then
+            local subRF = PX.netRemote("RF/SubmarineTransportation")
+            if subRF then
                 safe(function() subRF:InvokeServer("Submerged") end)
                 safe(function() subRF:InvokeServer("Enter") end)
                 safe(function() subRF:InvokeServer() end)
             end
-            local caveRE = RServ:FindFirstChild("RE/FishmenCaveEntry", true)
-            if caveRE and caveRE:IsA("RemoteEvent") then
-                safe(function() caveRE:FireServer() end)
-            end
+            local caveRE = PX.netRemote("RE/FishmenCaveEntry")
+            if caveRE then safe(function() caveRE:FireServer() end) end
         end
         if not PX.Move.target then
             local dockPos = PX.findNPCPos({ "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
             PX.moveTo(sp and sp.Position or dockPos, F.FlySpeed, nil, 0)
-            PX.setAction(F.Lang == "en" and "Entering Submerged Island..." or "Dang di xuong Dao Ca Tiki...")
+            PX.setAction(F.Lang == "en" and "Entering Submerged Island..." or "Di xuong Dao Ca Tiki...")
         end
         return true
     end
@@ -2409,129 +2948,221 @@ function PX.startQuest()
     if PX.hasQuest() then
         local r = PX.hrp()
         if r then PX.questNPCPos = PX.resolveQuestNPCPos(q) or r.Position end
-        PX.setAction("Da nhan quest: " .. q[2])
+        PX.setAction("Quest: " .. q[2])
         return true
     end
-    PX.setAction("Nhan quest that bai (" .. q[3] .. "," .. q[4] .. ") - dung gan NPC quest")
+    PX.setAction("Quest fail (" .. q[3] .. ")")
     return false
 end
 
-PX.STATS = { "Melee", "Defense", "Sword", "Gun", "Demon Fruit" }
-PX.statIdx = 1
-function PX.addStatPoint()
-    PX.invoke("AddPoint", PX.STATS[PX.statIdx], 1)
+--====================== ISLAND LISTS (PER SEA) ======================
+PX.ISLANDS_BY_SEA = {
+    [1] = {
+        { "Starter Pirate",  Vector3.new(1070, 16, 1450) },
+        { "Starter Marine",  Vector3.new(-2573, 7, 2046) },
+        { "Jungle",          Vector3.new(-1612, 37, 150) },
+        { "Pirate Village",  Vector3.new(-1181, 5, 3803) },
+        { "Desert",          Vector3.new(944, 21, 4373) },
+        { "Frozen Village",  Vector3.new(1347, 104, -1319) },
+        { "Marineford",      Vector3.new(-4914, 51, 4281) },
+        { "Skylands",        Vector3.new(-4607, 874, -1667) },
+        { "Prison",          Vector3.new(4875, 6, 734) },
+        { "Colosseum",       Vector3.new(-1427, 7, -2792) },
+        { "Magma Village",   Vector3.new(-5247, 12, 8504) },
+        { "Underwater City", Vector3.new(61163, 12, 1819) },
+        { "Fountain City",   Vector3.new(5127, 59, 4105) },
+    },
+    [2] = {
+        { "Kingdom of Rose", Vector3.new(-387, 73, 297) },
+        { "Cafe",            Vector3.new(-380, 77, 255) },
+        { "Mansion",         Vector3.new(-390, 331, 673) },
+        { "Green Zone",      Vector3.new(-2448, 73, -3210) },
+        { "Graveyard",       Vector3.new(-5411, 48, -721) },
+        { "Snow Mountain",   Vector3.new(753, 408, -5274) },
+        { "Hot and Cold",    Vector3.new(-5430, 16, -5246) },
+        { "Cursed Ship",     Vector3.new(923, 125, 32852) },
+        { "Ice Castle",      Vector3.new(5560, 28, -6225) },
+        { "Forgotten Island",Vector3.new(-3050, 240, -10145) },
+    },
+    [3] = {
+        { "Submerged Island (Dao Ca Tiki)", nil },
+        { "Tiki Outpost",      Vector3.new(-16641, 215, 435) },
+        { "Floating Turtle",   Vector3.new(-12164, 340, -8454) },
+        { "Castle on the Sea", Vector3.new(-5436, 320, -2701) },
+        { "Haunted Castle",    Vector3.new(-9530, 145, 5763) },
+        { "Cake Loaf",         Vector3.new(-2037, 65, -12550) },
+        { "Chocolate Island",  Vector3.new(112, 65, -12794) },
+        { "Peanut Island",     Vector3.new(-2128, 55, -10312) },
+        { "Candy Cane",        Vector3.new(-1141, 65, -14480) },
+        { "Port Town",         Vector3.new(-610, 65, 6436) },
+        { "Hydra / Waterfall", Vector3.new(5298, 605, 344) },
+    },
+}
+
+function PX.islandNamesForSea()
+    local list = PX.ISLANDS_BY_SEA[PX.getSea()] or PX.ISLANDS_BY_SEA[3]
+    local names = {}
+    for _, v in ipairs(list) do names[#names + 1] = v[1] end
+    return names
+end
+
+function PX.flyToIsland(name)
+    local list = PX.ISLANDS_BY_SEA[PX.getSea()] or PX.ISLANDS_BY_SEA[3]
+    local pos = nil
+    for _, v in ipairs(list) do
+        if v[1] == name then pos = v[2]; break end
+    end
+    if not pos and tostring(name):find("Submerged", 1, true) then
+        local sp = PX.spawnPointFor("Grand Devotee") or PX.spawnPointFor("Reef Bandit")
+        pos = (sp and sp.Position)
+            or PX.findNPCPos({ "Submerged Quest Giver 1", "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
+        local subRF = PX.netRemote("RF/SubmarineTransportation")
+        if subRF then
+            task.spawn(function()
+                safe(function() subRF:InvokeServer("Submerged") end)
+                safe(function() subRF:InvokeServer("Enter") end)
+            end)
+        end
+    end
+    if pos then
+        PX.moveTo(pos, F.FlySpeed, nil, 0)
+        PX.setAction("Bay toi " .. tostring(name))
+        PX.toast("Bay toi: " .. tostring(name), "ok")
+    else
+        PX.toast("Khong tim thay dao!", "err")
+    end
 end
 
 --====================== RAID ======================
--- Raid trong Blox Fruits chay qua CommF_ voi vai key khac nhau
--- tuy ban game, nen minh thu lan luot va bo qua cai nao loi
-function PX.raidList()
-    local res = PX.invoke("Raids")
-    if type(res) == "table" then return res end
-    return {}
-end
+PX.CHIP_LIST = { "Flame", "Ice", "Quake", "Light", "Dark", "Spider", "Rumble", "Magma", "Buddha", "Sand", "Phoenix", "Dough" }
 
 function PX.inRaid()
     local ok, res = pcall(function()
-        if workspace:FindFirstChild("Raid Island") then return true end
-        if workspace:FindFirstChild("Raid") then return true end
-        local pg = plr:FindFirstChild("PlayerGui")
-        if pg and pg:FindFirstChild("Raid") then return true end
+        local locs = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("Locations")
+        if locs then
+            for _, v in ipairs(locs:GetChildren()) do
+                if tostring(v.Name):find("Island ", 1, true) then return true end
+            end
+        end
+        local pg = plr and plr:FindFirstChild("PlayerGui")
+        if pg and pg:FindFirstChild("Main") and pg.Main:FindFirstChild("TopHUDList") then
+            local timer = pg.Main.TopHUDList:FindFirstChild("RaidTimer")
+            if timer and timer.Visible then return true end
+        end
         return false
     end)
     return ok and res == true
 end
 
-function PX.raidStart(kind)
-    local ok = safe(function()
-        local f = PX.commF()
-        if not f then return false end
-        -- thu cac kieu goi pho bien
-        local tries = {
-            function() return f:InvokeServer("Raids", "Start", kind) end,
-            function() return f:InvokeServer("Raids", kind) end,
-            function() return f:InvokeServer("Raids", "Start", kind, 1) end,
-        }
-        for _, fn in ipairs(tries) do
-            local good = pcall(fn)
-            if good then return true end
+function PX.nextRaidIslandPos()
+    local locs = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("Locations")
+    if not locs then return nil end
+    for i = 5, 1, -1 do
+        local isl = locs:FindFirstChild("Island " .. i)
+        if isl then
+            return safe(function() return isl:IsA("BasePart") and isl.Position or isl:GetPivot().Position end)
         end
-        return false
+    end
+    return nil
+end
+
+function PX.raidBuyChip()
+    local chip = F.RaidChip or "Flame"
+    local r1 = PX.invoke("RaidsNpc", "Select", chip)
+    if r1 ~= nil then return true end
+    return PX.invoke("Raids", "Chip") ~= nil
+end
+
+function PX.raidStart()
+    local ok = safe(function()
+        if RServ and RServ:FindFirstChild("Remotes") then
+            PX.invoke("Raids", "Start", F.RaidType)
+        end
+        local cd = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Boat Castle")
+        if cd then
+            local btn = cd:FindFirstChild("RaidSummon2", true)
+            if btn and btn:FindFirstChild("Button") and btn.Button:FindFirstChild("Main") then
+                local click = btn.Button.Main:FindFirstChildOfClass("ClickDetector")
+                if click and type(fireclickdetector) == "function" then fireclickdetector(click) end
+            end
+        end
+        return true
     end)
     return ok == true
 end
 
 function PX.raidLeave()
-    safe(function()
-        local f = PX.commF()
-        if not f then return end
-        pcall(function() f:InvokeServer("Raids", "Leave") end)
-        pcall(function() f:InvokeServer("Raids", "Leave", true) end)
-    end)
+    PX.invoke("Raids", "Leave")
 end
 
-function PX.raidBuyChip()
-    -- Chip raid mua qua NPC, remote ten khac nhau tuy ban
-    local ok = safe(function()
-        local f = PX.commF()
-        if not f then return false end
-        local tries = {
-            function() return f:InvokeServer("Raids", "Chip") end,
-            function() return f:InvokeServer("BuyChip") end,
-            function() return f:InvokeServer("Raids", "Buy", "Normal") end,
-        }
-        for _, fn in ipairs(tries) do
-            if pcall(fn) then return true end
-        end
-        return false
-    end)
-    return ok == true
-end
-
---====================== SEA EVENT ======================
-PX.SEA_NAMES = {
-    "Sea Beast", "Terrorshark", "Piranha", "Shark",
-    "Sea King", "Kraken", "Leviathan",
-}
-
+--====================== SEA EVENT & BOAT SPEED ======================
+PX.SEA_NAMES = { "Sea Beast", "Terrorshark", "Piranha", "Shark", "Sea King", "Kraken", "Leviathan" }
 function PX.isSeaName(n)
     n = tostring(n or "")
-    for _, key in ipairs(PX.SEA_NAMES) do
-        if string.find(n, key, 1, true) then return true end
+    for _, k in ipairs(PX.SEA_NAMES) do
+        if string.find(n, k, 1, true) then return true end
     end
     return false
 end
-
 function PX.findSeaBeast(maxRange)
     local r = PX.hrp()
-    if not r then return nil end
-    maxRange = maxRange or F.SeaRange
+    if not r then return nil, nil end
+    maxRange = maxRange or F.SeaRange or 800
     local best, bestD = nil, maxRange
-    for _, v in ipairs(workspace:GetChildren()) do
-        if v:IsA("Model") and PX.isSeaName(v.Name) then
-            local root = v:FindFirstChild("HumanoidRootPart") or v.PrimaryPart
-            if root then
-                local d = (root.Position - r.Position).Magnitude
-                if d < bestD then best, bestD = root, d end
+    for _, folder in ipairs({ workspace:FindFirstChild("SeaBeasts"), workspace:FindFirstChild("Enemies"), workspace }) do
+        if folder then
+            for _, v in ipairs(folder:GetChildren()) do
+                if v:IsA("Model") and PX.isSeaName(v.Name) then
+                    local root = v:FindFirstChild("HumanoidRootPart") or v.PrimaryPart
+                    if root then
+                        local d = (root.Position - r.Position).Magnitude
+                        if d < bestD then best, bestD = root, d end
+                    end
+                end
             end
         end
     end
     return best, bestD
 end
 
-function PX.hpPercent()
+function PX.applyBoatSpeed()
+    if not F.BoatSpeedOn then return end
     local h = PX.hum()
-    if not h then return 100 end
-    if h.MaxHealth <= 0 then return 100 end
-    return (h.Health / h.MaxHealth) * 100
+    if not h or not h.SeatPart then return end
+    local seat = h.SeatPart
+    local boat = seat:FindFirstAncestorOfClass("Model")
+    if boat and seat:IsA("VehicleSeat") then
+        safe(function()
+            seat.MaxSpeed = math.clamp(F.BoatSpeed or 300, 100, 600)
+        end)
+    end
 end
 
 --====================== PVP ======================
-function PX.nearestPlayer(maxRange)
+function PX.listPlayerNames()
+    local out = { "Nearest" }
+    if Players then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= plr then out[#out + 1] = p.Name end
+        end
+    end
+    return out
+end
+
+function PX.findPvPTarget(maxRange)
     local r = PX.hrp()
-    if not r then return nil end
-    maxRange = maxRange or F.PvPRange
-    local best, bestD = nil, maxRange
+    if not r or not Players then return nil, nil end
+    if F.SelectedPlayer and F.SelectedPlayer ~= "" and F.SelectedPlayer ~= "Nearest" then
+        local tp = Players:FindFirstChild(F.SelectedPlayer)
+        if tp and tp.Character then
+            local ph = tp.Character:FindFirstChild("HumanoidRootPart")
+            local hh = tp.Character:FindFirstChildOfClass("Humanoid")
+            if ph and hh and hh.Health > 0 then
+                return ph, (ph.Position - r.Position).Magnitude
+            end
+        end
+    end
+    local best, bestD = nil, maxRange or F.PvPRange or 300
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= plr and p.Character then
             local ph = p.Character:FindFirstChild("HumanoidRootPart")
@@ -2547,73 +3178,77 @@ end
 
 function PX.behindPlayer(target)
     if not target then return nil end
-    local ok, pos = pcall(function()
-        return target.CFrame * CFrame.new(0, 0, 4.5).Position
-    end)
-    if ok then return pos end
-    return nil
+    return safe(function() return target.CFrame.Position - target.CFrame.LookVector * 6 end)
 end
 
 function PX.resetChar()
     safe(function()
-        local c = PX.char()
-        if not c then return end
-        local h = c:FindFirstChildOfClass("Humanoid")
+        local h = PX.hum()
         if h then h.Health = 0 end
     end)
 end
 
---====================== STATUS ======================
-function PX.statValue(name)
-    local ok, res = pcall(function()
-        local d = plr:FindFirstChild("Data")
-        if not d then return 0 end
-        local v = d:FindFirstChild(name)
-        if v then return v.Value end
-        return 0
-    end)
-    if ok then return res end
-    return 0
-end
-
-function PX.pingValue()
-    local ok, res = pcall(function()
-        return math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
-    end)
-    if ok and res then return res end
-    return 0
+--====================== SERVER HOP / TRAVEL / CODES ======================
+function PX.httpGet(url)
+    local ok, body = pcall(function() return game:HttpGet(url) end)
+    if ok and type(body) == "string" and #body > 10 then return body end
+    local req = (type(syn) == "table" and syn.request)
+        or (type(fluxus) == "table" and fluxus.request)
+        or (type(http) == "table" and http.request)
+        or http_request or request
+    if type(req) == "function" then
+        local ok2, res = pcall(req, { Url = url, Method = "GET" })
+        if ok2 and type(res) == "table" and type(res.Body) == "string" then return res.Body end
+    end
+    return nil
 end
 
 function PX.hopServer()
-    local ok, res = pcall(function()
-        local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId)
-            .. "/servers/Public?sortOrder=Asc&limit=100"
-        return game:HttpGet(url)
-    end)
-    if not ok or not res then return false end
-    local decoded = safe(function()
-        return game:GetService("HttpService"):JSONDecode(res)
-    end)
-    if type(decoded) ~= "table" or type(decoded.data) ~= "table" then return false end
-    local pool = {}
-    for _, s in ipairs(decoded.data) do
-        if s.id and s.id ~= game.JobId and (s.playing or 0) < (s.maxPlayers or 0) then
-            table.insert(pool, s.id)
+    local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
+    local body = PX.httpGet(url)
+    if not body or not HttpS then return false end
+    local data = safe(function() return HttpS:JSONDecode(body) end)
+    if type(data) ~= "table" or type(data.data) ~= "table" then return false end
+    local cands = {}
+    for _, s in ipairs(data.data) do
+        if s.id ~= game.JobId and (s.playing or 0) < (s.maxPlayers or 12) then
+            cands[#cands + 1] = s.id
         end
     end
-    if #pool == 0 then return false end
-    local pick = pool[math.random(1, #pool)]
-    safe(function()
-        TP:TeleportToPlaceInstance(game.PlaceId, pick, plr)
-    end)
+    if #cands == 0 then return false end
+    local pick = cands[math.random(1, #cands)]
+    safe(function() TP:TeleportToPlaceInstance(game.PlaceId, pick, plr) end)
     return true
 end
 
---====================== CONFIG SAVE / LOAD ======================
-PX.HttpS = PX.svc("HttpService")
+PX.CODES = {
+    "KITT_RESET", "SUB2CAPTAINMAUI", "SUB2FER999", "ENYU_IS_PRO", "JCWK",
+    "STARCODEHEO", "MAGICBUS", "BLUXXY", "THEGREATACE", "SUB2NOOBMASTER123",
+    "SUB2UNCLEKIZARU", "SUB2DAIGROCK", "AXIORE", "TANTAIGAMING", "STRAWHATMAINE",
+    "SUB2OFFICIALNOOBIE", "BIGNEWS", "THEGREATACE", "FUDD10_V2", "FUDD10",
+    "CHANDLER", "EARN_FRUITS", "FIGHT4FRUIT", "NOEXPLOIT", "NOOB2ADMIN",
+    "CODESLIDE", "ADMINHACKED", "ADMINDARES", "LIGHTNINGABUSE", "KITT_RESET",
+}
+function PX.redeemAllCodes()
+    local r = RServ and safe(function() return RServ:FindFirstChild("Redeem", true) end)
+    if not r then PX.toast("Khong thay Remote Redeem", "err"); return end
+    task.spawn(function()
+        local seen = {}
+        for _, code in ipairs(PX.CODES) do
+            if not seen[code] then
+                seen[code] = true
+                safe(function() r:InvokeServer(code) end)
+                task.wait(0.25)
+            end
+        end
+        PX.toast(F.Lang == "en" and "Finished redeeming codes!" or "Da nhap xong toan bo Code!", "ok")
+    end)
+end
+
+--====================== CONFIG SAVE / LOAD & WEBHOOK ======================
 PX.CONFIG_FILE = "PulseX_Config.json"
 PX.CONFIG_KEY  = "PulseX_Config"
-PX.CFG_SKIP = { Action = true, Stop = true }
+PX.CFG_SKIP    = { Action = true, Stop = true }
 
 function PX.cfgTable()
     local t = {}
@@ -2625,669 +3260,59 @@ function PX.cfgTable()
     end
     return t
 end
-
-function PX.fileWrite(name, data)
-    if type(writefile) == "function" then
-        return safe(function() writefile(name, data); return true end) == true
-    end
-    return false
-end
-
-function PX.fileRead(name)
-    if type(isfile) == "function" then
-        if safe(function() return isfile(name) end) ~= true then return nil end
-    end
-    if type(readfile) == "function" then
-        return safe(function() return readfile(name) end)
-    end
-    return nil
-end
-
 function PX.saveConfig()
-    local data = safe(function() return PX.HttpS:JSONEncode(PX.cfgTable()) end)
-    if not data then data = "{}" end
-    if PX.fileWrite(PX.CONFIG_FILE, data) then return "file" end
-    if getgenv then
-        getgenv()[PX.CONFIG_KEY] = data
-        return "memory"
+    local data = (HttpS and safe(function() return HttpS:JSONEncode(PX.cfgTable()) end)) or "{}"
+    if type(writefile) == "function" and safe(function() writefile(PX.CONFIG_FILE, data); return true end) then
+        return "file"
     end
+    if getgenv then getgenv()[PX.CONFIG_KEY] = data; return "memory" end
     return nil
 end
-
-PX.setLowCPU = nil   -- forward declare (dinh nghia o duoi)
-
 function PX.loadConfig()
-    local data = PX.fileRead(PX.CONFIG_FILE)
+    local data
+    if type(readfile) == "function" then data = safe(function() return readfile(PX.CONFIG_FILE) end) end
     if not data and getgenv then data = getgenv()[PX.CONFIG_KEY] end
-    if not data then return false end
-    local t = safe(function() return PX.HttpS:JSONDecode(data) end)
+    if not data or not HttpS then return false end
+    local t = safe(function() return HttpS:JSONDecode(data) end)
     if type(t) ~= "table" then return false end
     for k, v in pairs(t) do
-        if F[k] ~= nil and not PX.CFG_SKIP[k] then
-            local tv, fv = type(v), type(F[k])
-            if tv == fv then F[k] = v end
-        end
+        if F[k] ~= nil and not PX.CFG_SKIP[k] and type(v) == type(F[k]) then F[k] = v end
     end
     F.FlySpeed = math.clamp(F.FlySpeed or 220, 100, 300)
     F.FlyHeight = math.clamp(F.FlyHeight or 120, 40, 350)
-    if F.ChestDelay > 0 and F.ChestDelay < 1 then F.ChestDelay = 8 end
     F.ChestDelay = math.clamp(F.ChestDelay or 8, 0, 40)
-    safe(function() PX.setFullbright(F.Fullbright) end)
-    safe(function() if F.NoClip then PX.applyNoClip() else PX.restoreNoClip() end end)
-    safe(function() PX.setLowCPU(F.LowCPU) end)
-    safe(PX.syncAll)
-    safe(PX.refreshLang)
+    PX.applyTheme(F.Theme)
+    PX.setFullbright(F.Fullbright)
+    PX.setNoFog(F.NoFog)
+    PX.setLowCPU(F.LowCPU)
+    if F.NoClip then PX.applyNoClip() else PX.restoreNoClip() end
+    PX.syncAll()
+    PX.refreshLang()
     return true
 end
 
---====================== WEBHOOK DISCORD ======================
 PX.lastHook = 0
-
-function PX.httpPost(url, body)
-    url = tostring(url or ""):gsub("%s+", "")
-    if url == "" then return false end
-    local opts = {
-        Url = url,
-        Method = "POST",
-        Headers = { ["Content-Type"] = "application/json" },
-        Body = body,
-    }
-    local fn
-    fn = (type(syn) == "table" and syn.request)
-        or (type(fluxus) == "table" and fluxus.request)
-        or (type(http) == "table" and http.request)
-        or http_request
-        or request
-    if type(fn) ~= "function" then return false end
-    return safe(function() fn(opts); return true end) == true
-end
-
 function PX.hook(text, force)
-    if not F.HookURL or F.HookURL == "" then return end
+    if not F.HookURL or F.HookURL == "" or not HttpS then return end
     if not force and (os.clock() - PX.lastHook) < 2 then return end
     PX.lastHook = os.clock()
-    local body = safe(function()
-        return PX.HttpS:JSONEncode({ content = "**PulseX** | " .. tostring(text) })
-    end)
-    if not body then return end
-    PX.httpPost(F.HookURL, body)
-end
-
---====================== LOW CPU ======================
-PX.lcSaved = nil
-
-function PX.setLowCPU(on)
-    if on then
-        if PX.lcSaved then return end
-        PX.lcSaved = {
-            shadows = safe(function() return Lighting.GlobalShadows end),
-            fog     = safe(function() return Lighting.FogEnd end),
-            envD    = safe(function() return Lighting.EnvironmentDiffuseScale end),
-            envS    = safe(function() return Lighting.EnvironmentSpecularScale end),
-        }
-        safe(function() Lighting.GlobalShadows = false end)
-        safe(function() Lighting.FogEnd = 100000 end)
-        safe(function() Lighting.EnvironmentDiffuseScale = 0 end)
-        safe(function() Lighting.EnvironmentSpecularScale = 0 end)
+    local url = tostring(F.HookURL):gsub("%s+", "")
+    local body = safe(function() return HttpS:JSONEncode({ content = "**PulseX Hub** | " .. tostring(text) }) end)
+    if not body or url == "" then return end
+    local fn = (type(syn) == "table" and syn.request)
+        or (type(fluxus) == "table" and fluxus.request)
+        or (type(http) == "table" and http.request)
+        or http_request or request
+    if type(fn) == "function" then
         safe(function()
-            local st = settings()
-            if st and st.Rendering then
-                st.Rendering.QualityLevel = Enum.QualityLevel.Level01
-            end
+            fn({ Url = url, Method = "POST", Headers = { ["Content-Type"] = "application/json" }, Body = body })
         end)
-        PX.setAction("Low CPU: BAT")
-    else
-        if not PX.lcSaved then return end
-        safe(function() Lighting.GlobalShadows = PX.lcSaved.shadows end)
-        safe(function() Lighting.FogEnd = PX.lcSaved.fog or 100000 end)
-        safe(function() Lighting.EnvironmentDiffuseScale = PX.lcSaved.envD or 0 end)
-        safe(function() Lighting.EnvironmentSpecularScale = PX.lcSaved.envS or 0 end)
-        safe(function()
-            local st = settings()
-            if st and st.Rendering then
-                st.Rendering.QualityLevel = Enum.QualityLevel.Level06
-            end
-        end)
-        PX.lcSaved = nil
-        PX.setAction("Low CPU: TAT")
     end
 end
 
---====================== BUILD TABS ======================
--- ---------- FARM ----------
--- nut xoay vong lua chon (luu vao F[key])
-function PX.cycle(parent, label, key, options, names, order, cb)
-    local b
-    local function txt()
-        local raw = (names and names[F[key]]) or tostring(F[key])
-        return tr(label) .. ": " .. tr(raw)
-    end
-    b = PX.button(parent, txt(), function()
-        local idx = table.find(options, F[key]) or 0
-        F[key] = options[idx % #options + 1]
-        b.Text = txt()
-        if cb then safe(cb, F[key]) end
-        PX.toast(txt())
-    end, order)
-    PX.uiSync["c_" .. key] = function() b.Text = txt() end
-    PX.bindLang(function() b.Text = txt() end)
-    return b
-end
-
-PX.FARM_MODES = { "Nearest", "Name", "Quest", "Level", "Mastery" }
-PX.FARM_MODE_TXT = {
-    Nearest = "Quai gan nhat",
-    Name    = "Theo ten quai",
-    Quest   = "Theo Quest",
-    Level   = "Theo Level",
-    Mastery = "Farm Mastery",
-}
-PX.WEAPONS = { "Melee", "Sword", "Gun", "Blox Fruit" }
-
-PX.pgFarm = PX.newTab("Farm", "FARM", 1)
-PX.header(PX.pgFarm, "AUTO FARM", 1)
-PX.toggle(PX.pgFarm, "Auto Farm", "Farm", function(v)
-    if not v then PX.clearHold(); PX.stopMove() end
-end, 2)
-PX.cycle(PX.pgFarm, "Che do", "FarmMode", PX.FARM_MODES, PX.FARM_MODE_TXT, 3, function()
-    PX.clearHold(); PX.stopMove()
-end)
-PX.cycle(PX.pgFarm, "Vu khi danh", "Weapon", PX.WEAPONS, nil, 4)
-PX.toggle(PX.pgFarm, "Fast Attack (RegisterHit)", "FastAttack", nil, 5)
-PX.toggle(PX.pgFarm, "Bring Mob (gom quai)", "BringMob", nil, 6)
-PX.toggle(PX.pgFarm, "Auto Skill khi danh", "Skill", nil, 7)
-PX.toggle(PX.pgFarm, "Auto Attack (danh tai cho)", "Attack", nil, 8)
-PX.toggle(PX.pgFarm, "Auto Buso Haki", "Buso", nil, 9)
-PX.toggle(PX.pgFarm, "Auto tang stat", "StatAuto", nil, 10)
-PX.note(PX.pgFarm, "Gan nhat: danh moi quai quanh day | Theo ten: loc theo o ten quai | Theo Quest: farm quai cua quest dang nhan | Theo Level: tu chon bai theo level | Mastery: M1 toi X% HP roi xa skill", 11)
-
-PX.header(PX.pgFarm, "CAI DAT FARM", 12)
-PX.stepper(PX.pgFarm, "Khoang cach tim quai", "Range", 50, 50, 3000, 13)
-PX.stepper(PX.pgFarm, "Do cao tren dau quai", "Height", 2, 0, 40, 14)
-PX.stepper(PX.pgFarm, "Ban kinh gom quai", "BringRange", 25, 50, 500, 15)
-PX.stepper(PX.pgFarm, "Khoang cach danh (raid/sea/boss)", "AttackDist", 2, 6, 40, 16)
-PX.textbox(PX.pgFarm, "Loc ten quai (de trong = moi quai)", "MobName", 17, function()
-    PX.toast("Loc quai: " .. ((F.MobName ~= "" and F.MobName) or "tat ca"))
-end)
-
-PX.header(PX.pgFarm, "MASTERY", 18)
-PX.cycle(PX.pgFarm, "Vu khi ket lieu", "MasteryWeapon", PX.WEAPONS, nil, 19)
-PX.stepper(PX.pgFarm, "Xa skill khi quai con (% HP)", "MasteryHP", 5, 5, 90, 20)
-PX.textbox(PX.pgFarm, "Phim skill (vd: ZXCV, ZX, ZXCVF)", "SkillKeys", 21)
-
-PX.header(PX.pgFarm, "QUEST", 22)
-PX.toggle(PX.pgFarm, "Tu nhan quest (Quest / Level)", "Quest", nil, 23)
-PX.textbox(PX.pgFarm, "Quest tuy chinh: TenQuest,So,TenQuai", "QuestOverride", 24, function()
-    PX.toast("Quest: " .. ((F.QuestOverride ~= "" and F.QuestOverride) or "theo level"))
-end)
-PX.button(PX.pgFarm, "Nhan quest ngay (dung gan NPC)", function()
-    if PX.startQuest() then PX.toast("Da nhan quest") else PX.toast("Nhan quest that bai") end
-end, 25)
-PX.button(PX.pgFarm, "Ghi vi tri NPC quest = vi tri dang dung", function()
-    local r = PX.hrp()
-    if r then PX.questNPCPos = r.Position; PX.toast("Da ghi vi tri NPC quest") end
-end, 26)
-PX.note(PX.pgFarm, "Lan dau: bay toi NPC quest roi bam 'Nhan quest ngay'. Script nho vi tri NPC, het quest tu bay ve nhan lai.", 27)
-
-PX.header(PX.pgFarm, "KHAC", 28)
-PX.button(PX.pgFarm, "Toi quai gan nhat", function()
-    local m = PX.nearestMob(6000, "")
-    if m then
-        PX.moveTo(m.Position)
-        PX.setAction("Bay toi quai")
-        PX.toast("Bay toi quai gan nhat")
-    else
-        PX.toast("Khong tim thay quai trong tam")
-    end
-end, 29)
-PX.statBtn = nil
-PX.statBtn = PX.button(PX.pgFarm, "Stat uu tien: " .. PX.STATS[1], function()
-    PX.statIdx = PX.statIdx + 1
-    if PX.statIdx > #PX.STATS then PX.statIdx = 1 end
-    if PX.statBtn then PX.statBtn.Text = "Stat uu tien: " .. PX.STATS[PX.statIdx] end
-    PX.toast("Uu tien: " .. PX.STATS[PX.statIdx])
-end, 30)
-
--- ---------- CHEST ----------
-PX.pgChest = PX.newTab("Chest", "CHEST", 2)
-PX.header(PX.pgChest, "CHEST", 1)
-PX.toggle(PX.pgChest, "Auto nhat chest", "Chest", function(v)
-    if not v then PX.stopMove() end
-end, 2)
-PX.stepper(PX.pgChest, "Delay moi chest (giay)", "ChestDelay", 2, 0, 40, 3, nil, function(v) return string.format("%.1fs", v * 0.05) end)
-PX.button(PX.pgChest, "Toi chest gan nhat", function()
-    local list = PX.findChests(true, true)
-    if list[1] then
-        PX.moveTo(list[1].pos, F.FlySpeed, nil, 0)
-        PX.setAction("Bay toi chest")
-        PX.toast("Bay toi chest gan nhat")
-    else
-        PX.toast("Khong co chest trong map")
-    end
-end, 4)
-PX.button(PX.pgChest, "Dem so chest", function()
-    PX.toast("Co " .. tostring(#PX.findChests(true, true)) .. " chest kha dung")
-end, 5)
-
-PX.header(PX.pgChest, "DEVIL FRUIT", 6)
-PX.toggle(PX.pgChest, "Auto nhat Devil Fruit", "Fruit", function(v)
-    if not v then PX.stopMove() end
-end, 7)
-PX.stepper(PX.pgChest, "Ban kinh tim fruit", "FruitRange", 500, 500, 10000, 8)
-PX.button(PX.pgChest, "Toi fruit gan nhat", function()
-    local f = PX.findFruits(true)[1]
-    if f then
-        PX.moveTo(f.pos)
-        PX.setAction("Bay toi fruit")
-        PX.toast("Bay toi fruit: " .. f.name)
-    else
-        PX.toast("Khong thay fruit nao roi")
-    end
-end, 9)
-
--- ---------- TELEPORT ----------
-PX.pgTP = PX.newTab("Teleport", "BAY / TP", 3)
-PX.header(PX.pgTP, "BAY TOI", 1)
-PX.button(PX.pgTP, "Toi quai gan nhat", function()
-    local m = PX.nearestMob(6000)
-    if m then PX.moveTo(m.Position); PX.setAction("Bay toi quai"); else PX.toast("Khong thay quai") end
-end, 2)
-PX.button(PX.pgTP, "Toi chest gan nhat", function()
-    local c = PX.findChests(true)[1]
-    if c then PX.moveTo(c.pos); PX.setAction("Bay toi chest"); else PX.toast("Khong co chest") end
-end, 3)
-PX.button(PX.pgTP, "Toi fruit gan nhat", function()
-    local f = PX.findFruits(true)[1]
-    if f then PX.moveTo(f.pos); PX.setAction("Bay toi fruit"); else PX.toast("Khong thay fruit") end
-end, 4)
-PX.button(PX.pgTP, "Toi player gan nhat", function()
-    local r = PX.hrp()
-    if not r then return end
-    local best, bestD = nil, 1e9
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= plr and p.Character then
-            local ph = p.Character:FindFirstChild("HumanoidRootPart")
-            if ph then
-                local d = (ph.Position - r.Position).Magnitude
-                if d < bestD then best, bestD = ph, d end
-            end
-        end
-    end
-    if best then PX.moveTo(best.Position); PX.setAction("Bay toi player"); else PX.toast("Khong co player khac") end
-end, 5)
-PX.button(PX.pgTP, "Ve Spawn", function()
-    local pos = Vector3.new(0, 60, 0)
-    safe(function()
-        local sp = workspace:FindFirstChild("SpawnLocation", true)
-        if sp and sp:IsA("BasePart") then pos = sp.Position end
-    end)
-    PX.moveTo(pos)
-    PX.setAction("Bay ve spawn")
-    PX.toast("Bay ve spawn")
-end, 6)
-
-PX.header(PX.pgTP, "CAI DAT BAY", 7)
-PX.stepper(PX.pgTP, "Toc do bay (an toan)", "FlySpeed", 20, 100, 300, 8)
-PX.stepper(PX.pgTP, "Do cao bay mac dinh", "FlyHeight", 20, 40, 350, 9)
-PX.modeBtn = nil
-PX.modeBtn = PX.button(PX.pgTP, "Che do: Bay muot", function()
-    F.TPMode = (F.TPMode == "fly") and "instant" or "fly"
-    if PX.modeBtn then
-        PX.modeBtn.Text = "Che do: " .. (F.TPMode == "fly" and "Bay muot" or "Dich chuyen tuc thi")
-    end
-    PX.toast("Che do: " .. (F.TPMode == "fly" and "Bay muot" or "Dich chuyen tuc thi"))
-end, 10)
-PX.toggle(PX.pgTP, "Bay tu do (WASD + Space/Ctrl)", "Fly", function(v)
-    if v then PX.setAction("Bay tu do: WASD di chuyen, Space len, Ctrl xuong") else PX.stopMove() end
-end, 11)
-PX.button(PX.pgTP, "Dung bay / dung di chuyen", function()
-    PX.stopMove()
-    PX.toast("Da dung bay")
-end, 12)
-PX.note(PX.pgTP, "Bay tu do chi dung duoc khi co ban phim (PC). Tren dien thoai dung nut 'Bay toi ...'", 13)
-
-PX.header(PX.pgTP, "TELEPORT DAO (SEA 3)", 14)
-PX.SEA3_ISLANDS = {
-    { "Submerged Island (Dao Ca Tiki)", nil },
-    { "Tiki Outpost",      Vector3.new(-16641, 215, 435) },
-    { "Floating Turtle",   Vector3.new(-12164, 340, -8454) },
-    { "Castle on the Sea", Vector3.new(-5436, 320, -2701) },
-    { "Haunted Castle",    Vector3.new(-9530, 145, 5763) },
-    { "Cake Loaf",         Vector3.new(-2037, 65, -12550) },
-    { "Chocolate Island",  Vector3.new(112, 65, -12794) },
-    { "Peanut Island",     Vector3.new(-2128, 55, -10312) },
-    { "Candy Cane",        Vector3.new(-1141, 65, -14480) },
-    { "Port Town",         Vector3.new(-610, 65, 6436) },
-    { "Hydra / Waterfall", Vector3.new(5298, 605, 344) },
-}
-for i, isl in ipairs(PX.SEA3_ISLANDS) do
-    PX.button(PX.pgTP, isl[1], function()
-        local pos = isl[2]
-        if not pos then
-            local sp = PX.spawnPointFor("Grand Devotee") or PX.spawnPointFor("Reef Bandit")
-            pos = (sp and sp.Position)
-                or PX.findNPCPos({ "Submerged Quest Giver 1", "Submerged Quest Giver 3", "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
-            local subRF = RServ:FindFirstChild("RF/SubmarineTransportation", true)
-            if subRF and subRF:IsA("RemoteFunction") then
-                task.spawn(function()
-                    safe(function() subRF:InvokeServer("Submerged") end)
-                    safe(function() subRF:InvokeServer("Enter") end)
-                end)
-            end
-        end
-        PX.moveTo(pos, F.FlySpeed, nil, 0)
-        PX.setAction((F.Lang == "en" and "Flying to " or "Bay toi ") .. isl[1])
-        PX.toast((F.Lang == "en" and "Flying to " or "Bay toi ") .. isl[1])
-    end, 14 + i)
-end
-
--- ---------- ESP ----------
-PX.pgESP = PX.newTab("ESP", "ESP", 4)
-PX.header(PX.pgESP, "HIGHLIGHT", 1)
-PX.toggle(PX.pgESP, "ESP Player (xanh duong)", "ESPPlayer", nil, 2)
-PX.toggle(PX.pgESP, "ESP Quai (do)", "ESPMob", nil, 3)
-PX.toggle(PX.pgESP, "ESP Chest (vang)", "ESPChest", nil, 4)
-PX.toggle(PX.pgESP, "ESP Fruit (xanh la)", "ESPFruit", nil, 5)
-PX.toggle(PX.pgESP, "ESP Boss (tim)", "ESPBoss", nil, 6)
-PX.toggle(PX.pgESP, "Hien khoang cach tren dau", "ESPDist", nil, 7)
-PX.button(PX.pgESP, "Xoa het ESP", function() PX.clearESP(); PX.toast("Da xoa ESP") end, 8, ACCENT2)
-PX.note(PX.pgESP, "ESP chay theo ticker: moi loai co nhip cap nhat rieng nen khong nhay, do tut FPS.", 9)
-
--- ---------- MISC ----------
-PX.pgMisc = PX.newTab("Misc", "MISC", 5)
-PX.header(PX.pgMisc, "NHAN VAT", 1)
-PX.stepper(PX.pgMisc, "WalkSpeed", "Speed", 5, 16, 400, 2, function(v)
-    local h = PX.hum()
-    if h and F.SpeedOn then safe(function() h.WalkSpeed = v end) end
-end)
-PX.stepper(PX.pgMisc, "JumpPower", "Jump", 5, 50, 400, 3, function(v)
-    local h = PX.hum()
-    if h and F.JumpOn then safe(function() h.JumpPower = v; h.UseJumpPower = true end) end
-end)
-PX.toggle(PX.pgMisc, "Ap WalkSpeed tuy chinh", "SpeedOn", nil, 3)
-PX.toggle(PX.pgMisc, "Ap JumpPower tuy chinh", "JumpOn", nil, 3)
-PX.toggle(PX.pgMisc, "NoClip (xuyen tuong)", "NoClip", nil, 4)
-PX.toggle(PX.pgMisc, "Anti AFK", "AntiAFK", nil, 5)
-PX.toggle(PX.pgMisc, "Fullbright (sang map)", "Fullbright", function(v)
-    PX.setFullbright(v)
-    PX.toast("Fullbright: " .. (v and "BAT" or "TAT"))
-end, 6)
-PX.toggle(PX.pgMisc, "Low CPU (may yeu, do giat)", "LowCPU", function(v)
-    PX.setLowCPU(v)
-    PX.toast("Low CPU: " .. (v and "BAT" or "TAT"))
-end, 7)
-PX.button(PX.pgMisc, "Bat / tat Buso Haki", function()
-    PX.invoke("Buso")
-    PX.toast("Da doi Buso Haki")
-end, 8)
-
-PX.header(PX.pgMisc, "SERVER", 9)
-PX.button(PX.pgMisc, "Rejoin server", function()
-    PX.toast("Dang rejoin...")
-    safe(function() TP:TeleportToPlaceInstance(game.PlaceId, game.JobId, plr) end)
-end, 10)
-PX.button(PX.pgMisc, "Copy JobID", function()
-    safe(function() setclipboard(tostring(game.JobId)) end)
-    PX.toast("Da copy JobID")
-end, 11)
-
-PX.header(PX.pgMisc, "TAT SCRIPT", 12)
-PX.button(PX.pgMisc, "STOP PulseX", function()
-    for k, _ in pairs(F) do
-        if type(F[k]) == "boolean" then F[k] = false end
-    end
-    F.Stop = true
-    safe(function() RS:UnbindFromRenderStep("PulseX_Move") end)
-    PX.clearHold()
-    PX.clearESP()
-    PX.setFullbright(false)
-    PX.setLowCPU(false)
-    PX.restoreNoClip()
-    PX.stopMove()
-    PX.releaseFlightRig()
-    safe(function()
-        local h = PX.hum()
-        if h then
-            h.WalkSpeed = 16
-            h.JumpPower = 50
-            h.UseJumpPower = true
-        end
-    end)
-    safe(function()
-        for _, c in ipairs(PX.char() and PX.char():GetDescendants() or {}) do
-            if c:IsA("BasePart") then c.CanCollide = true end
-        end
-    end)
-    PX.toast("Da tat PulseX")
-    safe(function() sg:Destroy() end)
-end, 13, RED)
-PX.note(PX.pgMisc, "Bam RightShift de an/hien UI", 14)
-
--- ---------- RAID ----------
-PX.pgRaid = PX.newTab("Raid", "RAID", 6)
-PX.header(PX.pgRaid, "AUTO RAID", 1)
-PX.toggle(PX.pgRaid, "Auto vao raid (tu start)", "RaidAuto", function(v)
-    if v then
-        if PX.inRaid() then
-            PX.toast("Dang trong raid roi")
-        else
-            PX.setAction("Dang gui lenh start raid...")
-            if PX.raidStart(F.RaidType) then
-                PX.toast("Da gui lenh start raid " .. F.RaidType)
-            else
-                PX.toast("Start that bai - kiem tra chip")
-            end
-        end
-    end
-end, 2)
-PX.toggle(PX.pgRaid, "Auto danh quai trong raid", "RaidKill", function(v)
-    if not v then PX.stopMove() end
-end, 3)
-PX.raidTypeBtn = nil
-PX.raidTypeBtn = PX.button(PX.pgRaid, "Loai raid: Normal", function()
-    F.RaidType = (F.RaidType == "Normal") and "Advanced" or "Normal"
-    if PX.raidTypeBtn then PX.raidTypeBtn.Text = "Loai raid: " .. F.RaidType end
-    PX.toast("Loai raid: " .. F.RaidType)
-end, 4)
-
-PX.header(PX.pgRaid, "THAO TAC", 5)
-PX.button(PX.pgRaid, "Mua chip raid", function()
-    if PX.raidBuyChip() then PX.toast("Da gui lenh mua chip") else PX.toast("Khong mua duoc chip") end
-end, 6)
-PX.button(PX.pgRaid, "Start Raid", function()
-    if PX.raidStart(F.RaidType) then PX.toast("Da start raid " .. F.RaidType) else PX.toast("Start that bai") end
-end, 7)
-PX.button(PX.pgRaid, "Leave Raid", function()
-    PX.raidLeave()
-    PX.toast("Da roi raid")
-end, 8)
-PX.button(PX.pgRaid, "Kiem tra dang trong raid", function()
-    PX.toast(PX.inRaid() and "Dang trong raid" or "Khong trong raid")
-end, 9)
-PX.button(PX.pgRaid, "Liet ke raid co san", function()
-    local l = PX.raidList()
-    if type(l) == "table" and #l > 0 then
-        PX.toast("Raid: " .. table.concat(l, ", "))
-    else
-        PX.toast("Khong lay duoc danh sach raid")
-    end
-end, 10)
-PX.note(PX.pgRaid, "Raid can chip. Mua chip truoc roi bam Start Raid.", 11)
-
--- ---------- SEA EVENT ----------
-PX.pgSea = PX.newTab("Sea", "SEA EVENT", 7)
-PX.header(PX.pgSea, "SEA BEAST", 1)
-PX.toggle(PX.pgSea, "Auto danh Sea Beast", "SeaKill", function(v)
-    if not v then PX.stopMove() end
-end, 2)
-PX.stepper(PX.pgSea, "Ban kinh tim", "SeaRange", 100, 200, 5000, 3)
-PX.button(PX.pgSea, "Toi Sea Beast gan nhat", function()
-    local b = PX.findSeaBeast()
-    if b then
-        PX.moveTo(b.Position)
-        PX.setAction("Bay toi Sea Beast")
-        PX.toast("Bay toi Sea Beast")
-    else
-        PX.toast("Khong thay Sea Beast trong tam")
-    end
-end, 4)
-PX.button(PX.pgSea, "Quet Sea Beast quanh day", function()
-    local b, d = PX.findSeaBeast()
-    if b then
-        PX.toast("Co Sea Beast cach " .. tostring(math.floor(d or 0)) .. " studs")
-    else
-        PX.toast("Khong thay con nao")
-    end
-end, 5)
-
-PX.header(PX.pgSea, "AN TOAN", 6)
-PX.toggle(PX.pgSea, "Auto ne khi HP thap", "SeaDodge", nil, 7)
-PX.stepper(PX.pgSea, "HP % de ne", "SeaHP", 5, 5, 90, 8)
-PX.note(PX.pgSea, "HP tut duoi nguong -> tu bay ra xa + tat farm de hoi mau", 9)
-
--- ---------- PVP ----------
-PX.pgPvP = PX.newTab("PvP", "PVP", 8)
-PX.header(PX.pgPvP, "AUTO PVP", 1)
-PX.toggle(PX.pgPvP, "Auto danh player gan nhat", "PvPAuto", function(v)
-    if not v then PX.stopMove() end
-end, 2)
-PX.stepper(PX.pgPvP, "Ban kinh", "PvPRange", 25, 50, 2000, 3)
-PX.toggle(PX.pgPvP, "TP sau lung truoc khi danh", "PvPBehind", nil, 4)
-
-PX.header(PX.pgPvP, "HANH DONG", 5)
-PX.button(PX.pgPvP, "Toi player gan nhat", function()
-    local p = PX.nearestPlayer(3000)
-    if p then
-        PX.moveTo(p.Position)
-        PX.setAction("Bay toi player")
-        PX.toast("Bay toi player")
-    else
-        PX.toast("Khong co player nao")
-    end
-end, 6)
-PX.button(PX.pgPvP, "TP sau lung player gan nhat", function()
-    local p = PX.nearestPlayer(3000)
-    if not p then
-        PX.toast("Khong co player nao")
-        return
-    end
-    local pos = PX.behindPlayer(p)
-    if pos then
-        PX.moveTo(pos)
-        PX.setAction("TP sau lung")
-        PX.toast("Da TP sau lung")
-    else
-        PX.toast("Khong TP duoc")
-    end
-end, 7)
-PX.button(PX.pgPvP, "Reset nhan vat", function()
-    PX.resetChar()
-    PX.toast("Da reset nhan vat")
-end, 8)
-PX.note(PX.pgPvP, "Chi co tac dung o khu PVP, khu an toan thi khong danh duoc", 9)
-
--- ---------- STATUS ----------
-PX.pgStatus = PX.newTab("Status", "STATUS", 9)
-PX.header(PX.pgStatus, "THONG TIN", 1)
-PX.statusLbl = PX.mk("TextLabel", {
-    BackgroundColor3 = BG2,
-    Size = UDim2.new(1, -6, 0, 0),
-    AutomaticSize = Enum.AutomaticSize.Y,
-    BorderSizePixel = 0,
-    Font = Enum.Font.Code,
-    Text = "Dang tai...",
-    TextColor3 = TXT,
-    TextSize = 10,
-    TextWrapped = true,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    LayoutOrder = 2,
-}, PX.pgStatus)
-PX.corner(PX.statusLbl, 7)
-PX.mk("UIPadding", {
-    PaddingTop = UDim.new(0, 8),
-    PaddingBottom = UDim.new(0, 8),
-    PaddingLeft = UDim.new(0, 10),
-    PaddingRight = UDim.new(0, 10),
-}, PX.statusLbl)
-
-PX.header(PX.pgStatus, "SERVER", 3)
-PX.button(PX.pgStatus, "Server hop (doi server)", function()
-    PX.toast("Dang tim server...")
-    if not PX.hopServer() then
-        PX.toast("Khong tim duoc server, thu lai sau")
-    end
-end, 4)
-PX.button(PX.pgStatus, "Rejoin server hien tai", function()
-    PX.toast("Dang rejoin...")
-    safe(function() TP:TeleportToPlaceInstance(game.PlaceId, game.JobId, plr) end)
-end, 5)
-PX.button(PX.pgStatus, "Copy JobID", function()
-    safe(function() setclipboard(tostring(game.JobId)) end)
-    PX.toast("Da copy JobID")
-end, 6)
-PX.note(PX.pgStatus, "Server hop chi chay khi game cho phep teleport", 7)
-
--- ---------- BOSS ----------
-PX.pgBoss = PX.newTab("Boss", "BOSS", 10)
-PX.header(PX.pgBoss, "AUTO BOSS", 1)
-PX.toggle(PX.pgBoss, "Auto tim + danh boss", "BossAuto", function(v)
-    if not v then PX.stopMove() end
-end, 2)
-PX.stepper(PX.pgBoss, "Ban kinh tim boss", "BossRange", 200, 500, 10000, 3)
-PX.textbox(PX.pgBoss, "Ten boss (cach nhau dau phay, de trong = mac dinh)", "BossName", 4, function()
-    PX.toast("Loc boss: " .. ((F.BossName ~= "" and F.BossName) or "danh sach mac dinh"))
-end)
-PX.button(PX.pgBoss, "Toi boss gan nhat", function()
-    local b, d = PX.findBoss(10000)
-    if b then
-        PX.moveTo(b.Position, F.FlySpeed)
-        PX.setAction("Bay toi boss")
-        PX.toast("Bay toi boss - " .. tostring(math.floor(d or 0)) .. " studs")
-    else
-        PX.toast("Khong thay boss trong map")
-    end
-end, 5)
-PX.button(PX.pgBoss, "Quet boss quanh day", function()
-    local list = {}
-    local folder = PX.enemiesFolder()
-    local r = PX.hrp()
-    if folder and r then
-        for _, m in ipairs(folder:GetChildren()) do
-            local hh = m:FindFirstChildOfClass("Humanoid")
-            local p = m:FindFirstChild("HumanoidRootPart")
-            if hh and p and hh.Health > 0 and PX.isBossName(m.Name) then
-                local d = math.floor((p.Position - r.Position).Magnitude)
-                if d <= F.BossRange then list[#list + 1] = m.Name .. " (" .. d .. ")" end
-            end
-        end
-    end
-    if #list == 0 then
-        PX.toast("Khong thay boss trong " .. F.BossRange .. " studs")
-    else
-        if #list > 4 then list = { list[1], list[2], list[3], list[4] } end
-        PX.toast("Boss: " .. table.concat(list, " | "))
-    end
-end, 6)
-PX.note(PX.pgBoss, "Mac dinh nhan dien: Gorilla King, Yeti, Ice Admiral, Cyborg, Don Swan, Dough King, Rip Indra, Kaido, Katakuri... Nhap ten rieng neu boss cua ban khac.", 7)
-
--- ---------- SHOP ----------
-PX.pgShop = PX.newTab("Shop", "SHOP", 11)
-PX.header(PX.pgShop, "KY NANG & TIEN ICH", 1)
-
-PX.gachaLbl = PX.mk("TextLabel", {
-    BackgroundColor3 = BG2,
-    Size = UDim2.new(1, -4, 0, 28),
-    BorderSizePixel = 0,
-    Font = Enum.Font.GothamBold,
-    Text = "Gacha: ...",
-    TextColor3 = ACCENT,
-    TextSize = 11,
-    LayoutOrder = 2,
-}, PX.pgShop)
-PX.corner(PX.gachaLbl, 8)
-PX.mk("UIStroke", { Color = BORDER, Thickness = 1, Transparency = 0.55 }, PX.gachaLbl)
-
+--====================== GACHA TIMER & ROLL ======================
 PX.gachaNotified = false
+PX.gachaLbl = nil
 
 function PX.formatGachaTime(sec)
     sec = math.max(0, math.floor(sec))
@@ -3295,11 +3320,9 @@ function PX.formatGachaTime(sec)
     local m = math.floor((sec % 3600) / 60)
     local s = sec % 60
     if F.Lang == "en" then
-        if h > 0 then return string.format("%dh %dm %ds", h, m, s) end
-        return string.format("%dm %ds", m, s)
+        return (h > 0) and string.format("%dh %dm %ds", h, m, s) or string.format("%dm %ds", m, s)
     end
-    if h > 0 then return string.format("%d gio %d phut %d giay", h, m, s) end
-    return string.format("%d phut %d giay", m, s)
+    return (h > 0) and string.format("%d gio %d phut %d giay", h, m, s) or string.format("%d phut %d giay", m, s)
 end
 
 function PX.parseCooldownSeconds(...)
@@ -3315,13 +3338,9 @@ function PX.parseCooldownSeconds(...)
         elseif type(v) == "string" and v ~= "" then
             local low = v:lower()
             local hh, mm, ss = low:match("(%d+):(%d+):(%d+)")
-            if hh and mm and ss then
-                return tonumber(hh) * 3600 + tonumber(mm) * 60 + tonumber(ss)
-            end
+            if hh and mm and ss then return tonumber(hh) * 3600 + tonumber(mm) * 60 + tonumber(ss) end
             local m2, s2 = low:match("(%d+):(%d+)")
-            if m2 and s2 then
-                return tonumber(m2) * 60 + tonumber(s2)
-            end
+            if m2 and s2 then return tonumber(m2) * 60 + tonumber(s2) end
             local h = tonumber(low:match("(%d+)%s*h") or low:match("(%d+)%s*hour") or low:match("(%d+)%s*giờ") or low:match("(%d+)%s*gio")) or 0
             local m = tonumber(low:match("(%d+)%s*m") or low:match("(%d+)%s*min") or low:match("(%d+)%s*phút") or low:match("(%d+)%s*phut")) or 0
             local s = tonumber(low:match("(%d+)%s*s") or low:match("(%d+)%s*sec") or low:match("(%d+)%s*giây") or low:match("(%d+)%s*giay")) or 0
@@ -3332,45 +3351,40 @@ function PX.parseCooldownSeconds(...)
     return nil
 end
 
+function PX.updateGachaLabel()
+    local rem = (F.GachaReadyUnix or 0) - os.time()
+    local txt
+    if rem > 0 then
+        txt = (F.Lang == "en" and "Gacha Ready In: " or "Random Fruit sau: ") .. PX.formatGachaTime(rem)
+    else
+        txt = (F.Lang == "en" and "Gacha: Ready to Roll! ✅" or "Random Fruit: San sang! ✅")
+    end
+    if PX.gachaLbl then PX.gachaLbl.Text = txt end
+    if PX.stGachaLbl then PX.stGachaLbl.Text = txt end
+end
+PX.bindLang(PX.updateGachaLabel)
+
 function PX.snapshotFruits()
     local set = {}
-    for _, src in ipairs({ PX.char(), plr:FindFirstChild("Backpack") }) do
+    for _, src in ipairs({ PX.char(), plr and plr:FindFirstChild("Backpack") }) do
         if src then
             for _, t in ipairs(src:GetChildren()) do
-                if PX.isToolKind(t, "Blox Fruit") then
-                    set[t] = t.Name
-                end
+                if PX.isToolKind(t, "Blox Fruit") then set[t] = t.Name end
             end
         end
     end
     return set
 end
-
 function PX.findNewFruit(before)
-    for _, src in ipairs({ PX.char(), plr:FindFirstChild("Backpack") }) do
+    for _, src in ipairs({ PX.char(), plr and plr:FindFirstChild("Backpack") }) do
         if src then
             for _, t in ipairs(src:GetChildren()) do
-                if PX.isToolKind(t, "Blox Fruit") and not before[t] then
-                    return t
-                end
+                if PX.isToolKind(t, "Blox Fruit") and not before[t] then return t end
             end
         end
     end
     return nil
 end
-
-function PX.updateGachaLabel()
-    if not PX.gachaLbl then return end
-    local rem = (F.GachaReadyUnix or 0) - os.time()
-    if rem > 0 then
-        PX.gachaLbl.Text = (F.Lang == "en" and "Gacha Ready In: " or "Random Fruit sau: ") .. PX.formatGachaTime(rem)
-        PX.gachaLbl.TextColor3 = Color3.fromRGB(255, 200, 90)
-    else
-        PX.gachaLbl.Text = (F.Lang == "en" and "Gacha: Ready to Roll!" or "Random Fruit: San sang quay!")
-        PX.gachaLbl.TextColor3 = Color3.fromRGB(52, 232, 158)
-    end
-end
-PX.bindLang(PX.updateGachaLabel)
 
 function PX.checkGachaTime(silent)
     local ok1, r1, r2, r3 = PX.invokeMulti("Cousin", "CheckTime")
@@ -3381,35 +3395,20 @@ function PX.checkGachaTime(silent)
     end
     if not rem then
         local gRF = PX.netRemote("RF/GachaNetworkRF")
-        if gRF and gRF:IsA("RemoteFunction") then
+        if gRF then
             local ok3, g1, g2 = pcall(function() return gRF:InvokeServer("CheckTime") end)
             rem = ok3 and PX.parseCooldownSeconds(g1, g2) or nil
         end
     end
-
     if rem and rem > 0 then
         F.GachaReadyUnix = os.time() + math.floor(rem)
         PX.gachaNotified = false
         PX.updateGachaLabel()
-        if not silent then
-            PX.toast((F.Lang == "en" and "Gacha ready in: " or "Con ") .. PX.formatGachaTime(rem) .. (F.Lang == "en" and "" or " nua random duoc!"))
-        end
+        if not silent then PX.toast((F.Lang == "en" and "Gacha in: " or "Con ") .. PX.formatGachaTime(rem)) end
         return rem
     end
-
-    local cached = (F.GachaReadyUnix or 0) - os.time()
-    if cached > 0 then
-        PX.updateGachaLabel()
-        if not silent then
-            PX.toast((F.Lang == "en" and "Gacha ready in: " or "Con ") .. PX.formatGachaTime(cached) .. (F.Lang == "en" and "" or " nua random duoc!"))
-        end
-        return cached
-    end
-
     PX.updateGachaLabel()
-    if not silent then
-        PX.toast(F.Lang == "en" and "Gacha looks ready! Click Random Fruit." or "Co ve da den gio hoac bam Random Fruit de kiem tra!", "ok")
-    end
+    if not silent then PX.toast(F.Lang == "en" and "Gacha looks ready!" or "San sang Random Fruit!", "ok") end
     return 0
 end
 
@@ -3417,29 +3416,22 @@ function PX.tryRollRemote(before)
     local ok, r1, r2, r3 = PX.invokeMulti("Cousin", "Buy")
     task.wait(0.35)
     local got = PX.findNewFruit(before)
-    if got then return "got", got.Name, nil end
-
+    if got then return "got", got.Name end
     local rem = ok and PX.parseCooldownSeconds(r1, r2, r3) or nil
-    if rem and rem > 0 then return "cooldown", rem, nil end
-
-    if r1 == true or r1 == 1 then
-        return "got", "Devil Fruit", nil
-    end
-
+    if rem and rem > 0 then return "cooldown", rem end
+    if r1 == true or r1 == 1 then return "got", "Devil Fruit" end
     local msg = (type(r1) == "string" and r1 ~= "" and r1) or (type(r2) == "string" and r2 ~= "" and r2)
-    return "fail", msg or tostring(r1), nil
+    return "fail", msg or tostring(r1)
 end
 
 function PX.rollGacha()
     local before = PX.snapshotFruits()
     local status, val = PX.tryRollRemote(before)
-
     if status == "fail" then
-        -- Neu dung xa Zioles (Blox Fruit Gacha), thu bay toi Zioles roi quay lai
         local r = PX.hrp()
         local zPos = PX.findNPCPos({ "Blox Fruit Gacha", "Zioles", "Dealer Cousin" }, Vector3.new(-5040, 315, -3030))
         if r and (zPos - r.Position).Magnitude > 250 then
-            PX.toast(F.Lang == "en" and "Flying to Zioles (Gacha NPC)..." or "Dang bay toi Zioles (Blox Fruit Gacha)...")
+            PX.toast(F.Lang == "en" and "Flying to Zioles..." or "Dang bay toi Zioles...")
             PX.moveTo(zPos, F.FlySpeed, nil, 0)
             local t0 = os.clock()
             while not F.Stop and os.clock() - t0 < 75 do
@@ -3449,72 +3441,28 @@ function PX.rollGacha()
             end
             task.wait(0.25)
             local cr = PX.hrp()
-            if cr and (zPos - cr.Position).Magnitude <= 35 then
-                status, val = PX.tryRollRemote(before)
-            end
+            if cr and (zPos - cr.Position).Magnitude <= 35 then status, val = PX.tryRollRemote(before) end
         end
     end
-
     if status == "got" then
         F.GachaReadyUnix = os.time() + 7200
         PX.gachaNotified = false
         PX.updateGachaLabel()
         safe(PX.saveConfig)
-        PX.toast((F.Lang == "en" and "Rolled: " or "Random ra: ") .. tostring(val) .. "!", "ok")
+        PX.toast("Random: " .. tostring(val) .. "!", "ok")
         if F.HookFruit then PX.hook("Random Fruit: " .. tostring(val)) end
-        return
-    end
-
-    if status == "cooldown" then
+        if F.AutoStoreFruit then task.delay(0.5, PX.autoStoreFruits) end
+    elseif status == "cooldown" then
         F.GachaReadyUnix = os.time() + math.floor(val)
         PX.gachaNotified = false
         PX.updateGachaLabel()
-        safe(PX.saveConfig)
-        PX.toast((F.Lang == "en" and "Cooldown: " or "Con ") .. PX.formatGachaTime(val) .. (F.Lang == "en" and "" or " nua random duoc!"), "err")
-        return
-    end
-
-    -- Fallback: hoi lai thoi gian cooldown
-    local rem = PX.checkGachaTime(true)
-    if rem and rem > 0 then
-        PX.toast((F.Lang == "en" and "Cooldown: " or "Con ") .. PX.formatGachaTime(rem) .. (F.Lang == "en" and "" or " nua random duoc!"), "err")
+        PX.toast("Cooldown: " .. PX.formatGachaTime(val), "err")
     else
-        PX.toast("Gacha: " .. tostring(val or "Khong du Beli / dung gan Zioles"), "err")
+        PX.toast("Gacha: " .. tostring(val or "Error"), "err")
     end
 end
 
-PX.button(PX.pgShop, "Random Fruit (Blox Fruit Gacha)", function()
-    task.spawn(PX.rollGacha)
-end, 3)
-PX.button(PX.pgShop, "Xem thoi gian Random Fruit", function()
-    task.spawn(PX.checkGachaTime, false)
-end, 4)
-PX.toggle(PX.pgShop, "Bao khi den gio Random Fruit", "GachaNotify", nil, 5)
-PX.button(PX.pgShop, "Doi Xuong (Roll Bone)", function()
-    PX.invoke("Bones", "Buy", 1, 1)
-    PX.toast("Roll Bone!", "ok")
-end, 6)
-PX.button(PX.pgShop, "Mua Geppo (Nhay tren khong)", function() PX.invoke("BuyHaki", "Geppo"); PX.toast("Geppo!") end, 7)
-PX.button(PX.pgShop, "Mua Buso Haki (Vu trang)", function() PX.invoke("BuyHaki", "Buso"); PX.toast("Buso Haki!") end, 8)
-PX.button(PX.pgShop, "Mua Soru (Toc bien)", function() PX.invoke("BuyHaki", "Soru"); PX.toast("Soru!") end, 9)
-PX.button(PX.pgShop, "Mua Ken Haki (Quan sat)", function() PX.invoke("KenTalk", "Buy"); PX.toast("Ken Haki!") end, 10)
-PX.button(PX.pgShop, "Reset Stat (2500 Fragments)", function()
-    task.spawn(function()
-        PX.invoke("BlackbeardReward", "Refund", "1")
-        local res = PX.invoke("BlackbeardReward", "Refund", "2")
-        PX.toast("Stat Refund: " .. tostring(res or "OK"), "ok")
-    end)
-end, 11)
-PX.button(PX.pgShop, "Doi Toc (3000 Fragments)", function()
-    task.spawn(function()
-        PX.invoke("BlackbeardReward", "Reroll", "1")
-        local res = PX.invoke("BlackbeardReward", "Reroll", "2")
-        PX.toast("Race Reroll: " .. tostring(res or "OK"), "ok")
-    end)
-end, 12)
-
-PX.header(PX.pgShop, "VO THUAT (FIGHTING STYLE)", 13)
--- Map ten hien thi -> ten Tool (EN + VI) + WeaponName + NPC giao vien (Sea 3)
+--====================== FIGHTING STYLES ======================
 PX.STYLES = {
     { label = "Black Leg (Dark Step)",   tools = { "Dark Step", "Black Leg", "Cước Hắc Ám", "cuoc hac am", "blackleg", "darkstep" }, cmd = "BuyBlackLeg", npcs = { "Dark Step Teacher" }, pos = Vector3.new(-5035, 315, -2980) },
     { label = "Electro (Electric)",      tools = { "Electric", "Electro", "Điện", "electro" }, cmd = "BuyElectro", npcs = { "Mad Scientist" }, pos = Vector3.new(-5035, 315, -2980) },
@@ -3529,8 +3477,11 @@ PX.STYLES = {
     { label = "Sanguine Art",            tools = { "Sanguine Art", "Huyết Thuật", "huyet thuat", "sanguineart" }, cmd = "BuySanguineArt", npcs = { "Shafi" }, pos = Vector3.new(-16518, 10, 1045) },
 }
 
+PX.STYLE_NAMES = {}
+for _, st in ipairs(PX.STYLES) do PX.STYLE_NAMES[#PX.STYLE_NAMES + 1] = st.label end
+
 function PX.tryInvokeStyle(st, checkSwitched)
-    local res1, res2 = nil, nil
+    local res1, res2
     if st.bb then
         res1 = PX.invoke("BlackbeardReward", st.bb, "1")
         res2 = PX.invoke("BlackbeardReward", st.bb, "2")
@@ -3545,9 +3496,7 @@ function PX.tryInvokeStyle(st, checkSwitched)
         if res2 == nil then res2 = chk end
     end
     if st.startArg and not checkSwitched() then
-        PX.invoke(st.cmd, st.startArg)
-        task.wait(0.1)
-        PX.invoke(st.cmd)
+        PX.invoke(st.cmd, st.startArg); task.wait(0.1); PX.invoke(st.cmd)
     end
     if st.rf and not checkSwitched() then
         local rf = PX.netRemote(st.rf)
@@ -3561,7 +3510,12 @@ function PX.tryInvokeStyle(st, checkSwitched)
 end
 
 function PX.buyOrEquipStyle(st)
-    -- 1. Neu dang co san trong tui/tren tay -> cam len ngay
+    if type(st) == "string" then
+        for _, item in ipairs(PX.STYLES) do
+            if item.label == st then st = item; break end
+        end
+    end
+    if type(st) ~= "table" then return end
     local already = PX.findToolByNames(st.tools)
     if already then
         local h = PX.hum()
@@ -3569,13 +3523,9 @@ function PX.buyOrEquipStyle(st)
         PX.toast((F.Lang == "en" and "Already equipped: " or "Dang co san: ") .. already.Name, "ok")
         return
     end
-
-    local beforeTool = PX.findTool("Melee")
-    local beforeSig = PX.toolSignature(beforeTool)
-
+    local beforeSig = PX.toolSignature(PX.findTool("Melee"))
     local h = PX.hum()
     if h then safe(function() h:UnequipTools() end) end
-
     local function checkSwitched()
         local byName = PX.findToolByNames(st.tools)
         if byName then return byName end
@@ -3583,7 +3533,6 @@ function PX.buyOrEquipStyle(st)
         if curM and PX.toolSignature(curM) ~= beforeSig then return curM end
         return nil
     end
-
     local res1, res2 = PX.tryInvokeStyle(st, checkSwitched)
     local got = nil
     for _ = 1, 5 do
@@ -3591,13 +3540,11 @@ function PX.buyOrEquipStyle(st)
         if got then break end
         task.wait(0.1)
     end
-
-    -- 2. Neu server tu choi doi tu xa -> tu bay toi NPC vo thuat roi doi lai
     if not got and st.npcs then
         local r = PX.hrp()
         local npcPos = PX.findNPCPos(st.npcs, st.pos)
         if r and npcPos and (npcPos - r.Position).Magnitude > 30 then
-            PX.toast((F.Lang == "en" and "Flying to NPC for " or "Dang bay toi NPC ") .. st.label .. "...")
+            PX.toast("Bay toi NPC " .. st.label .. "...")
             PX.moveTo(npcPos, F.FlySpeed, nil, 0)
             local t0 = os.clock()
             while not F.Stop and os.clock() - t0 < 75 do
@@ -3617,128 +3564,438 @@ function PX.buyOrEquipStyle(st)
             end
         end
     end
-
     if got then
         local h2 = PX.hum()
         if h2 then safe(function() h2:EquipTool(got) end) end
         PX.toast((F.Lang == "en" and "Switched to: " or "Da doi vo: ") .. got.Name, "ok")
         return
     end
-
     local raw = (type(res2) == "string" and res2 ~= "" and res2)
         or (type(res1) == "string" and res1 ~= "" and res1)
         or tostring(res2 ~= nil and res2 or res1)
-    safe(function() print("[PulseX Shop]", st.label, "res1=", res1, "res2=", res2) end)
     PX.toast(st.label .. " -> " .. raw, "err")
 end
 
-for i, st in ipairs(PX.STYLES) do
-    PX.button(PX.pgShop, st.label, function()
-        task.spawn(PX.buyOrEquipStyle, st)
-    end, 13 + i)
+--====================== BUILD 12 STREAMLINED TABS ======================
+PX.STATS = { "Melee", "Defense", "Sword", "Gun", "Demon Fruit" }
+PX.FARM_MODES = { "Level", "Quest", "Nearest", "Name", "Bones", "Katakuri", "Mastery" }
+PX.WEAPONS = { "Melee", "Sword", "Gun", "Blox Fruit" }
+PX.TP_MODES = { "fly", "instant" }
+PX.RAID_TYPES = { "Normal", "Advanced" }
+
+function PX.buildTabShop()
+    local pg = PX.newTab("Shop", "Cua hang", 1)
+    PX.section(pg, "Cua hang & Tien ich", 1)
+    PX.gachaLbl = PX.infoRow(pg, "Random Fruit: ...", 2)
+    PX.button(pg, "Random Fruit (Gacha)", function() task.spawn(PX.rollGacha) end, 3)
+    PX.toggle(pg, "Tu dong Random Fruit", "AutoGacha", nil, 4)
+    PX.toggle(pg, "Bao khi den gio Random", "GachaNotify", nil, 5)
+    PX.button(pg, "Xem thoi gian Random", function() task.spawn(PX.checkGachaTime, false) end, 6)
+    PX.button(pg, "Doi Xuong (Roll Bone)", function() PX.invoke("Bones", "Buy", 1, 1); PX.toast("Roll Bone!", "ok") end, 7)
+    PX.toggle(pg, "Tu dong Doi Xuong", "AutoBone", nil, 8)
+    PX.button(pg, "Mua Geppo (Nhay khong)", function() PX.invoke("BuyHaki", "Geppo"); PX.toast("Geppo!", "ok") end, 9)
+    PX.button(pg, "Mua Buso Haki", function() PX.invoke("BuyHaki", "Buso"); PX.toast("Buso Haki!", "ok") end, 10)
+    PX.button(pg, "Mua Soru (Toc bien)", function() PX.invoke("BuyHaki", "Soru"); PX.toast("Soru!", "ok") end, 11)
+    PX.button(pg, "Mua Ken Haki", function() PX.invoke("KenTalk", "Buy"); PX.toast("Ken Haki!", "ok") end, 12)
+    PX.button(pg, "Reset Stat (2500 Frag)", function()
+        task.spawn(function()
+            PX.invoke("BlackbeardReward", "Refund", "1")
+            local res = PX.invoke("BlackbeardReward", "Refund", "2")
+            PX.toast("Refund: " .. tostring(res or "OK"), "ok")
+        end)
+    end, 13)
+    PX.button(pg, "Doi Toc (3000 Frag)", function()
+        task.spawn(function()
+            PX.invoke("BlackbeardReward", "Reroll", "1")
+            local res = PX.invoke("BlackbeardReward", "Reroll", "2")
+            PX.toast("Reroll: " .. tostring(res or "OK"), "ok")
+        end)
+    end, 14)
+    PX.button(pg, "Mua Toc Cyborg", function() PX.invoke("CyborgTrainer", "Buy"); PX.toast("Cyborg!", "ok") end, 15)
+    PX.button(pg, "Mua Toc Ghoul", function() PX.invoke("Ectoplasm", "BuyCheck", 4); PX.invoke("Ectoplasm", "Change", 4); PX.toast("Ghoul!", "ok") end, 16)
+    PX.button(pg, "Vao phe Hai Tac", function() PX.invoke("SetTeam", "Pirates"); PX.toast("Pirates!", "ok") end, 17)
+    PX.button(pg, "Vao phe Hai Quan", function() PX.invoke("SetTeam", "Marines"); PX.toast("Marines!", "ok") end, 18)
+    PX.button(pg, "Nhap toan bo Code 2x EXP", PX.redeemAllCodes, 19)
+    PX.button(pg, "Mo Shop Trai Ac Quy", function() PX.invoke("GetFruits"); PX.toast("Opened Fruit Shop") end, 20)
+    PX.button(pg, "Mo Bang Danh Hieu", function() PX.invoke("getTitles"); PX.toast("Opened Titles") end, 21)
+
+    PX.section(pg, "Vo thuat (Fighting Style)", 30)
+    PX.dropdown(pg, "Chon Vo Thuat", "SelectedStyle", PX.STYLE_NAMES, 31)
+    PX.button(pg, "Mua / Doi Vo da chon", function() task.spawn(PX.buyOrEquipStyle, F.SelectedStyle) end, 32)
+    for i, st in ipairs(PX.STYLES) do
+        PX.button(pg, st.label, function() task.spawn(PX.buyOrEquipStyle, st) end, 32 + i)
+    end
 end
 
-PX.header(PX.pgShop, "NPC VO THUAT (SEA 3)", 28)
-PX.STYLE_NPCS = {
-    { "NPC Vo (Castle on the Sea)", { "Martial Arts Master", "Dark Step Teacher" }, Vector3.new(-5035, 315, -2980) },
-    { "Uzoth (Dragon Talon - Hydra)", { "Uzoth" }, Vector3.new(5670, 1045, -638) },
-    { "Godhuman / Electric Claw (Turtle)", { "Ancient Monk", "Previous Hero" }, Vector3.new(-12550, 338, -7500) },
-    { "Shafi (Sanguine Art - Tiki)", { "Shafi" }, Vector3.new(-16518, 10, 1045) },
-}
-for i, npc in ipairs(PX.STYLE_NPCS) do
-    PX.button(PX.pgShop, npc[1], function()
-        local pos = PX.findNPCPos(npc[2], npc[3])
+function PX.buildTabStatus()
+    local pg = PX.newTab("Status", "Trang thai & SV", 2)
+    PX.section(pg, "Thong tin Server", 1)
+    PX.stTimeLbl    = PX.infoRow(pg, "Time: 0h 0m 0s", 2)
+    PX.stAccountLbl = PX.infoRow(pg, "Level: ... | Beli: ... | Frag: ...", 3)
+    PX.stGachaLbl   = PX.infoRow(pg, "Random Fruit: ...", 4)
+    PX.stMoonLbl    = PX.infoRow(pg, "Moon Phase: ...", 5)
+    PX.stMirageLbl  = PX.infoRow(pg, "Mirage Island: ❌", 6)
+    PX.stKitLbl     = PX.infoRow(pg, "Kitsune Island: ❌", 7)
+    PX.stPreLbl     = PX.infoRow(pg, "Prehistoric Island: ❌", 8)
+    PX.stFrozenLbl  = PX.infoRow(pg, "Frozen Dimension: ❌", 9)
+    PX.stBossLbl    = PX.infoRow(pg, "Active Bosses: ❌", 10)
+    PX.stFruitLbl   = PX.infoRow(pg, "Dropped Fruit: ❌", 11)
+    PX.stMetaLbl    = PX.infoRow(pg, "Ping: 0ms | Players: 0 | Sea " .. PX.getSea(), 12)
+
+    PX.section(pg, "Dieu khien Server", 20)
+    PX.button(pg, "Ve Sea 1", function() PX.invoke("TravelMain"); PX.toast("Travel Sea 1...") end, 21)
+    PX.button(pg, "Sang Sea 2", function() PX.invoke("TravelDressrosa"); PX.toast("Travel Sea 2...") end, 22)
+    PX.button(pg, "Sang Sea 3", function() PX.invoke("TravelZou"); PX.toast("Travel Sea 3...") end, 23)
+    PX.infoRow(pg, "PlaceId: " .. tostring(game.PlaceId), 24)
+    PX.textbox(pg, "Nhap JobId", "InputJobId", 25)
+    PX.toggle(pg, "Spam Join JobId", "SpamJoin", nil, 26)
+    PX.button(pg, "Vao JobId", function()
+        local j = tostring(F.InputJobId or ""):gsub("%s+", "")
+        if j == "" then PX.toast("Chua nhap JobId!", "err"); return end
+        safe(function() TP:TeleportToPlaceInstance(game.PlaceId, j, plr) end)
+    end, 27)
+    PX.button(pg, "Copy JobId", function()
+        safe(function() setclipboard(tostring(game.JobId)) end)
+        PX.toast("Copied JobId!", "ok")
+    end, 28)
+    PX.button(pg, "Doi Server (Hop)", function()
+        PX.toast("Dang tim server...")
+        if not PX.hopServer() then PX.toast("Khong tim thay server", "err") end
+    end, 29)
+    PX.button(pg, "Vao lai Server (Rejoin)", function()
+        safe(function() TP:TeleportToPlaceInstance(game.PlaceId, game.JobId, plr) end)
+    end, 30)
+end
+
+function PX.buildTabLocal()
+    local pg = PX.newTab("Local", "Nhan vat", 3)
+    PX.section(pg, "Di chuyen & Dao", 1)
+    PX.button(pg, "Dung bay ngay lap tuc", function() PX.stopMove(); PX.clearHold(); PX.toast("Da dung bay") end, 2)
+    PX.dropdown(pg, "Che do di chuyen", "TPMode", PX.TP_MODES, 3)
+    PX.numbox(pg, "Toc do bay (100-300)", "FlySpeed", 20, 100, 300, 4)
+    PX.numbox(pg, "Do cao bay mac dinh", "FlyHeight", 20, 40, 350, 5)
+    PX.toggle(pg, "Bay tu do (WASD)", "Fly", function(v)
+        if not v then PX.stopMove() end
+    end, 6)
+    local isls = PX.islandNamesForSea()
+    if F.SelectedIsland == "" and isls[1] then F.SelectedIsland = isls[1] end
+    PX.dropdown(pg, "Chon Dao", "SelectedIsland", PX.islandNamesForSea, 7)
+    PX.button(pg, "Bay toi Dao da chon", function() PX.flyToIsland(F.SelectedIsland) end, 8)
+    PX.button(pg, "Bay ve Spawn", function()
+        local pos = Vector3.new(0, 60, 0)
+        safe(function()
+            local sp = workspace:FindFirstChild("SpawnLocation", true)
+            if sp and sp:IsA("BasePart") then pos = sp.Position end
+        end)
         PX.moveTo(pos, F.FlySpeed, nil, 0)
-        PX.setAction((F.Lang == "en" and "Flying to " or "Bay toi ") .. npc[1])
-        PX.toast((F.Lang == "en" and "Flying to " or "Bay toi ") .. npc[1])
-    end, 28 + i)
+        PX.toast("Bay ve Spawn")
+    end, 9)
+
+    PX.section(pg, "Chi so & Toc", 20)
+    PX.numbox(pg, "WalkSpeed", "Speed", 5, 16, 400, 21, function(v)
+        local h = PX.hum(); if h and F.SpeedOn then safe(function() h.WalkSpeed = v end) end
+    end)
+    PX.toggle(pg, "Bat WalkSpeed tuy chinh", "SpeedOn", nil, 22)
+    PX.numbox(pg, "JumpPower", "Jump", 5, 50, 400, 23, function(v)
+        local h = PX.hum(); if h and F.JumpOn then safe(function() h.JumpPower = v; h.UseJumpPower = true end) end
+    end)
+    PX.toggle(pg, "Bat JumpPower tuy chinh", "JumpOn", nil, 24)
+    PX.toggle(pg, "NoClip (Xuyen tuong)", "NoClip", nil, 25)
+    PX.toggle(pg, "Auto Bat Toc V3", "AutoV3", nil, 26)
+    PX.toggle(pg, "Auto Bat Toc V4", "AutoV4", nil, 27)
 end
 
--- ---------- CONFIG ----------
-PX.pgCfg = PX.newTab("Config", "CONFIG", 12)
-PX.header(PX.pgCfg, "LUU / TAI CAU HINH", 1)
-PX.langBtn = PX.button(PX.pgCfg, "Ngon ngu: Tieng Viet (Bam de doi EN)", PX.switchLanguage, 2, ACCENT2)
-PX.bindLang(function()
-    PX.langBtn.Text = (F.Lang == "en") and "Language: English (Click for VI)" or "Ngon ngu: Tieng Viet (Bam de doi EN)"
-end)
-PX.button(PX.pgCfg, "Luu cau hinh hien tai", function()
-    local how = PX.saveConfig()
-    if how == "file" then
-        PX.toast((F.Lang == "en" and "Saved to " or "Da luu ra file ") .. PX.CONFIG_FILE, "ok")
-    elseif how == "memory" then
-        PX.toast(F.Lang == "en" and "Saved to memory" or "Da luu tam (executor khong cho ghi file)")
-    else
-        PX.toast(F.Lang == "en" and "Save failed" or "Khong luu duoc cau hinh", "err")
-    end
-end, 3)
-PX.button(PX.pgCfg, "Tai cau hinh da luu", function()
-    if PX.loadConfig() then
-        PX.toast(F.Lang == "en" and "Config loaded!" or "Da tai cau hinh", "ok")
-    else
-        PX.toast(F.Lang == "en" and "No saved config" or "Chua co cau hinh nao", "err")
-    end
-end, 4)
-PX.button(PX.pgCfg, "Xoa cau hinh da luu", function()
-    local done = false
-    if type(delfile) == "function" then
-        done = safe(function() delfile(PX.CONFIG_FILE); return true end) == true
-    end
-    if getgenv then getgenv()[PX.CONFIG_KEY] = nil; done = true end
-    PX.toast(done and (F.Lang == "en" and "Config deleted" or "Da xoa cau hinh") or "Error")
-end, 5, RED)
+function PX.buildTabSetFarm()
+    local pg = PX.newTab("SetFarm", "Cai dat Farm", 4)
+    PX.section(pg, "Cau hinh danh & vu khi", 1)
+    PX.dropdown(pg, "Chon Vu Khi", "Weapon", PX.WEAPONS, 2)
+    PX.toggle(pg, "Fast Attack (RegisterHit)", "FastAttack", nil, 3)
+    PX.toggle(pg, "Auto Click M1", "AutoClick", nil, 4)
+    PX.toggle(pg, "Auto Buso Haki", "Buso", nil, 5)
+    PX.toggle(pg, "Auto Ken Haki", "AutoKen", nil, 6)
+    PX.toggle(pg, "Gom quai (Bring Mob)", "BringMob", nil, 7)
+    PX.numbox(pg, "Ban kinh gom quai", "BringRange", 25, 50, 500, 8)
+    PX.numbox(pg, "Do cao tren dau quai", "Height", 2, 0, 45, 9)
+    PX.numbox(pg, "Khoang cach tim quai", "Range", 50, 50, 3000, 10)
+    PX.numbox(pg, "Khoang cach danh", "AttackDist", 2, 6, 40, 11)
 
-PX.header(PX.pgCfg, "WEBHOOK DISCORD", 5)
-PX.textbox(PX.pgCfg, "Dan URL webhook Discord vao day", "HookURL", 6)
-PX.toggle(PX.pgCfg, "Bao khi nhat duoc Devil Fruit", "HookFruit", nil, 7)
-PX.toggle(PX.pgCfg, "Bao khi nhan vat chet", "HookDeath", nil, 8)
-PX.toggle(PX.pgCfg, "Bao khi len level", "HookLevel", nil, 9)
-PX.button(PX.pgCfg, "Gui thu webhook", function()
-    if not F.HookURL or F.HookURL == "" then PX.toast("Chua co URL webhook"); return end
-    PX.hook("Test webhook tu PulseX v4.7", true)
-    PX.toast("Da gui thu (khong thay gi = executor chan POST)")
-end, 10)
-PX.note(PX.pgCfg, "Webhook can executor ho tro request / http_request. Velocity PC co the chan POST, luc do se khong thay tin nhan nao.", 11)
+    PX.section(pg, "An toan & Chi so", 20)
+    PX.toggle(pg, "Thoat len troi khi yeu mau", "SafeSky", nil, 21, "HP thap tu bay len cao hoi mau")
+    PX.numbox(pg, "Nguong mau (%)", "SafeSkyHP", 5, 5, 85, 22)
+    PX.toggle(pg, "Auto tang chi so (Stat)", "StatAuto", nil, 23)
+    PX.dropdown(pg, "Chi so uu tien", "StatPriority", PX.STATS, 24)
 
-PX.showPage("Farm")
+    PX.section(pg, "Chon & Giu Skill", 30)
+    PX.toggle(pg, "Auto dung Skill", "Skill", nil, 31)
+    PX.dropdown(pg, "Vu khi ket lieu (Mastery)", "MasteryWeapon", PX.WEAPONS, 32)
+    PX.numbox(pg, "Xa skill khi quai con (% HP)", "MasteryHP", 5, 5, 95, 33)
+    PX.toggle(pg, "Skill Z", "SkZ", nil, 34)
+    PX.toggle(pg, "Skill X", "SkX", nil, 35)
+    PX.toggle(pg, "Skill C", "SkC", nil, 36)
+    PX.toggle(pg, "Skill V", "SkV", nil, 37)
+    PX.toggle(pg, "Skill F", "SkF", nil, 38)
+end
 
---====================== HIDE / SHOW & PULSE FX ======================
+function PX.buildTabFarming()
+    local pg = PX.newTab("Farming", "Auto Farm", 5)
+    PX.section(pg, "Che do Farm chinh", 1)
+    PX.dropdown(pg, "Che do Farm", "FarmMode", PX.FARM_MODES, 2, function()
+        PX.clearHold(); PX.stopMove()
+    end)
+    PX.toggle(pg, "Auto Farm", "Farm", function(v)
+        if not v then PX.clearHold(); PX.stopMove(); PX.safeSkyActive = false end
+    end, 3)
+    PX.toggle(pg, "Auto vao chieu Cake Prince", "AutoCakeDim", nil, 4)
+    PX.toggle(pg, "Auto Attack tai cho", "Attack", nil, 5)
+
+    PX.section(pg, "Nhiem vu (Quest)", 10)
+    PX.toggle(pg, "Tu nhan Quest", "Quest", nil, 11)
+    PX.textbox(pg, "Quest tuy chinh (Ten,So,Quai)", "QuestOverride", 12)
+    PX.button(pg, "Nhan Quest ngay", function()
+        if PX.startQuest() then PX.toast("Da nhan quest!", "ok") else PX.toast("Nhan that bai", "err") end
+    end, 13)
+    PX.button(pg, "Luu vi tri NPC Quest", function()
+        local r = PX.hrp()
+        if r then PX.questNPCPos = r.Position; PX.toast("Da luu NPC Quest!", "ok") end
+    end, 14)
+
+    PX.section(pg, "Quai & Tuy chon", 20)
+    PX.mobDrop = PX.dropdown(pg, "Chon Quai", "SelectedMob", PX.listMobNames, 21, function(v)
+        if v ~= "No mobs nearby" then F.MobName = v; F.FarmMode = "Name"; PX.syncAll() end
+    end)
+    PX.button(pg, "Lam moi danh sach Quai", function() if PX.mobDrop then PX.mobDrop.refresh() end; PX.toast("Refreshed Mobs") end, 22)
+    PX.textbox(pg, "Loc ten quai", "MobName", 23)
+end
+
+function PX.buildTabBossChest()
+    local pg = PX.newTab("BossChest", "Boss & Ruong", 6)
+    PX.section(pg, "Auto Boss", 1)
+    PX.bossDrop = PX.dropdown(pg, "Chon Boss", "SelectedBoss", PX.listBossNames, 2)
+    PX.button(pg, "Lam moi danh sach Boss", function() if PX.bossDrop then PX.bossDrop.refresh() end; PX.toast("Refreshed Bosses") end, 3)
+    PX.toggle(pg, "Auto danh Boss", "BossAuto", function(v) if not v then PX.clearHold(); PX.stopMove() end end, 4)
+    PX.numbox(pg, "Ban kinh tim Boss", "BossRange", 500, 500, 12000, 5)
+    PX.textbox(pg, "Loc ten Boss (cach dau phay)", "BossName", 6)
+    PX.button(pg, "Bay toi Boss gan nhat", function()
+        local b, d = PX.findBoss(12000)
+        if b then PX.moveTo(b.Position, F.FlySpeed, nil, F.Height); PX.toast("Boss: " .. math.floor(d or 0) .. "m")
+        else PX.toast("Khong thay Boss", "err") end
+    end, 7)
+
+    PX.section(pg, "Auto Nhat Ruong", 20)
+    PX.toggle(pg, "Auto nhat Ruong", "Chest", function(v) if not v then PX.stopMove() end end, 21)
+    PX.toggle(pg, "Het Ruong tu doi Server", "ChestHop", nil, 22)
+    PX.numbox(pg, "Delay moi Ruong (x0.05s)", "ChestDelay", 2, 0, 40, 23)
+    PX.button(pg, "Bay toi Ruong gan nhat", function()
+        local c = PX.findChests(true, true)[1]
+        if c then PX.moveTo(c.pos, F.FlySpeed, nil, 0); PX.toast("Bay toi ruong")
+        else PX.toast("Khong con ruong", "err") end
+    end, 24)
+    PX.button(pg, "Dem so Ruong", function() PX.toast("Chests: " .. tostring(#PX.findChests(true, true))) end, 25)
+end
+
+function PX.buildTabFruitRaid()
+    local pg = PX.newTab("FruitRaid", "Trai & Raid", 7)
+    PX.section(pg, "Trai Ac Quy", 1)
+    PX.toggle(pg, "Auto nhat Devil Fruit", "Fruit", function(v) if not v then PX.stopMove() end end, 2)
+    PX.toggle(pg, "Auto cat Fruit vao tui", "AutoStoreFruit", nil, 3)
+    PX.numbox(pg, "Ban kinh tim Fruit", "FruitRange", 500, 500, 12000, 4)
+    PX.button(pg, "Bay toi Fruit gan nhat", function()
+        local f = PX.findFruits(true)[1]
+        if f then PX.moveTo(f.pos, F.FlySpeed, nil, 0); PX.toast("Fruit: " .. f.name, "ok")
+        else PX.toast("Khong thay Fruit", "err") end
+    end, 5)
+
+    PX.section(pg, "Auto Raid", 20)
+    PX.dropdown(pg, "Chon Chip Raid", "RaidChip", PX.CHIP_LIST, 21)
+    PX.dropdown(pg, "Loai Raid", "RaidType", PX.RAID_TYPES, 22)
+    PX.button(pg, "Mua Chip Raid", function() PX.raidBuyChip(); PX.toast("Sent Buy Chip: " .. F.RaidChip, "ok") end, 23)
+    PX.toggle(pg, "Auto vao Raid", "RaidAuto", nil, 24)
+    PX.toggle(pg, "Auto danh & qua dao Raid", "RaidKill", function(v) if not v then PX.clearHold(); PX.stopMove() end end, 25)
+    PX.button(pg, "Bat dau Raid", function() PX.raidStart(); PX.toast("Start Raid!") end, 26)
+    PX.button(pg, "Roi khoi Raid", function() PX.raidLeave(); PX.toast("Left Raid") end, 27)
+end
+
+function PX.buildTabSea()
+    local pg = PX.newTab("Sea", "Su kien Bien", 8)
+    PX.section(pg, "San Su kien Bien", 1)
+    PX.toggle(pg, "Auto san Sea Event", "SeaKill", function(v) if not v then PX.stopMove() end end, 2)
+    PX.toggle(pg, "Auto ne khi yeu mau", "SeaDodge", nil, 3)
+    PX.numbox(pg, "Nguong mau (%)", "SeaHP", 5, 5, 90, 4)
+    PX.numbox(pg, "Ban kinh tim Sea Event", "SeaRange", 100, 200, 6000, 5)
+    PX.button(pg, "Bay toi Sea Event gan nhat", function()
+        local b = PX.findSeaBeast()
+        if b then PX.moveTo(b.Position, F.FlySpeed, nil, F.Height); PX.toast("Bay toi Sea Event!")
+        else PX.toast("Khong thay Sea Event", "err") end
+    end, 6)
+    PX.button(pg, "Quet Sea Event quanh day", function()
+        local b, d = PX.findSeaBeast()
+        PX.toast(b and ("Sea Event: " .. math.floor(d or 0) .. "m") or "None")
+    end, 7)
+
+    PX.section(pg, "Dao Bi An & Thuyen", 20)
+    PX.button(pg, "Bay toi Dao Bi An (Mirage)", function()
+        local p = PX.findSpecialIsland("mirage")
+        if p then PX.moveTo(p, F.FlySpeed, nil, 80); PX.toast("Mirage Island!", "ok") else PX.toast("Khong co Mirage", "err") end
+    end, 21)
+    PX.button(pg, "Bay toi Dao Cao (Kitsune)", function()
+        local p = PX.findSpecialIsland("kitsune")
+        if p then PX.moveTo(p, F.FlySpeed, nil, 60); PX.toast("Kitsune Island!", "ok") else PX.toast("Khong co Kitsune", "err") end
+    end, 22)
+    PX.button(pg, "Bay toi Dao Nui Lua", function()
+        local p = PX.findSpecialIsland("prehistoric")
+        if p then PX.moveTo(p, F.FlySpeed, nil, 60); PX.toast("Prehistoric Island!", "ok") else PX.toast("Khong co Prehistoric", "err") end
+    end, 23)
+    PX.toggle(pg, "Tang toc do Thuyen", "BoatSpeedOn", nil, 24)
+    PX.numbox(pg, "Toc do Thuyen", "BoatSpeed", 25, 100, 600, 25)
+end
+
+function PX.buildTabESP()
+    local pg = PX.newTab("ESP", "ESP", 9)
+    PX.section(pg, "Hien thi Xuyen tuong", 1)
+    PX.toggle(pg, "ESP Nguoi choi", "ESPPlayer", nil, 2)
+    PX.toggle(pg, "ESP Quai thuong", "ESPMob", nil, 3)
+    PX.toggle(pg, "ESP Boss", "ESPBoss", nil, 4)
+    PX.toggle(pg, "ESP Ruong", "ESPChest", nil, 5)
+    PX.toggle(pg, "ESP Devil Fruit", "ESPFruit", nil, 6)
+    PX.toggle(pg, "ESP Dao Bi An / Kitsune", "ESPIsland", nil, 7)
+    PX.toggle(pg, "Hien ten & khoang cach", "ESPDist", nil, 8)
+    PX.button(pg, "Xoa sach ESP", function() PX.clearESP(); PX.toast("Cleared ESP") end, 9, THEME.Danger)
+end
+
+function PX.buildTabPvP()
+    local pg = PX.newTab("PvP", "PVP", 10)
+    PX.section(pg, "Auto PVP", 1)
+    PX.plrDrop = PX.dropdown(pg, "Chon Nguoi choi", "SelectedPlayer", PX.listPlayerNames, 2)
+    PX.button(pg, "Lam moi Nguoi choi", function() if PX.plrDrop then PX.plrDrop.refresh() end; PX.toast("Refreshed Players") end, 3)
+    PX.toggle(pg, "Auto danh Nguoi choi", "PvPAuto", function(v) if not v then PX.stopMove() end end, 4)
+    PX.toggle(pg, "Luon o sau lung dich", "PvPBehind", nil, 5)
+    PX.numbox(pg, "Ban kinh PVP", "PvPRange", 50, 50, 3000, 6)
+
+    PX.section(pg, "Hanh dong PVP", 15)
+    PX.button(pg, "Bay toi muc tieu", function()
+        local p = PX.findPvPTarget(5000)
+        if p then PX.moveTo(p.Position, F.FlySpeed, nil, 0); PX.toast("Flying to player") else PX.toast("No target", "err") end
+    end, 16)
+    PX.button(pg, "TP sau lung muc tieu", function()
+        local p = PX.findPvPTarget(5000)
+        local bp = p and PX.behindPlayer(p)
+        if bp then PX.moveTo(bp, F.FlySpeed, nil, 0); PX.toast("TP behind!") else PX.toast("No target", "err") end
+    end, 17)
+    PX.button(pg, "Bat PvP", function() PX.invoke("EnablePvP"); PX.toast("Enable PvP!") end, 18)
+    PX.button(pg, "Reset Nhan vat", PX.resetChar, 19, THEME.Danger)
+end
+
+function PX.buildTabWebhook()
+    local pg = PX.newTab("Webhook", "Webhook", 11)
+    PX.section(pg, "Thong bao Discord", 1)
+    PX.textbox(pg, "URL Webhook Discord", "HookURL", 2)
+    PX.toggle(pg, "Bao nhat Fruit / Gacha", "HookFruit", nil, 3)
+    PX.toggle(pg, "Bao Boss / Dao Bi An", "HookEvent", nil, 4)
+    PX.toggle(pg, "Bao khi len Level", "HookLevel", nil, 5)
+    PX.toggle(pg, "Bao khi chet", "HookDeath", nil, 6)
+    PX.button(pg, "Gui thu Webhook", function()
+        if not F.HookURL or F.HookURL == "" then PX.toast("Chua dan URL Webhook!", "err"); return end
+        PX.hook("Test webhook tu PulseX Hub v5.0!", true)
+        PX.toast("Da gui thu Webhook!", "ok")
+    end, 7)
+end
+
+function PX.buildTabSetting()
+    local pg = PX.newTab("Setting", "Cai dat", 12)
+    PX.section(pg, "Giao dien & Ngon ngu", 1)
+    PX.dropdown(pg, "Ngon ngu", "Lang", { "vi", "en" }, 2, function() PX.refreshLang() end)
+    PX.dropdown(pg, "Mau giao dien (Theme)", "Theme", PX.THEME_NAMES, 3, function(v)
+        PX.applyTheme(v)
+        PX.toast("Theme: " .. v, "ok")
+    end)
+
+    PX.section(pg, "Toi uu FPS / Fix Lag", 10)
+    PX.toggle(pg, "Che do Low CPU / Fix Lag", "LowCPU", function(v) PX.setLowCPU(v) end, 11)
+    PX.toggle(pg, "Xoa suong mu (Remove Fog)", "NoFog", function(v) PX.setNoFog(v) end, 12)
+    PX.toggle(pg, "Fullbright (Sang map)", "Fullbright", function(v) PX.setFullbright(v) end, 13)
+    PX.button(pg, "Xoa hieu ung tang FPS", PX.fpsBoost, 14)
+    PX.toggle(pg, "Anti AFK", "AntiAFK", nil, 15)
+
+    PX.section(pg, "Cau hinh & Thoat", 25)
+    PX.button(pg, "Luu cau hinh", function()
+        local how = PX.saveConfig()
+        PX.toast(how and ("Saved (" .. how .. ")") or "Save failed", how and "ok" or "err")
+    end, 26)
+    PX.button(pg, "Tai cau hinh", function()
+        local ok = PX.loadConfig()
+        PX.toast(ok and "Config Loaded!" or "No config found", ok and "ok" or "err")
+    end, 27)
+    PX.button(pg, "Xoa cau hinh", function()
+        if type(delfile) == "function" then safe(function() delfile(PX.CONFIG_FILE) end) end
+        if getgenv then getgenv()[PX.CONFIG_KEY] = nil end
+        PX.toast("Config Deleted!")
+    end, 28)
+    PX.button(pg, "TAT & Go PulseX", function()
+        for k, v in pairs(F) do if type(v) == "boolean" then F[k] = false end end
+        F.Stop = true
+        PX.safeSkyActive = false
+        safe(function() if RS then RS:UnbindFromRenderStep("PulseX_Move") end end)
+        PX.clearHold(); PX.clearESP(); PX.setFullbright(false); PX.setNoFog(false)
+        PX.setLowCPU(false); PX.restoreNoClip(); PX.stopMove(); PX.releaseFlightRig()
+        safe(function() sg:Destroy() end)
+    end, 29, THEME.Danger)
+end
+
+-- Build all 12 tabs cleanly
+PX.buildTabShop()
+PX.buildTabStatus()
+PX.buildTabLocal()
+PX.buildTabSetFarm()
+PX.buildTabFarming()
+PX.buildTabBossChest()
+PX.buildTabFruitRaid()
+PX.buildTabSea()
+PX.buildTabESP()
+PX.buildTabPvP()
+PX.buildTabWebhook()
+PX.buildTabSetting()
+PX.showPage("Farming")
+
+--====================== FLOATING TOGGLE BUTTON & RIGHTSHIFT ======================
 PX.uiVisible = false
 PX.FloatBtn = PX.mk("TextButton", {
-    BackgroundColor3 = BG2,
-    Position = UDim2.new(0, 14, 0, 140),
-    Size = UDim2.new(0, 46, 0, 46),
+    BackgroundColor3 = THEME.Panel,
+    BackgroundTransparency = 0.08,
+    Position = UDim2.new(0, 18, 0.36, 0),
+    Size = UDim2.new(0, 44, 0, 44),
     BorderSizePixel = 0,
     Font = Enum.Font.GothamBlack,
     Text = "PX",
-    TextColor3 = ACCENT,
+    TextColor3 = THEME.Accent,
     TextSize = 14,
     AutoButtonColor = false,
     Visible = false,
 }, sg)
-PX.corner(PX.FloatBtn, 23)
-PX.FloatStroke = PX.mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Transparency = 0.15 }, PX.FloatBtn)
-PX.FloatGrad = PX.pulseGrad(PX.FloatStroke, 45)
+PX.corner(PX.FloatBtn, 22)
+PX.FloatStroke = PX.mk("UIStroke", { Color = THEME.Accent, Thickness = 1.6, Transparency = 0.1 }, PX.FloatBtn)
+PX.bindAccent(function()
+    PX.FloatBtn.TextColor3 = THEME.Accent
+    PX.FloatStroke.Color = THEME.Accent
+end)
 
--- Keo tha nut noi PX (phan biet keo vs bam)
 PX.fDrag, PX.fMoved, PX.fStart, PX.fPos = false, false, nil, nil
 PX.FloatBtn.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        PX.fDrag = true
-        PX.fMoved = false
-        PX.fStart = input.Position
-        PX.fPos = PX.FloatBtn.Position
+        PX.fDrag, PX.fMoved, PX.fStart, PX.fPos = true, false, input.Position, PX.FloatBtn.Position
         input.Changed:Connect(function()
             if input.UserInputState == Enum.UserInputState.End then PX.fDrag = false end
         end)
     end
 end)
-UIS.InputChanged:Connect(function(input)
-    if PX.fDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local d = input.Position - PX.fStart
-        if d.Magnitude > 5 then PX.fMoved = true end
-        PX.FloatBtn.Position = UDim2.new(PX.fPos.X.Scale, PX.fPos.X.Offset + d.X, PX.fPos.Y.Scale, PX.fPos.Y.Offset + d.Y)
-    end
-end)
+if UIS then
+    UIS.InputChanged:Connect(function(input)
+        if PX.fDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local d = input.Position - PX.fStart
+            if d.Magnitude > 5 then PX.fMoved = true end
+            PX.FloatBtn.Position = UDim2.new(PX.fPos.X.Scale, PX.fPos.X.Offset + d.X, PX.fPos.Y.Scale, PX.fPos.Y.Offset + d.Y)
+        end
+    end)
+end
 
 function PX.setVisible(v)
     if v == PX.uiVisible then return end
@@ -3746,150 +4003,89 @@ function PX.setVisible(v)
     if v then
         PX.FloatBtn.Visible = false
         PX.Main.Visible = true
-        PX.scr.Scale = PX.baseScale * 0.88
-        PX.tw(PX.scr, 0.24, { Scale = PX.baseScale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        PX.fit()
+        PX.scr.Scale = PX.baseScale * 0.9
+        PX.tw(PX.scr, 0.2, { Scale = PX.baseScale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
     else
-        local t = PX.tw(PX.scr, 0.16, { Scale = PX.baseScale * 0.88 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-        t.Completed:Connect(function()
-            if not PX.uiVisible then
-                PX.Main.Visible = false
-                PX.FloatBtn.Visible = true
-            end
-        end)
+        local t = PX.tw(PX.scr, 0.15, { Scale = PX.baseScale * 0.9 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+        if t then
+            t.Completed:Connect(function()
+                if not PX.uiVisible then PX.Main.Visible = false; PX.FloatBtn.Visible = true end
+            end)
+        else
+            PX.Main.Visible = false; PX.FloatBtn.Visible = true
+        end
     end
 end
 
-PX.FloatBtn.MouseButton1Click:Connect(function()
-    if PX.fMoved then return end
-    PX.setVisible(true)
-end)
-
+PX.FloatBtn.MouseButton1Click:Connect(function() if not PX.fMoved then PX.setVisible(true) end end)
 PX.HideBtn.MouseButton1Click:Connect(function()
     PX.setVisible(false)
-    PX.toast("Da an UI - bam RightShift hoac nut PX de mo lai")
+    PX.toast(F.Lang == "en" and "UI Hidden - RightShift or PX button" or "Da an UI - RightShift / nut PX")
 end)
-PX.CloseBtn.MouseButton1Click:Connect(function()
-    PX.setVisible(false)
-    PX.toast("Da an UI - bam RightShift hoac nut PX de mo lai")
-end)
-
-safe(function()
-    UIS.InputBegan:Connect(function(input, gpe)
-        if input.KeyCode == Enum.KeyCode.RightShift then
-            PX.setVisible(not PX.uiVisible)
-        end
+if UIS then
+    safe(function()
+        UIS.InputBegan:Connect(function(input)
+            if input.KeyCode == Enum.KeyCode.RightShift then PX.setVisible(not PX.uiVisible) end
+        end)
     end)
-end)
+end
 
--- Vong lap hieu ung neon nhe (xoay vien gradient + cham Pulse Dot nhap nhay)
-task.spawn(function()
-    local rot = 0
-    local pulse = 0
-    while not F.Stop and sg and sg.Parent do
-        rot = (rot + 2) % 360
-        pulse = pulse + 0.12
-        if PX.Main.Visible then
-            safe(function()
-                PX.MainGrad.Rotation = rot
-                PX.PulseDot.BackgroundTransparency = 0.15 + 0.45 * (0.5 + 0.5 * math.sin(pulse))
-            end)
-        elseif PX.FloatBtn.Visible then
-            safe(function() PX.FloatGrad.Rotation = rot end)
-        end
-        task.wait(0.04)
-    end
-end)
-
---====================== RESPAWN HOOK ======================
-PX.noClipApplied = false
-
+--====================== RESPAWN & RENDERSTEP / STEPPED ======================
 function PX.bindChar(c)
     if not c then return end
     local h = c:WaitForChild("Humanoid", 10)
     if h then
         safe(function()
             h.Died:Connect(function()
-                if F.HookDeath then
-                    PX.hook("Nhan vat da chet | Level " .. tostring(PX.statValue("Level")))
-                end
+                if F.HookDeath then PX.hook("Character died | Lv." .. tostring(PX.statValue("Level"))) end
             end)
         end)
     end
 end
-
-if plr.Character then
-    task.spawn(function() safe(PX.bindChar, plr.Character) end)
-end
-
-safe(function()
-    plr.CharacterAdded:Connect(function(c)
-        task.wait(1)
-        PX.stopMove()
-        PX.noClipApplied = false
-        PX.origCollide = {}
-        local h = PX.hum()
-        if h then
-            if F.SpeedOn then safe(function() h.WalkSpeed = F.Speed end) end
-            if F.JumpOn then safe(function() h.JumpPower = F.Jump; h.UseJumpPower = true end) end
-        end
-        PX.clearHold()
-        task.spawn(function() safe(PX.bindChar, c) end)
-        PX.setAction("Da hoi sinh - tiep tuc")
-    end)
-end)
-
---====================== RENDERSTEPPED & STEPPED (movement + noclip) ======================
--- Chay o RenderPriority.Character (truoc Camera update = 200) -> camera bam theo muot 0 giat
-safe(function() RS:UnbindFromRenderStep("PulseX_Move") end)
-PX.boundOK = safe(function()
-    RS:BindToRenderStep("PulseX_Move", Enum.RenderPriority.Camera.Value - 1, function(dt)
-        if F.Stop then return end
-        safe(PX.stepMove, dt)
-    end)
-    return true
-end)
-if not PX.boundOK then
+if plr and plr.Character then task.spawn(function() safe(PX.bindChar, plr.Character) end) end
+if plr then
     safe(function()
-        RS.Heartbeat:Connect(function(dt)
-            if F.Stop then return end
-            safe(PX.stepMove, dt)
+        plr.CharacterAdded:Connect(function(c)
+            task.wait(1)
+            PX.stopMove(); PX.clearHold(); PX.safeSkyActive = false
+            PX.origCollide, PX.noclipParts, PX.noclipChar = {}, {}, nil
+            local h = PX.hum()
+            if h then
+                if F.SpeedOn then safe(function() h.WalkSpeed = F.Speed end) end
+                if F.JumpOn then safe(function() h.JumpPower = F.Jump; h.UseJumpPower = true end) end
+            end
+            task.spawn(function() safe(PX.bindChar, c) end)
         end)
     end)
 end
 
-safe(function()
-    RS.Stepped:Connect(function()
-        if F.Stop then return end
-        local need = F.NoClip or PX.Move.target ~= nil or PX.Hold.part ~= nil or F.Fly
-        if need then
-            PX.applyNoClip()
-        elseif PX.noclipActive then
-            PX.restoreNoClip()
-        end
+if RS then
+    safe(function() RS:UnbindFromRenderStep("PulseX_Move") end)
+    PX.boundOK = safe(function()
+        RS:BindToRenderStep("PulseX_Move", Enum.RenderPriority.Camera.Value - 1, function(dt)
+            if not F.Stop then safe(PX.stepMove, dt) end
+        end)
+        return true
     end)
-end)
-
---====================== SKILL / ATTACK ======================
-PX.skillKeys = { Enum.KeyCode.Z, Enum.KeyCode.X, Enum.KeyCode.C, Enum.KeyCode.V }
-PX.skillIdx = 0
-
-function PX.doSkill(kind)
-    local c = PX.char()
-    if not c then return end
-    PX.equipTool(kind)
-    local keys = {}
-    for ch in tostring(F.SkillKeys or "ZXCV"):upper():gmatch("[ZXCVF]") do
-        keys[#keys + 1] = Enum.KeyCode[ch]
+    if not PX.boundOK then
+        safe(function() RS.Heartbeat:Connect(function(dt) if not F.Stop then safe(PX.stepMove, dt) end end) end)
     end
-    if #keys == 0 then return end
-    PX.skillIdx = PX.skillIdx % #keys + 1
-    PX.pressKey(keys[PX.skillIdx])
+    safe(function()
+        RS.Stepped:Connect(function()
+            if F.Stop then return end
+            local need = F.NoClip or PX.Move.target ~= nil or PX.Hold.part ~= nil or F.Fly or PX.safeSkyActive
+            if need then PX.applyNoClip() elseif PX.noclipActive then PX.restoreNoClip() end
+        end)
+    end)
 end
 
--- ten quai muc tieu theo che do farm
+--====================== FARM LOGIC & MAIN LOOP ======================
+PX.questTick = 0
+
 function PX.farmWant()
     local m = F.FarmMode
-    if m == "Name" or m == "Mastery" then return F.MobName or "" end
+    if m == "Name" or m == "Mastery" then return (F.MobName ~= "" and F.MobName) or F.SelectedMob or "" end
     if m == "Quest" then
         local q = PX.questMobFromUI()
         if q then return q end
@@ -3912,8 +4108,6 @@ function PX.farmWant()
     return ""
 end
 
--- het quest -> bay ve NPC (neu da biet vi tri) roi nhan lai
-PX.questTick = 0
 function PX.handleQuest(r)
     if PX.hasQuest() then return false end
     if os.clock() - PX.questTick < 3 then return false end
@@ -3922,18 +4116,72 @@ function PX.handleQuest(r)
     if npcPos and (npcPos - r.Position).Magnitude > 25 then
         PX.clearHold()
         if not PX.Move.target then PX.moveTo(npcPos, F.FlySpeed) end
-        PX.setAction("Het quest - bay ve NPC quest")
+        PX.setAction("Bay ve NPC Quest")
         return true
     end
     PX.questTick = os.clock()
     if PX.Move.target then PX.stopMove() end
     PX.startQuest()
-    return false -- nhan xong (hoac loi) van farm tiep
+    return false
 end
 
 function PX.farmStep(r)
-    -- tu nhan quest (che do Quest / Level)
-    if F.Quest and (F.FarmMode == "Quest" or F.FarmMode == "Level") then
+    local m = F.FarmMode
+    if m == "Bones" then
+        local part, model = PX.nearestMobAny(4000, PX.BONE_MOBS)
+        if not part then
+            PX.clearHold()
+            if not PX.Move.target then PX.moveTo(Vector3.new(-9500, 145, 5780), F.FlySpeed, nil, 25) end
+            PX.setAction("Bones -> Haunted Castle")
+            return
+        end
+        if (part.Position - r.Position).Magnitude > (F.Height or 12) + 25 then
+            PX.clearHold()
+            if not PX.Move.target then PX.moveTo(part.Position, F.FlySpeed, nil, F.Height) end
+            PX.setAction("Bones -> " .. model.Name)
+            return
+        end
+        if PX.Move.target then PX.stopMove() end
+        PX.Hold.part, PX.Hold.model = part, model
+        if F.BringMob then PX.bringMobs(model) end
+        PX.setAction("Farm Bones: " .. model.Name)
+        PX.doAttack(F.Weapon)
+        if F.Skill then PX.doSkill(F.Weapon) end
+        return
+    end
+
+    if m == "Katakuri" then
+        local boss = PX.nearestMobAny(4000, { "Cake Prince", "Dough King", "Katakuri" })
+        local part, model
+        if boss then
+            part = boss
+            model = boss.Parent
+        else
+            part, model = PX.nearestMobAny(4000, PX.CAKE_MOBS)
+        end
+        if not part then
+            PX.clearHold()
+            if F.AutoCakeDim then PX.invoke("CakePrinceSpawner") end
+            if not PX.Move.target then PX.moveTo(Vector3.new(-2037, 65, -12550), F.FlySpeed, nil, 25) end
+            PX.setAction("Katakuri -> Cake Loaf")
+            return
+        end
+        if (part.Position - r.Position).Magnitude > (F.Height or 12) + 25 then
+            PX.clearHold()
+            if not PX.Move.target then PX.moveTo(part.Position, F.FlySpeed, nil, F.Height) end
+            PX.setAction("Katakuri -> " .. model.Name)
+            return
+        end
+        if PX.Move.target then PX.stopMove() end
+        PX.Hold.part, PX.Hold.model = part, model
+        if F.BringMob and not boss then PX.bringMobs(model) end
+        PX.setAction("Farm Katakuri: " .. model.Name)
+        PX.doAttack(F.Weapon)
+        if F.Skill then PX.doSkill(F.Weapon) end
+        return
+    end
+
+    if F.Quest and (m == "Quest" or m == "Level") then
         if PX.handleQuest(r) then return end
     end
 
@@ -3948,22 +4196,19 @@ function PX.farmStep(r)
         local sp = PX.spawnPointFor(want) or (cq and PX.spawnPointFor(cq[2]))
         if sp and not PX.Move.target then
             PX.moveTo(sp.Position, F.FlySpeed, nil, F.Height)
-            PX.setAction("Bay toi bai quai: " .. want)
-        elseif not sp then
-            PX.setAction("Khong thay quai" .. (want ~= "" and (": " .. want) or " trong tam"))
+            PX.setAction("Toi bai: " .. want)
         end
         return
     end
 
-    local dist = (part.Position - r.Position).Magnitude
-    if dist > F.Height + 25 then
+    if (part.Position - r.Position).Magnitude > (F.Height or 12) + 25 then
         PX.clearHold()
         if not PX.Move.target then
             PX.moveTo(part.Position, F.FlySpeed, function()
                 local p2 = PX.nearestMob(rng, want)
                 return p2 and p2.Position or nil
             end, F.Height)
-            PX.setAction("Bay toi " .. model.Name .. " - con " .. math.floor(dist) .. " studs")
+            PX.setAction("Bay toi " .. model.Name)
         end
         return
     end
@@ -3972,470 +4217,361 @@ function PX.farmStep(r)
     PX.Hold.part, PX.Hold.model = part, model
     if F.BringMob then PX.bringMobs(model) end
 
-    if F.FarmMode == "Mastery" then
+    if m == "Mastery" then
         local mh = model:FindFirstChildOfClass("Humanoid")
         local pct = (mh and mh.MaxHealth > 0) and (mh.Health / mh.MaxHealth * 100) or 100
         if pct <= F.MasteryHP then
-            PX.setAction("Mastery - xa skill " .. F.MasteryWeapon .. " (" .. math.floor(pct) .. "%)")
+            PX.setAction("Mastery Skill (" .. math.floor(pct) .. "%)")
             PX.doSkill(F.MasteryWeapon)
         else
-            PX.setAction("Mastery - danh M1 (" .. math.floor(pct) .. "%)")
+            PX.setAction("Mastery M1 (" .. math.floor(pct) .. "%)")
             PX.doAttack(F.Weapon)
         end
     else
-        PX.setAction("Dang danh " .. model.Name)
+        PX.setAction("Farm: " .. model.Name)
         PX.doAttack(F.Weapon)
         if F.Skill then PX.doSkill(F.Weapon) end
     end
 end
 
---====================== MAIN LOOP ======================
-task.spawn(function()
-    local statTick = 0
-    local statusTick = 0
-    local busoTick = 0
-    local lastLvl = nil
-    local fruitNoti = {}
+function PX.updateStatusUI(r, lastLvl)
+    local elapsed = os.clock() - PX.SessionStart
+    local eh, em, es = math.floor(elapsed / 3600), math.floor((elapsed % 3600) / 60), math.floor(elapsed % 60)
+    local lvl, beli, frag, race = PX.statValue("Level"), PX.statValue("Beli"), PX.statValue("Fragments"), PX.statValue("Race")
+    if F.HookLevel and tonumber(lvl) and tonumber(lastLvl) and tonumber(lvl) > tonumber(lastLvl) then
+        PX.hook("Level Up: " .. tostring(lastLvl) .. " -> " .. tostring(lvl))
+    end
+    local moon = safe(function()
+        local id = Lighting and Lighting:FindFirstChild("Sky") and Lighting.Sky.MoonTextureId or ""
+        if tostring(id):find("9709149431") then return "Full Moon! ✅" end
+        if tostring(id):find("9709149052") then return "7/8 Moon" end
+        return "Normal"
+    end) or "Normal"
+    local hasMir = PX.findSpecialIsland("mirage") ~= nil
+    local hasKit = PX.findSpecialIsland("kitsune") ~= nil
+    local hasPre = PX.findSpecialIsland("prehistoric") ~= nil
+    local hasFro = PX.findSpecialIsland("frozen") ~= nil
+    local bossN = #PX.listBossNames() - 1
+    local fruitN = #PX.findFruits()
+    if PX.stTimeLbl then PX.stTimeLbl.Text = string.format("Session: %dh %dm %ds | Sea %d", eh, em, es, PX.getSea()) end
+    if PX.stAccountLbl then PX.stAccountLbl.Text = string.format("Lv.%s | Beli: %s | Frag: %s | %s", tostring(lvl), tostring(beli), tostring(frag), tostring(race)) end
+    if PX.stMoonLbl then PX.stMoonLbl.Text = "Moon Phase: " .. tostring(moon) end
+    if PX.stMirageLbl then PX.stMirageLbl.Text = "Mirage Island: " .. (hasMir and "✅" or "❌") end
+    if PX.stKitLbl then PX.stKitLbl.Text = "Kitsune Island: " .. (hasKit and "✅" or "❌") end
+    if PX.stPreLbl then PX.stPreLbl.Text = "Prehistoric Island: " .. (hasPre and "✅" or "❌") end
+    if PX.stFrozenLbl then PX.stFrozenLbl.Text = "Frozen Dimension: " .. (hasFro and "✅" or "❌") end
+    if PX.stBossLbl then PX.stBossLbl.Text = "Active Bosses: " .. (bossN > 0 and (bossN .. " ✅") or "❌") end
+    if PX.stFruitLbl then PX.stFruitLbl.Text = "Dropped Fruit: " .. (fruitN > 0 and (fruitN .. " ✅") or "❌") end
+    if PX.stMetaLbl then
+        PX.stMetaLbl.Text = string.format("Ping: %dms | Players: %d", PX.pingValue(), Players and #Players:GetPlayers() or 0)
+    end
+    PX.updateGachaLabel()
+    return lvl
+end
 
+-- Main loop (optimized ticks)
+task.spawn(function()
+    local tickN, lastLvl, notifiedMirage = 0, nil, false
+    local busoT, kenT, raceT, boneT, storeT, raidT = 0, 0, 0, 0, 0, 0
     while not F.Stop do
-        local ok = pcall(function()
-            -- speed / jump giu nguyen sau respawn
+        pcall(function()
+            tickN = tickN + 1
+            local r = PX.hrp()
             local h = PX.hum()
             if h then
                 if F.SpeedOn and math.abs(h.WalkSpeed - F.Speed) > 0.5 then h.WalkSpeed = F.Speed end
-                if F.JumpOn and math.abs(h.JumpPower - F.Jump) > 0.5 then
-                    safe(function() h.JumpPower = F.Jump; h.UseJumpPower = true end)
+                if F.JumpOn and math.abs(h.JumpPower - F.Jump) > 0.5 then safe(function() h.JumpPower = F.Jump; h.UseJumpPower = true end) end
+            end
+            PX.applyBoatSpeed()
+
+            local now = os.clock()
+            -- Auto Buso / Ken / Race V3 / V4
+            if F.Buso and now - busoT > 1.8 then
+                busoT = now
+                local c = PX.char(); if c and not c:FindFirstChild("HasBuso") then PX.invoke("Buso") end
+            end
+            if F.AutoKen and now - kenT > 2.5 then
+                kenT = now
+                local rf = PX.netRemote("IsObservationActive")
+                if not rf then PX.invoke("Ken", true) end
+            end
+            if (F.AutoV3 or F.AutoV4) and now - raceT > 3 then
+                raceT = now
+                if F.AutoV3 then
+                    local re = RServ and RServ:FindFirstChild("Remotes") and RServ.Remotes:FindFirstChild("CommE")
+                    if re then safe(function() re:FireServer("ActivateAbility") end) end
+                end
+                if F.AutoV4 then
+                    local v4 = PX.netRemote("ActivateRaceV4")
+                    if v4 then safe(function() v4:FireServer() end) end
                 end
             end
 
-            -- noclip da duoc giu lien tuc trong RS.Stepped khi bay/farm/bat NoClip
-
-            local r = PX.hrp()
-
-            -- AUTO BUSO (1.5s / lan)
-            if F.Buso and os.clock() - busoTick > 1.5 then
-                busoTick = os.clock()
-                local c = PX.char()
-                if c and not c:FindFirstChild("HasBuso") then PX.invoke("Buso") end
+            -- Auto Stat / Bone / StoreFruit / Gacha
+            if F.StatAuto and tickN % 5 == 0 then PX.invoke("AddPoint", F.StatPriority or "Melee", 1) end
+            if F.AutoBone and now - boneT > 2 then boneT = now; PX.invoke("Bones", "Buy", 1, 1) end
+            if F.AutoStoreFruit and now - storeT > 3 then storeT = now; PX.autoStoreFruits() end
+            if F.AutoGacha and (F.GachaReadyUnix or 0) <= os.time() and tickN % 50 == 0 then task.spawn(PX.rollGacha) end
+            if F.SpamJoin and tostring(F.InputJobId or "") ~= "" and tickN % 15 == 0 then
+                safe(function() TP:TeleportToPlaceInstance(game.PlaceId, F.InputJobId:gsub("%s+", ""), plr) end)
             end
 
-            -- UU TIEN: ne HP thap > boss > fruit > farm > chest
-            local dodging = F.SeaDodge and r and PX.hpPercent() < F.SeaHP and PX.findSeaBeast() ~= nil
+            -- Safe Sky Escape on Low HP
+            local hpPct = PX.hpPercent()
+            if F.SafeSky and r and hpPct <= (F.SafeSkyHP or 30) and (F.Farm or F.BossAuto or F.RaidKill) then
+                PX.safeSkyActive = true
+                PX.clearHold()
+                PX.setAction("Safe Sky (" .. math.floor(hpPct) .. "% HP)")
+                return
+            elseif PX.safeSkyActive and hpPct >= math.min(90, (F.SafeSkyHP or 30) + 35) then
+                PX.safeSkyActive = false
+            end
+
+            -- Priorities: Dodge > Boss > Fruit > Farm > Chest > Raid > Sea > PvP
+            local dodging = F.SeaDodge and r and hpPct < F.SeaHP and PX.findSeaBeast() ~= nil
             local bossHere = F.BossAuto and r and PX.findBoss(F.BossRange) ~= nil
-            local fruitHere = false
-            if F.Fruit and r then
-                local f0 = PX.findFruits()[1]
-                fruitHere = f0 ~= nil and (f0.pos - r.Position).Magnitude < F.FruitRange
-            end
+            local fruitHere = F.Fruit and r and (PX.findFruits()[1] ~= nil) and ((PX.findFruits()[1].pos - r.Position).Magnitude < F.FruitRange)
             local busy = dodging or bossHere or fruitHere
             if busy and PX.Hold.part then PX.clearHold() end
 
-            -- FARM
-            if F.Farm and r and not busy then
-                PX.farmStep(r)
-                busy = true
-            elseif F.Attack then
-                PX.setAction("Auto attack")
-                PX.doAttack()
-                if F.Skill then PX.doSkill() end
-            elseif F.Skill then
-                PX.doSkill()
-                PX.setAction("Farm skill")
-            end
-
-            -- CHEST
-            if F.Chest and r and not busy then
-                local list = PX.findChests()
-                local target = nil
-                for _, c in ipairs(list) do
-                    if not PX.isBlacklisted(c.pos) then
-                        target = c
-                        break
-                    end
-                end
-                if target then
-                    busy = true
-                    local dist = (target.pos - r.Position).Magnitude
-                    if dist > 12 then
-                        if not PX.Move.target then
-                            PX.moveTo(target.pos, F.FlySpeed, nil, 0)
-                            PX.setAction("Bay toi chest - con " .. tostring(math.floor(dist)) .. " studs")
-                        end
-                    else
-                        if PX.Move.target then PX.stopMove() end
-                        PX.setAction("Dang nhat chest")
-                        PX.openChest(target)
-                        task.wait(math.max(0.15, F.ChestDelay * 0.05))
-                    end
-                else
-                    PX.setAction("Khong con chest (dang cho respawn)")
-                end
-            end
-
-            -- FRUIT
-            if F.Fruit and r and not dodging and not bossHere then
-                local f = nil
-                for _, item in ipairs(PX.findFruits()) do
-                    if (item.pos - r.Position).Magnitude < F.FruitRange and not PX.isBlacklisted(item.pos) then
-                        f = item
-                        break
-                    end
-                end
-                if f then
-                    if (f.pos - r.Position).Magnitude > 8 then
-                        if not PX.Move.target then
-                            PX.moveTo(f.pos, F.FlySpeed, nil, 0)
-                            PX.setAction("Bay toi fruit: " .. f.name)
-                        end
-                    else
-                        if PX.Move.target then PX.stopMove() end
-                        safe(function() r.CFrame = CFrame.new(f.pos) end)
-                        if F.HookFruit and not fruitNoti[f.name] then
-                            fruitNoti[f.name] = true
-                            PX.hook("Nhat duoc Devil Fruit: " .. tostring(f.name))
-                        end
-                    end
-                end
-            end
-
-            -- QUEST: da chuyen vao farmStep (tu nhan lai khi het quest)
-
-            -- STAT (throttle 1s/lan)
-            statTick = statTick + 1
-            if F.StatAuto and statTick % 5 == 0 then
-                PX.invoke("AddPoint", PX.STATS[PX.statIdx], 1)
-            end
-
-            -- RAID KILL
-            if F.RaidKill and r and not busy then
-                local t = PX.nearestMob(F.Range)
-                if t then
-                    busy = true
-                    local dist = (t.Position - r.Position).Magnitude
-                    if dist > F.AttackDist then
-                        if not PX.Move.target then
-                            PX.moveTo(t.Position, F.FlySpeed, nil, F.Height)
-                            PX.setAction("Raid - bay toi quai con " .. tostring(math.floor(dist)))
-                        end
-                    else
-                        if PX.Move.target then PX.stopMove() end
-                        PX.setAction("Raid - dang danh quai")
-                        PX.doAttack()
-                        if F.Skill then PX.doSkill() end
-                    end
-                end
-            end
-
-            -- SEA BEAST
-            if F.SeaKill and r and not busy then
-                local b = PX.findSeaBeast()
-                if b then
-                    busy = true
-                    local dist = (b.Position - r.Position).Magnitude
-                    if dist > F.AttackDist then
-                        if not PX.Move.target and not PX.isBlacklisted(b.Position) then
-                            PX.moveTo(b.Position, F.FlySpeed, nil, F.Height)
-                            PX.setAction("Bay toi Sea Beast con " .. tostring(math.floor(dist)))
-                        end
-                    else
-                        if PX.Move.target then PX.stopMove() end
-                        PX.setAction("Dang danh Sea Beast")
-                        PX.doAttack()
-                        if F.Skill then PX.doSkill() end
-                    end
-                end
-            end
-
-            -- SEA DODGE (HP thap -> bay ra xa bang toc do an toan)
             if dodging then
                 local b = PX.findSeaBeast()
                 if b and not PX.Move.target then
                     local dir = (r.Position - b.Position)
-                    if dir.Magnitude < 1 then dir = Vector3.new(0, 1, 0) end
-                    local away = r.Position + dir.Unit * 140
-                    PX.moveTo(away, F.FlySpeed, nil, 15)
-                    PX.setAction("HP thap - dang ne!")
+                    PX.moveTo(r.Position + (dir.Magnitude < 1 and Vector3.new(0, 1, 0) or dir.Unit) * 160, F.FlySpeed, nil, 25)
+                    PX.setAction("Sea Dodge!")
                 end
-            end
-
-            -- PVP
-            if F.PvPAuto and r and not busy then
-                local p, pd = PX.nearestPlayer(F.PvPRange)
-                if p then
-                    if F.PvPBehind and pd > 12 then
-                        local pos = PX.behindPlayer(p)
-                        if pos and not PX.Move.target then
-                            PX.moveTo(pos, F.FlySpeed)
-                            PX.setAction("TP sau lung player")
-                        end
-                    elseif pd > F.AttackDist then
-                        if not PX.Move.target then
-                            PX.moveTo(p.Position, F.FlySpeed)
-                            PX.setAction("Bay toi player con " .. tostring(math.floor(pd)))
-                        end
-                    else
-                        if PX.Move.target then PX.stopMove() end
-                        PX.setAction("Dang danh player")
-                        PX.doAttack()
-                        if F.Skill then PX.doSkill() end
-                    end
-                else
-                    PX.setAction("Khong co player trong tam")
-                end
-            end
-
-            -- BOSS
-            if F.BossAuto and r and not dodging then
+            elseif bossHere then
                 local b, bd = PX.findBoss(F.BossRange)
                 if b then
-                    local dist = (b.Position - r.Position).Magnitude
-                    if dist > F.AttackDist then
-                        if not PX.Move.target and not PX.isBlacklisted(b.Position) then
-                            PX.moveTo(b.Position, F.FlySpeed, function()
-                                local b2 = PX.findBoss(F.BossRange)
-                                return b2 and b2.Position or nil
-                            end)
-                            PX.setAction("Bay toi boss - con " .. tostring(math.floor(dist)))
-                        end
+                    if bd > F.AttackDist + 10 then
+                        PX.clearHold()
+                        if not PX.Move.target then PX.moveTo(b.Position, F.FlySpeed, nil, F.Height) end
+                        PX.setAction("Boss -> " .. math.floor(bd) .. "m")
                     else
                         if PX.Move.target then PX.stopMove() end
-                        PX.setAction("Dang danh boss")
-                        PX.doAttack()
-                        if F.Skill then PX.doSkill() end
+                        PX.Hold.part, PX.Hold.model = b, b.Parent
+                        PX.setAction("Fighting Boss")
+                        PX.doAttack(F.Weapon)
+                        if F.Skill then PX.doSkill(F.Weapon) end
                     end
-                else
-                    PX.setAction("Khong thay boss trong tam")
+                end
+            elseif fruitHere then
+                local f = PX.findFruits()[1]
+                if f then
+                    if (f.pos - r.Position).Magnitude > 8 then
+                        if not PX.Move.target then PX.moveTo(f.pos, F.FlySpeed, nil, 0) end
+                        PX.setAction("Fruit -> " .. f.name)
+                    else
+                        if PX.Move.target then PX.stopMove() end
+                        safe(function() r.CFrame = CFrame.new(f.pos) end)
+                        if F.HookFruit then PX.hook("Collected Fruit: " .. tostring(f.name)) end
+                    end
+                end
+            elseif F.Farm and r then
+                PX.farmStep(r)
+                busy = true
+            elseif F.Attack then
+                PX.doAttack(F.Weapon)
+                if F.Skill then PX.doSkill(F.Weapon) end
+            elseif F.Skill then
+                PX.doSkill(F.Weapon)
+            end
+
+            -- Chest
+            if F.Chest and r and not busy then
+                local target = nil
+                for _, c in ipairs(PX.findChests()) do
+                    if not PX.isBlacklisted(c.pos) then target = c; break end
+                end
+                if target then
+                    if (target.pos - r.Position).Magnitude > 12 then
+                        if not PX.Move.target then PX.moveTo(target.pos, F.FlySpeed, nil, 0) end
+                        PX.setAction("Chest -> " .. math.floor((target.pos - r.Position).Magnitude) .. "m")
+                    else
+                        if PX.Move.target then PX.stopMove() end
+                        PX.openChest(target)
+                        task.wait(math.max(0.15, (F.ChestDelay or 8) * 0.05))
+                    end
+                elseif F.ChestHop then
+                    PX.setAction("No Chest -> Hopping...")
+                    PX.hopServer()
+                    task.wait(3)
                 end
             end
 
-            -- STATUS & GACHA TIMER (moi ~0.5s)
-            statusTick = statusTick + 1
-            if statusTick % 5 == 0 then
-                PX.updateGachaLabel()
+            -- Raid Auto Start & Kill + Next Island
+            if F.RaidAuto and not PX.inRaid() and now - raidT > 5 then
+                raidT = now; PX.raidStart()
+            end
+            if F.RaidKill and r and not busy and PX.inRaid() then
+                local part, model = PX.nearestMob(2500, "")
+                if part then
+                    if (part.Position - r.Position).Magnitude > (F.Height or 12) + 25 then
+                        PX.clearHold()
+                        if not PX.Move.target then PX.moveTo(part.Position, F.FlySpeed, nil, F.Height) end
+                    else
+                        if PX.Move.target then PX.stopMove() end
+                        PX.Hold.part, PX.Hold.model = part, model
+                        if F.BringMob then PX.bringMobs(model) end
+                        PX.doAttack(F.Weapon)
+                        if F.Skill then PX.doSkill(F.Weapon) end
+                    end
+                else
+                    local ni = PX.nextRaidIslandPos()
+                    if ni and not PX.Move.target then
+                        PX.moveTo(ni, F.FlySpeed, nil, 60)
+                        PX.setAction("Raid -> Next Island")
+                    end
+                end
+            end
+
+            -- Sea Beast & PvP
+            if F.SeaKill and r and not busy then
+                local b, bd = PX.findSeaBeast()
+                if b then
+                    if bd > F.AttackDist + 15 then
+                        if not PX.Move.target then PX.moveTo(b.Position, F.FlySpeed, nil, F.Height + 10) end
+                    else
+                        if PX.Move.target then PX.stopMove() end
+                        PX.doAttack(F.Weapon)
+                        if F.Skill then PX.doSkill(F.Weapon) end
+                    end
+                end
+            end
+            if F.PvPAuto and r and not busy then
+                local p, pd = PX.findPvPTarget(F.PvPRange)
+                if p then
+                    if F.PvPBehind and pd > 10 then
+                        local bp = PX.behindPlayer(p)
+                        if bp and not PX.Move.target then PX.moveTo(bp, F.FlySpeed, nil, 0) end
+                    elseif pd > F.AttackDist then
+                        if not PX.Move.target then PX.moveTo(p.Position, F.FlySpeed, nil, 0) end
+                    else
+                        if PX.Move.target then PX.stopMove() end
+                        PX.doAttack(F.Weapon)
+                        if F.Skill then PX.doSkill(F.Weapon) end
+                    end
+                end
+            end
+
+            -- Status, Mirage webhook & Gacha ready toast
+            if tickN % 6 == 0 then
+                lastLvl = PX.updateStatusUI(r, lastLvl)
                 if F.GachaNotify and (F.GachaReadyUnix or 0) > 0 and os.time() >= F.GachaReadyUnix and not PX.gachaNotified then
                     PX.gachaNotified = true
                     F.GachaReadyUnix = 0
                     PX.updateGachaLabel()
-                    PX.toast(F.Lang == "en" and "Blox Fruit Gacha is READY!" or "Den gio Random Fruit roi!", "ok")
+                    PX.toast(F.Lang == "en" and "Gacha is READY!" or "Den gio Random Fruit roi!", "ok")
                     if F.HookFruit then PX.hook("Blox Fruit Gacha is READY!") end
                 end
-                local lvl  = PX.statValue("Level")
-                if F.HookLevel and lvl and lastLvl and tonumber(lvl) and tonumber(lastLvl)
-                   and tonumber(lvl) > tonumber(lastLvl) then
-                    PX.hook("Len level: " .. tostring(lastLvl) .. " -> " .. tostring(lvl))
+                if F.HookEvent then
+                    local hasMir = PX.findSpecialIsland("mirage") ~= nil
+                    if hasMir and not notifiedMirage then
+                        notifiedMirage = true
+                        PX.hook("Mirage Island spawned in server!")
+                    elseif not hasMir then
+                        notifiedMirage = false
+                    end
                 end
-                if lvl then lastLvl = lvl end
-                local beli = PX.statValue("Beli")
-                local frag = PX.statValue("Fragments")
-                local pg2  = PX.pingValue()
-                local cnt  = #Players:GetPlayers()
-                local jid  = tostring(game.JobId)
-                if #jid > 10 then jid = jid:sub(1, 10) .. "..." end
-                local pos  = "?"
-                if r then
-                    pos = string.format("%.0f, %.0f, %.0f", r.Position.X, r.Position.Y, r.Position.Z)
-                end
-                PX.statusLbl.Text = string.format(
-                    "Level      : %s\nBeli       : %s\nFragments  : %s\nPing       : %s ms\nPlayers    : %s\nJobID      : %s\nVi tri     : %s\nTrang thai : %s",
-                    tostring(lvl), tostring(beli), tostring(frag), tostring(pg2),
-                    tostring(cnt), jid, pos, tostring(F.Action)
-                )
             end
 
-            -- ESP: ticker, moi module co interval rieng
             PX.tickESP()
         end)
-
-        task.wait(F.Farm and 0.1 or 0.2)
+        task.wait(F.Farm and 0.1 or 0.18)
     end
 end)
 
 --====================== ANTI AFK ======================
-safe(function()
-    plr.Idled:Connect(function()
-        if F.AntiAFK and VU then
-            VU:CaptureController()
-            VU:ClickButton2(Vector2.new())
-        end
+if plr then
+    safe(function()
+        plr.Idled:Connect(function()
+            if F.AntiAFK and VU then
+                VU:CaptureController()
+                VU:ClickButton2(Vector2.new())
+            end
+        end)
     end)
-end)
+end
 
---====================== STARTUP PULSE INTRO ======================
+--====================== SNAPPY STARTUP REVEAL ======================
 function PX.playIntro()
-    local overlay = PX.mk("Frame", {
-        BackgroundColor3 = Color3.fromRGB(6, 8, 14),
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 1, 0),
+    local card = PX.mk("Frame", {
+        BackgroundColor3 = THEME.Panel,
+        BackgroundTransparency = 0.08,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0, 240, 0, 96),
         BorderSizePixel = 0,
         ZIndex = 50,
     }, sg)
-
-    PX.introOverlay = overlay
-
-    local function spawnRing(col, delayT, maxSz, dur)
-        task.delay(delayT or 0, function()
-            if not overlay or not overlay.Parent then return end
-            local ring = PX.mk("Frame", {
-                BackgroundTransparency = 1,
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(0.5, 0, 0.5, 0),
-                Size = UDim2.new(0, 36, 0, 36),
-                ZIndex = 51,
-            }, overlay)
-            PX.corner(ring, 999)
-            local st = PX.mk("UIStroke", { Color = col, Thickness = 2.6, Transparency = 0 }, ring)
-            PX.tw(ring, dur or 0.9, { Size = UDim2.new(0, maxSz or 300, 0, maxSz or 300) }, Enum.EasingStyle.Expo)
-            PX.tw(st, dur or 0.9, { Transparency = 1, Thickness = 0.5 }, Enum.EasingStyle.Quad)
-            task.delay((dur or 0.9) + 0.05, function() safe(function() ring:Destroy() end) end)
-        end)
-    end
-
-    local card = PX.mk("Frame", {
-        BackgroundColor3 = BG,
-        BackgroundTransparency = 0.05,
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0.5, 0, 0.5, 0),
-        Size = UDim2.new(0, 270, 0, 138),
-        BorderSizePixel = 0,
-        ZIndex = 52,
-    }, overlay)
-    PX.corner(card, 14)
-    local cScale = PX.mk("UIScale", { Scale = 0.6 }, card)
-    local cStroke = PX.mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.8, Transparency = 0.1 }, card)
-    PX.pulseGrad(cStroke, 30)
-
-    local badge = PX.mk("Frame", {
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0, 14),
-        Size = UDim2.new(0, 42, 0, 42),
-        BorderSizePixel = 0,
-        ZIndex = 53,
-    }, card)
-    PX.corner(badge, 12)
-    PX.pulseGrad(badge, 45)
+    PX.introOverlay = card
+    PX.corner(card, 10)
+    PX.mk("UIStroke", { Color = THEME.Accent, Thickness = 1.4, Transparency = 0.2 }, card)
+    local sc = PX.mk("UIScale", { Scale = 0.8 }, card)
     PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 1, 0),
+        Position = UDim2.new(0, 0, 0, 18),
+        Size = UDim2.new(1, 0, 0, 26),
         Font = Enum.Font.GothamBlack,
-        Text = "PX",
-        TextColor3 = BG,
+        Text = "PULSEX HUB",
+        TextColor3 = THEME.Text,
         TextSize = 18,
-        ZIndex = 54,
-    }, badge)
-
-    local title = PX.mk("TextLabel", {
-        BackgroundTransparency = 1,
-        Position = UDim2.new(0, 0, 0, 62),
-        Size = UDim2.new(1, 0, 0, 24),
-        Font = Enum.Font.GothamBlack,
-        Text = "P U L S E  X",
-        TextColor3 = TXT,
-        TextTransparency = 1,
-        TextSize = 18,
-        ZIndex = 53,
+        ZIndex = 51,
     }, card)
-
-    local sub = PX.mk("TextLabel", {
+    PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 0, 0, 86),
+        Position = UDim2.new(0, 0, 0, 44),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "BLOX FRUITS  •  v4.7",
-        TextColor3 = ACCENT,
-        TextTransparency = 1,
+        Text = "Blox Fruits  •  v5.0",
+        TextColor3 = THEME.Accent,
         TextSize = 10,
-        ZIndex = 53,
+        ZIndex = 51,
     }, card)
-
-    local bootLbl = PX.mk("TextLabel", {
-        BackgroundTransparency = 1,
-        Position = UDim2.new(0, 0, 0, 121),
-        Size = UDim2.new(1, 0, 0, 14),
-        Font = Enum.Font.Code,
-        Text = F.Lang == "en" and "Initializing PulseX Core..." or "Dang khoi tao loi PulseX...",
-        TextColor3 = MUTED,
-        TextTransparency = 1,
-        TextSize = 9,
-        ZIndex = 53,
-    }, card)
-
     local barBg = PX.mk("Frame", {
-        BackgroundColor3 = BG3,
+        BackgroundColor3 = THEME.Input,
         AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0, 108),
-        Size = UDim2.new(0, 210, 0, 6),
+        Position = UDim2.new(0.5, 0, 0, 70),
+        Size = UDim2.new(0, 180, 0, 5),
         BorderSizePixel = 0,
-        ZIndex = 53,
+        ZIndex = 51,
     }, card)
     PX.corner(barBg, 3)
-
     local barFill = PX.mk("Frame", {
-        BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundColor3 = THEME.Accent,
         Size = UDim2.new(0, 0, 1, 0),
         BorderSizePixel = 0,
-        ZIndex = 54,
+        ZIndex = 52,
     }, barBg)
     PX.corner(barFill, 3)
-    PX.pulseGrad(barFill, 0)
-
-    -- Chay chuoi hieu ung PulseX (~1.7s)
-    PX.tw(overlay, 0.25, { BackgroundTransparency = 0.42 })
-    PX.tw(cScale, 0.42, { Scale = 1 }, Enum.EasingStyle.Back)
-    spawnRing(ACCENT, 0.04, 340, 0.95)
-    spawnRing(ACCENT2, 0.20, 290, 0.9)
-    spawnRing(ACCENT, 0.38, 240, 0.85)
+    PX.tw(sc, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+    PX.tw(barFill, 0.65, { Size = UDim2.new(1, 0, 1, 0) }, Enum.EasingStyle.Quint)
+    task.wait(0.75)
+    PX.tw(sc, 0.18, { Scale = 1.08 })
+    PX.tw(card, 0.18, { BackgroundTransparency = 1 })
     task.wait(0.18)
-    PX.tw(title, 0.32, { TextTransparency = 0 })
-    PX.tw(sub, 0.36, { TextTransparency = 0 })
-    PX.tw(bootLbl, 0.3, { TextTransparency = 0 })
-    PX.tw(barFill, 0.55, { Size = UDim2.new(0.55, 0, 1, 0) }, Enum.EasingStyle.Quad)
-    task.wait(0.52)
-    bootLbl.Text = F.Lang == "en" and "Loading Modules (VI / EN)..." or "Dang nap Module (VI / EN)..."
-    PX.tw(barFill, 0.5, { Size = UDim2.new(1, 0, 1, 0) }, Enum.EasingStyle.Quint)
-    task.wait(0.52)
-    bootLbl.Text = F.Lang == "en" and "System Online!" or "San sang hoat dong!"
-    bootLbl.TextColor3 = Color3.fromRGB(52, 232, 158)
-    task.wait(0.18)
-
-    -- Song xung kich cuoi -> mo cua so chinh
-    spawnRing(ACCENT, 0, 440, 0.65)
-    PX.tw(cScale, 0.26, { Scale = 1.12 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-    PX.tw(card, 0.24, { BackgroundTransparency = 1 })
-    PX.tw(title, 0.2, { TextTransparency = 1 })
-    PX.tw(sub, 0.2, { TextTransparency = 1 })
-    PX.tw(bootLbl, 0.2, { TextTransparency = 1 })
-    PX.tw(cStroke, 0.2, { Transparency = 1 })
-    PX.tw(overlay, 0.32, { BackgroundTransparency = 1 })
-    task.wait(0.24)
+    safe(function() card:Destroy() end)
+    PX.introOverlay = nil
     PX.setVisible(true)
-    task.wait(0.3)
-    safe(function() overlay:Destroy() end)
 end
 
 --====================== START ======================
-PX.setAction("PulseX v4.7")
+PX.setAction("PulseX v5.0")
 task.spawn(function()
     safe(PX.playIntro)
-    safe(function()
-        if PX.introOverlay then
-            PX.introOverlay:Destroy()
-            PX.introOverlay = nil
-        end
-    end)
+    safe(function() if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end end)
     if not PX.uiVisible and not PX.FloatBtn.Visible then
-        safe(function()
-            PX.uiVisible = true
-            PX.FloatBtn.Visible = false
-            PX.Main.Visible = true
-            PX.fit()
-            PX.scr.Scale = PX.baseScale
-        end)
+        PX.uiVisible = true
+        PX.FloatBtn.Visible = false
+        PX.Main.Visible = true
+        PX.fit()
+        PX.scr.Scale = PX.baseScale
     end
-    PX.toast(F.Lang == "en" and "PulseX v4.7 - Ready!" or "PulseX v4.7 - San sang!", "ok")
+    PX.toast(F.Lang == "en" and "PulseX Hub v5.0 Ready!" or "PulseX Hub v5.0 San sang!", "ok")
     task.wait(1)
     safe(PX.checkGachaTime, true)
 end)
 safe(function()
-    print("[PulseX] v4.7 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX] v5.0 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
