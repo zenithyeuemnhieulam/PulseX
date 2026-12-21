@@ -1,6 +1,6 @@
 --[[
 =====================================================================
-    PulseX Hub  v5.0   |   Blox Fruits        (21/12/2026)
+    PulseX Hub  v5.2   |   Blox Fruits        (21/12/2026)
     ---------------------------------------------------------------
     - Pure Roblox ScreenGui (No Rayfield / No Drawing / No external lib)
     - Compatible: Velocity, Volcano, Solara, Delta, Fluxus, Arceus X, CodeX, Hydrogen
@@ -55,8 +55,6 @@ local F = {
     AutoStoreFruit = false,
     FruitRange     = 5000,
     AutoGacha      = false,
-    GachaNotify    = true,
-    GachaReadyUnix = 0,
     AutoBone       = false,
     SelectedStyle  = "Dragon Talon",
     -- quest / stat
@@ -64,17 +62,20 @@ local F = {
     StatAuto       = false,
     StatPriority   = "Melee",
     -- moving
-    FlySpeed       = 220,
+    FlySpeed       = 325,
     FlyHeight      = 120,
+    UsePortal      = true,
     TPMode         = "fly",          -- "fly" | "instant"
     Fly            = false,
     SelectedIsland = "",
+    FarmSelectedMob = false,
     -- esp
     ESPPlayer      = false,
     ESPMob         = false,
     ESPChest       = false,
     ESPFruit       = false,
     ESPBoss        = false,
+    ESPSea         = false,
     ESPIsland      = false,
     ESPDist        = true,
     -- misc / perf
@@ -86,18 +87,31 @@ local F = {
     NoFog          = false,
     LowCPU         = false,
     Buso           = true,
-    -- raid
+    -- raid & kill aura
     RaidAuto       = false,
+    RaidAutoBuy    = false,
     RaidKill       = false,
+    RaidKillAura   = true,
     RaidType       = "Normal",       -- "Normal" | "Advanced"
     RaidChip       = "Flame",
+    KillAura       = false,
+    AuraRange      = 450,
     -- sea event
     SeaKill        = false,
     SeaDodge       = false,
     SeaHP          = 30,
-    SeaRange       = 800,
+    SeaRange       = 1200,
+    SeaHeight      = 42,
+    SeaHuntSB      = true,
+    SeaHuntTS      = true,
+    SeaHuntMobs    = true,
+    SeaHuntShip    = true,
+    SeaCycleWeapon = true,
+    SeaReturnBoat  = true,
+    AutoSailSea    = false,
+    SeaZone        = "Zone 6 (Rough Sea)",
     BoatSpeedOn    = false,
-    BoatSpeed      = 300,
+    BoatSpeed      = 320,
     -- pvp
     PvPAuto        = false,
     PvPRange       = 300,
@@ -132,7 +146,7 @@ local function safe(fn, ...)
     return nil
 end
 
-safe(function() print("[PulseX] Booting v5.0...") end)
+safe(function() print("[PulseX] Booting v5.2...") end)
 
 if not safe(function() return game:IsLoaded() end) then
     safe(function() game.Loaded:Wait() end)
@@ -352,10 +366,23 @@ local EN_MAP = {
     -- Controls
     ["Random Fruit (Gacha)"] = "Random Fruit (Gacha)",
     ["Tu dong Random Fruit"] = "Auto Random Fruit",
-    ["Bao khi den gio Random"] = "Notify When Gacha Ready",
-    ["Xem thoi gian Random"] = "Check Gacha Cooldown",
     ["Doi Xuong (Roll Bone)"] = "Roll Bones",
-    ["Tu dong Doi Xuong"] = "Auto Roll Bones",
+    ["Trade nhanh 10 lan Xuong"] = "Roll 10x Bones",
+    ["Tu dong Doi Xuong"] = "Auto Roll Bones (Turbo)",
+    ["Dung cong dich chuyen nhanh"] = "Use Portal Shortcuts",
+    ["Toc do bay (150-360)"] = "Flight Speed (150-360)",
+    ["Auto Farm Quai da chon"] = "Auto Farm Selected Mob",
+    ["San Sea Beast"] = "Hunt Sea Beast",
+    ["San Terrorshark"] = "Hunt Terrorshark",
+    ["San Ca Map & Piranha"] = "Hunt Sharks & Piranha",
+    ["San Thuyen Ma / Hai Tac"] = "Hunt Ghost/Pirate Ships",
+    ["Xoay vong full Vu khi & Skill"] = "Cycle All Weapons & Skills",
+    ["Do cao lo lung tren bien"] = "Hover Height Over Sea",
+    ["Auto lai Thuyen ra vung bien"] = "Auto Sail to Danger Zone",
+    ["Chon Vung Bien"] = "Select Sea Zone",
+    ["Tu quay ve Thuyen khi danh xong"] = "Return to Boat After Kill",
+    ["Bay ve Thuyen cua minh"] = "Fly to My Boat",
+    ["ESP Su kien Bien"] = "ESP Sea Events",
     ["Mua Geppo (Nhay khong)"] = "Buy Air Jump (Geppo)",
     ["Mua Buso Haki"] = "Buy Aura (Buso Haki)",
     ["Mua Soru (Toc bien)"] = "Buy Flash Step (Soru)",
@@ -440,6 +467,12 @@ local EN_MAP = {
     ["Loai Raid"] = "Raid Type",
     ["Mua Chip Raid"] = "Buy Raid Chip",
     ["Auto vao Raid"] = "Auto Start Raid",
+    ["Auto Mua Chip Raid"] = "Auto Buy Raid Chip",
+    ["Auto Di Raid (Co Chip o dau cung vao)"] = "Auto Raid A-Z (Enter From Anywhere)",
+    ["Kill Aura trong Raid"] = "Raid Kill Aura",
+    ["Kill Aura (Quet quai quanh minh)"] = "Kill Aura (Around Player)",
+    ["Ban kinh Kill Aura"] = "Kill Aura Range",
+    ["Vao Raid ngay (Tu moi vi tri)"] = "Enter Raid Now (From Anywhere)",
     ["Auto danh & qua dao Raid"] = "Auto Kill Raid & Next Island",
     ["Bat dau Raid"] = "Start Raid",
     ["Roi khoi Raid"] = "Leave Raid",
@@ -1619,23 +1652,50 @@ function PX.netRemote(name)
     return v
 end
 
--- Fast Attack (hits up to 8 mobs simultaneously)
+-- Fast Attack (hits up to 8 mobs/SeaBeasts simultaneously)
+function PX.isAliveModel(m)
+    if not m or not m.Parent then return false end
+    local h = m:FindFirstChildOfClass("Humanoid")
+    if h then return h.Health > 0 end
+    local hv = m:FindFirstChild("Health")
+    if hv and (hv:IsA("NumberValue") or hv:IsA("IntValue")) then return hv.Value > 0 end
+    return false
+end
+
+function PX.modelHPPercent(m)
+    if not m or not m.Parent then return nil end
+    local h = m:FindFirstChildOfClass("Humanoid")
+    if h and h.MaxHealth > 0 then return math.clamp(math.floor(h.Health / h.MaxHealth * 100), 0, 100) end
+    local hv = m:FindFirstChild("Health")
+    local mhv = m:FindFirstChild("MaxHealth")
+    if hv and mhv and (hv:IsA("NumberValue") or hv:IsA("IntValue")) and mhv.Value > 0 then
+        return math.clamp(math.floor(hv.Value / mhv.Value * 100), 0, 100)
+    end
+    return nil
+end
+
 function PX.fastAttack(range)
     local r = PX.hrp()
-    local folder = PX.enemiesFolder()
-    if not r or not folder then return false end
+    if not r then return false end
     local ra, rh = PX.netRemote("RE/RegisterAttack"), PX.netRemote("RE/RegisterHit")
     if not ra or not rh then return false end
+    local maxR = range or 68
     local hits, main = {}, nil
-    for _, m in ipairs(folder:GetChildren()) do
-        local h = m:FindFirstChildOfClass("Humanoid")
-        local p = m:FindFirstChild("HumanoidRootPart")
-        if h and p and h.Health > 0 and (p.Position - r.Position).Magnitude <= (range or 65) then
-            local part = m:FindFirstChild("Head") or p
-            main = main or part
-            hits[#hits + 1] = { m, part }
-            if #hits >= 8 then break end
+    for _, folder in ipairs({ PX.enemiesFolder(), workspace:FindFirstChild("SeaBeasts") }) do
+        if folder then
+            for _, m in ipairs(folder:GetChildren()) do
+                if m:IsA("Model") and PX.isAliveModel(m) then
+                    local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
+                    if p and (p.Position - r.Position).Magnitude <= maxR then
+                        local part = m:FindFirstChild("Head") or p
+                        main = main or part
+                        hits[#hits + 1] = { m, part }
+                        if #hits >= 8 then break end
+                    end
+                end
+            end
         end
+        if #hits >= 8 then break end
     end
     if not main then return false end
     return safe(function()
@@ -1773,18 +1833,42 @@ end
 
 function PX.listMobNames()
     local seen, out = {}, {}
-    local folder = PX.enemiesFolder()
-    if folder then
-        for _, m in ipairs(folder:GetChildren()) do
-            local nm = m.Name:gsub("%s*%[.-%]", ""):gsub("%s+$", "")
-            if nm ~= "" and not seen[nm] then
-                seen[nm] = true
-                out[#out + 1] = nm
-            end
+    local function add(nm)
+        nm = tostring(nm or ""):gsub("%s*%[.-%]", ""):gsub("^%s*(.-)%s*$", "%1")
+        if nm ~= "" and not seen[nm] then
+            seen[nm] = true
+            out[#out + 1] = nm
         end
     end
+    if PX.questTableForSea then
+        local qt = safe(PX.questTableForSea)
+        if type(qt) == "table" then
+            for _, q in ipairs(qt) do add(q[2]) end
+        end
+    end
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    local es = wo and wo:FindFirstChild("EnemySpawns")
+    if es then
+        for _, s in ipairs(es:GetChildren()) do
+            if s:IsA("BasePart") then add(s.Name) end
+        end
+    end
+    local folder = PX.enemiesFolder()
+    if folder then
+        for _, m in ipairs(folder:GetChildren()) do add(m.Name) end
+    end
     table.sort(out)
-    return (#out > 0) and out or { "No mobs nearby" }
+    return (#out > 0) and out or { "No mobs found" }
+end
+
+function PX.questForMob(mobName)
+    if not mobName or mobName == "" or not PX.questTableForSea then return nil end
+    local qt = safe(PX.questTableForSea)
+    if type(qt) ~= "table" then return nil end
+    for _, q in ipairs(qt) do
+        if PX.nameMatch(q[2], mobName) then return q end
+    end
+    return nil
 end
 
 function PX.spawnPointFor(name)
@@ -2066,23 +2150,73 @@ function PX.findSpecialIsland(namePart)
     return nil, nil
 end
 
---====================== 3-STAGE ZERO-VELOCITY FLIGHT ENGINE ======================
+--====================== FAST FLIGHT + SMART PORTALS (v5.1) ======================
 PX.flyBV        = nil
 PX.origCollide  = {}
 PX.noclipParts  = {}
 PX.noclipChar   = nil
 PX.noclipActive = false
 PX.safeSkyActive = false
+PX.lastPortalT  = 0
+
+PX.PORTALS = {
+    [1] = {
+        Vector3.new(-4607.8, 872.5, -1667.5),   -- Skylands Upper 1
+        Vector3.new(-7894.6, 5547.1, -380.2),   -- Skylands Upper 2
+        Vector3.new(61163.8, 11.7, 1819.7),     -- Underwater City
+        Vector3.new(3864.6, 6.7, -1926.2),      -- Whirlpool Entrance
+    },
+    [2] = {
+        Vector3.new(-286.9, 306.1, 597.7),      -- Swan Mansion
+        Vector3.new(2284.9, 15.1, 905.4),       -- Flamingos / Outside Mansion
+        Vector3.new(923.2, 126.9, 32852.8),     -- Cursed Ship Inside
+        Vector3.new(-6508.5, 89.0, -132.8),     -- Cursed Ship Outside
+    },
+    [3] = {
+        Vector3.new(-5075.5, 314.5, -3150.0),   -- Castle on the Sea
+        Vector3.new(5749.7, 611.9, -276.2),     -- Hydra Island
+        Vector3.new(-12471.1, 374.9, -7551.6),  -- Floating Turtle Mansion
+        Vector3.new(28286.3, 14896.5, 102.6),   -- Temple of Time
+        Vector3.new(-12463.8, 374.9, -7523.7),  -- Turtle Interior
+    },
+}
+
+function PX.tryPortalShortcut(dest)
+    if not F.UsePortal or not dest then return false end
+    local r = PX.hrp()
+    if not r then return false end
+    local now = os.clock()
+    if (now - PX.lastPortalT) < 2.5 then return false end
+    local curDist = (dest - r.Position).Magnitude
+    if curDist < 2200 then return false end
+    local sea = PX.getSea and PX.getSea() or 3
+    local list = PX.PORTALS[sea]
+    if not list then return false end
+    local bestPortal, bestDist = nil, curDist - 1800
+    for _, p in ipairs(list) do
+        local d = (dest - p).Magnitude
+        if d < bestDist then
+            bestPortal = p
+            bestDist = d
+        end
+    end
+    if bestPortal then
+        PX.lastPortalT = now
+        PX.invoke("requestEntrance", bestPortal)
+        return true
+    end
+    return false
+end
 
 PX.Move = {
-    target = nil, speed = 220, t = 0, lastPos = nil,
+    target = nil, speed = 325, t = 0, lastPos = nil,
     stuck = 0, active = false, reT = 0, follow = nil,
     yOffset = 0, streamT = 0, climbed = false,
 }
-PX.Hold = { part = nil, model = nil, anchor = nil, look = Vector3.new(0, 0, -1) }
+PX.Hold = { part = nil, model = nil, anchor = nil, customY = nil, look = Vector3.new(0, 0, -1) }
 
 function PX.clearHold()
-    PX.Hold.part, PX.Hold.model, PX.Hold.anchor = nil, nil, nil
+    PX.Hold.part, PX.Hold.model, PX.Hold.anchor, PX.Hold.customY = nil, nil, nil, nil
 end
 
 function PX.releaseFlightRig()
@@ -2194,14 +2328,17 @@ function PX.moveTo(pos, speed, follow, yOffset)
     PX.Move.target = dest
     PX.Move.follow = follow
     PX.Move.yOffset = oy
-    PX.Move.speed = math.clamp(speed or F.FlySpeed or 220, 100, 300)
+    PX.Move.speed = math.clamp(speed or F.FlySpeed or 325, 150, 360)
     PX.Move.t, PX.Move.stuck, PX.Move.reT, PX.Move.streamT = 0, 0, 0, 0
     PX.Move.lastPos = r.Position
     PX.Move.active = true
     PX.Move.climbed = false
     PX.applyNoClip()
     PX.ensureZeroBV()
-    if (dest - r.Position).Magnitude > 1200 then
+    if (dest - r.Position).Magnitude > 2200 and F.UsePortal then
+        task.spawn(function() PX.tryPortalShortcut(dest) end)
+    end
+    if (dest - r.Position).Magnitude > 1400 then
         task.spawn(function() safe(function() plr:RequestStreamAroundAsync(dest) end) end)
     end
 end
@@ -2245,7 +2382,7 @@ function PX.stepMove(dt)
             end
             bv.Velocity = Vector3.zero
             if dir.Magnitude > 0 then
-                local step = math.clamp(F.FlySpeed or 220, 100, 300) * math.min(dt, 0.033)
+                local step = math.clamp(F.FlySpeed or 325, 150, 360) * math.min(dt, 0.065)
                 local rot = r.CFrame - r.CFrame.Position
                 safe(function() r.CFrame = CFrame.new(r.Position + dir.Unit * step) * rot end)
             end
@@ -2253,16 +2390,20 @@ function PX.stepMove(dt)
         return
     end
 
-    -- Hold smoothly above mob while attacking
+    -- Hold smoothly above mob / boss / raid / sea event while attacking
     if not PX.Move.target then
-        local hh = PX.Hold.model and PX.Hold.model:FindFirstChildOfClass("Humanoid")
-        if (F.Farm or F.BossAuto or F.RaidKill) and PX.Hold.part and PX.Hold.part.Parent and hh and hh.Health > 0 then
+        local activeHold = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill)
+        if activeHold and PX.Hold.part and PX.Hold.part.Parent and PX.isAliveModel(PX.Hold.model) then
             PX.ensureZeroBV()
-            local targetAbove = PX.Hold.part.Position + Vector3.new(0, F.Height or 12, 0)
-            if not PX.Hold.anchor or (targetAbove - PX.Hold.anchor).Magnitude > 45 then
+            local oy = PX.Hold.customY or (F.Height or 12)
+            local targetAbove = PX.Hold.part.Position + Vector3.new(0, oy, 0)
+            if F.SeaKill and PX.Hold.customY then
+                targetAbove = Vector3.new(targetAbove.X, math.max(targetAbove.Y, 34), targetAbove.Z)
+            end
+            if not PX.Hold.anchor or (targetAbove - PX.Hold.anchor).Magnitude > 55 then
                 PX.Hold.anchor = targetAbove
-            elseif (targetAbove - PX.Hold.anchor).Magnitude > 6 then
-                PX.Hold.anchor = PX.Hold.anchor:Lerp(targetAbove, math.min(dt * 6, 1))
+            elseif (targetAbove - PX.Hold.anchor).Magnitude > 5 then
+                PX.Hold.anchor = PX.Hold.anchor:Lerp(targetAbove, math.min(dt * 8, 1))
             end
             local anchor = PX.Hold.anchor
             local diff = anchor - r.Position
@@ -2270,10 +2411,10 @@ function PX.stepMove(dt)
             local lookFlat = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
             if lookFlat.Magnitude > 0.1 then PX.Hold.look = lookFlat.Unit end
             safe(function()
-                if dHold <= 30 then
+                if dHold <= 36 then
                     r.CFrame = CFrame.new(anchor, anchor + PX.Hold.look * 10)
                 else
-                    local step = math.clamp(F.FlySpeed or 220, 100, 300) * math.min(dt, 0.033)
+                    local step = math.clamp(F.FlySpeed or 325, 150, 360) * math.min(dt, 0.065)
                     local np = r.Position + diff.Unit * math.min(step, dHold)
                     r.CFrame = CFrame.new(np, np + PX.Hold.look * 10)
                 end
@@ -2313,30 +2454,17 @@ function PX.stepMove(dt)
     end
 
     local horizDist = Vector3.new(dest.X - curPos.X, 0, dest.Z - curPos.Z).Magnitude
-    local cruiseY = math.max(F.FlyHeight or 120, dest.Y + 10)
+    local cruiseY = math.max(F.FlyHeight or 120, dest.Y + 12)
     local steerTarget = dest
-    if horizDist > 45 then
-        if not PX.Move.climbed then
-            if curPos.Y >= cruiseY - 3 then
-                PX.Move.climbed = true
-            else
-                steerTarget = Vector3.new(curPos.X, cruiseY, curPos.Z)
-            end
-        end
-        if PX.Move.climbed then
-            if curPos.Y < cruiseY - 20 then
-                PX.Move.climbed = false
-                steerTarget = Vector3.new(curPos.X, cruiseY, curPos.Z)
-            else
-                steerTarget = Vector3.new(dest.X, cruiseY, dest.Z)
-            end
-        end
+    -- Short hops (<= 120) or underwater targets fly straight-line; long flights climb diagonally forward
+    if horizDist > 120 and dest.Y >= -30 then
+        steerTarget = Vector3.new(dest.X, cruiseY, dest.Z)
     end
 
     local delta = steerTarget - curPos
     local deltaMag = delta.Magnitude
-    local spd = math.clamp(PX.Move.speed or F.FlySpeed or 220, 100, 300)
-    local step = spd * math.min(dt, 0.033)
+    local spd = math.clamp(PX.Move.speed or F.FlySpeed or 325, 150, 360)
+    local step = spd * math.min(dt, 0.065)
     local nextPos
     if deltaMag < 0.01 then
         nextPos = steerTarget
@@ -2376,82 +2504,100 @@ function PX.stepMove(dt)
     end
 end
 
---====================== TICKER ESP (WITH SPECIAL ISLANDS) ======================
-PX.espMap, PX.espOwner, PX.espLabel = {}, {}, {}
-PX.espNext = { player = 0, mob = 0, chest = 0, fruit = 0, boss = 0, island = 0 }
+--====================== ESP v2 (ADORNEES IN SG, NO 31-HL LIMIT) ======================
+PX.espFolder = PX.mk("Folder", { Name = "PulseX_ESP" }, sg)
+PX.espPool   = {} -- [key] = { bb, lbl, dot, hl, adornee, group, pos }
+PX.espNext   = { player = 0, mob = 0, boss = 0, chest = 0, fruit = 0, sea = 0, island = 0 }
 
-function PX.setHighlight(inst, color)
-    if not inst or not inst.Parent then return end
-    local h = PX.espMap[inst]
-    if h and h.Parent then
-        if h.FillColor ~= color then
-            safe(function() h.FillColor = color; h.OutlineColor = color end)
-        end
-        return
-    end
-    local nh = safe(function()
-        local hl = Instance.new("Highlight")
-        hl.FillColor = color
-        hl.FillTransparency = 0.6
-        hl.OutlineColor = color
-        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        hl.Parent = inst
-        return hl
-    end)
-    if nh then PX.espMap[inst] = nh end
+function PX.dropESP(k)
+    local e = PX.espPool[k]
+    if not e then return end
+    if e.bb then safe(function() e.bb:Destroy() end) end
+    if e.hl then safe(function() e.hl:Destroy() end) end
+    PX.espPool[k] = nil
 end
 
-function PX.setDistLabel(inst, color, txt)
-    if not inst or not inst.Parent then return end
-    local bb = PX.espLabel[inst]
-    if not bb or not bb.Parent then
-        bb = safe(function()
+function PX.clearESP()
+    for k in pairs(PX.espPool) do PX.dropESP(k) end
+    PX.espNext = { player = 0, mob = 0, boss = 0, chest = 0, fruit = 0, sea = 0, island = 0 }
+end
+
+function PX.forceESP()
+    PX.espNext = { player = 0, mob = 0, boss = 0, chest = 0, fruit = 0, sea = 0, island = 0 }
+end
+
+function PX.setESPEntry(key, group, adornee, color, labelTxt, hlModel, posOverride)
+    if not adornee or not adornee.Parent or not PX.espFolder then return end
+    local e = PX.espPool[key]
+    if not e or e.adornee ~= adornee or not e.bb or not e.bb.Parent then
+        PX.dropESP(key)
+        local bb = safe(function()
             local b = Instance.new("BillboardGui")
-            b.Name = "PulseX_Dist"
-            b.Size = UDim2.new(0, 125, 0, 18)
-            b.StudsOffset = Vector3.new(0, 3, 0)
+            b.Name = "PXE"
+            b.Size = UDim2.new(0, 150, 0, 26)
+            b.StudsOffset = Vector3.new(0, 3.2, 0)
             b.AlwaysOnTop = true
-            b.MaxDistance = 12000
-            b.Adornee = inst
-            b.Parent = inst
-            local t = Instance.new("TextLabel")
-            t.BackgroundTransparency = 1
-            t.Size = UDim2.new(1, 0, 1, 0)
-            t.Font = Enum.Font.GothamBold
-            t.TextSize = 11
-            t.TextColor3 = color
-            t.TextStrokeTransparency = 0.35
-            t.Text = ""
-            t.Parent = b
-            return b
+            b.MaxDistance = 25000
+            b.LightInfluence = 0
+            b.Adornee = adornee
+            b.Parent = PX.espFolder
+            local dot = Instance.new("Frame")
+            dot.Size = UDim2.new(0, 7, 0, 7)
+            dot.AnchorPoint = Vector2.new(0.5, 0)
+            dot.Position = UDim2.new(0.5, 0, 0, 1)
+            dot.BackgroundColor3 = color
+            dot.BorderSizePixel = 0
+            dot.Parent = b
+            PX.corner(dot, 4)
+            local ds = Instance.new("UIStroke")
+            ds.Color = Color3.new(0, 0, 0)
+            ds.Thickness = 1
+            ds.Parent = dot
+            local lbl = Instance.new("TextLabel")
+            lbl.BackgroundTransparency = 1
+            lbl.Position = UDim2.new(0, 0, 0, 9)
+            lbl.Size = UDim2.new(1, 0, 0, 16)
+            lbl.Font = Enum.Font.GothamBold
+            lbl.TextSize = 11
+            lbl.TextColor3 = color
+            lbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+            lbl.TextStrokeTransparency = 0.12
+            lbl.Text = ""
+            lbl.Parent = b
+            return { bb = b, lbl = lbl, dot = dot }
         end)
-        if bb then PX.espLabel[inst] = bb end
-    end
-    if bb then
-        local t = bb:FindFirstChildOfClass("TextLabel")
-        if t then t.Text = txt or ""; t.TextColor3 = color end
+        if not bb then return end
+        local hl = nil
+        if hlModel and hlModel:IsA("Model") and hlModel.Parent then
+            hl = safe(function()
+                local h = Instance.new("Highlight")
+                h.Adornee = hlModel
+                h.FillColor = color
+                h.FillTransparency = 0.65
+                h.OutlineColor = color
+                h.OutlineTransparency = 0.1
+                h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                h.Parent = PX.espFolder
+                return h
+            end)
+        end
+        e = { bb = bb.bb, lbl = bb.lbl, dot = bb.dot, hl = hl, adornee = adornee, group = group, label = labelTxt, pos = posOverride }
+        PX.espPool[key] = e
+    else
+        e.label = labelTxt
+        e.pos = posOverride
+        e.lbl.TextColor3 = color
+        e.dot.BackgroundColor3 = color
+        if e.hl then
+            e.hl.FillColor = color
+            e.hl.OutlineColor = color
+        end
     end
 end
 
-function PX.updateGroup(group, list)
-    for inst, owner in pairs(PX.espOwner) do
-        if owner == group and (not list[inst] or not inst.Parent) then
-            local hl = PX.espMap[inst]
-            if hl then safe(function() hl:Destroy() end) end
-            local lb = PX.espLabel[inst]
-            if lb then safe(function() lb:Destroy() end) end
-            PX.espMap[inst], PX.espLabel[inst], PX.espOwner[inst] = nil, nil, nil
-        end
-    end
-    for inst, info in pairs(list) do
-        if not info.noHL then PX.setHighlight(inst, info.color) end
-        PX.espOwner[inst] = group
-        if F.ESPDist and info.text then
-            PX.setDistLabel(inst, info.color, info.text)
-        else
-            local lb = PX.espLabel[inst]
-            if lb then safe(function() lb:Destroy() end); PX.espLabel[inst] = nil end
-        end
+function PX.syncESPGroup(group, wanted)
+    for k, e in pairs(PX.espPool) do
+        if e.group == group and not wanted[k] then PX.dropESP(k) end
     end
 end
 
@@ -2464,102 +2610,159 @@ function PX.due(key, iv)
     return false
 end
 
+function PX.chestTierInfo(obj)
+    local nm = string.lower(tostring(obj and obj.Name or ""))
+    if nm:find("3") or nm:find("diamond") then return "Diamond Chest", Color3.fromRGB(0, 238, 255) end
+    if nm:find("2") or nm:find("gold") then return "Gold Chest", Color3.fromRGB(255, 206, 56) end
+    return "Chest", Color3.fromRGB(215, 224, 240)
+end
+
 function PX.tickESP()
     local r = PX.hrp()
-    if PX.due("player", 1.0) then
-        local list = {}
+    -- Fast 0.25s distance text refresh for all active labels (zero allocations)
+    if r and PX.due("dist", 0.25) then
+        local rp = r.Position
+        for k, e in pairs(PX.espPool) do
+            local a = e.adornee
+            if not a or not a.Parent then
+                PX.dropESP(k)
+            else
+                local p = e.pos or (a:IsA("BasePart") and a.Position or safe(function() return a:GetPivot().Position end))
+                if p then
+                    local dist = math.floor((p - rp).Magnitude)
+                    e.lbl.Text = F.ESPDist and (e.label .. " [" .. dist .. "m]") or e.label
+                end
+            end
+        end
+    end
+
+    if PX.due("player", 0.9) then
+        local w = {}
         if F.ESPPlayer and Players then
             for _, p in ipairs(Players:GetPlayers()) do
                 if p ~= plr and p.Character then
                     local h = p.Character:FindFirstChild("HumanoidRootPart")
                     if h then
-                        local d = r and math.floor((h.Position - r.Position).Magnitude) or 0
-                        list[h] = { color = Color3.fromRGB(80, 165, 255), text = p.Name .. "  " .. d .. "m" }
+                        local hp = PX.modelHPPercent(p.Character)
+                        local txt = hp and (p.Name .. " (" .. hp .. "%)") or p.Name
+                        w[p] = true
+                        PX.setESPEntry(p, "player", h, Color3.fromRGB(70, 185, 255), txt, p.Character)
                     end
                 end
             end
         end
-        PX.updateGroup("player", list)
+        PX.syncESPGroup("player", w)
     end
-    if PX.due("mob", 0.7) then
-        local list = {}
-        if F.ESPMob then
-            local folder = PX.enemiesFolder()
-            if folder then
-                for _, m in ipairs(folder:GetChildren()) do
-                    local h = m:FindFirstChild("HumanoidRootPart")
-                    local hh = m:FindFirstChildOfClass("Humanoid")
-                    if h and hh and hh.Health > 0 and not (F.ESPBoss and PX.isBossName(m.Name)) then
-                        local d = r and math.floor((h.Position - r.Position).Magnitude) or 0
-                        list[h] = { color = Color3.fromRGB(255, 75, 75), text = m.Name .. "  " .. d .. "m" }
-                    end
-                end
-            end
-        end
-        PX.updateGroup("mob", list)
-    end
-    if PX.due("boss", 1.0) then
-        local list = {}
+
+    if PX.due("boss", 0.9) then
+        local w = {}
         if F.ESPBoss then
             local folder = PX.enemiesFolder()
             if folder then
                 for _, m in ipairs(folder:GetChildren()) do
                     local h = m:FindFirstChild("HumanoidRootPart")
-                    local hh = m:FindFirstChildOfClass("Humanoid")
-                    if h and hh and hh.Health > 0 and PX.isBossName(m.Name) then
-                        local d = r and math.floor((h.Position - r.Position).Magnitude) or 0
-                        list[h] = { color = Color3.fromRGB(200, 120, 255), text = m.Name .. "  " .. d .. "m" }
+                    if h and PX.isAliveModel(m) and PX.isBossName(m.Name) then
+                        local hp = PX.modelHPPercent(m)
+                        local txt = hp and ("[BOSS] " .. m.Name .. " " .. hp .. "%") or ("[BOSS] " .. m.Name)
+                        w[m] = true
+                        PX.setESPEntry(m, "boss", h, Color3.fromRGB(210, 110, 255), txt, m)
                     end
                 end
             end
         end
-        PX.updateGroup("boss", list)
+        PX.syncESPGroup("boss", w)
     end
-    if PX.due("chest", 0.5) then
-        local list = {}
-        if F.ESPChest then
-            for _, c in ipairs(PX.findChests()) do
-                local d = r and math.floor((c.pos - r.Position).Magnitude) or 0
-                list[c.part] = { color = Color3.fromRGB(255, 210, 60), text = "Chest " .. d .. "m" }
+
+    if PX.due("mob", 0.8) then
+        local w = {}
+        if F.ESPMob and r then
+            local folder = PX.enemiesFolder()
+            if folder then
+                local list = {}
+                for _, m in ipairs(folder:GetChildren()) do
+                    local h = m:FindFirstChild("HumanoidRootPart")
+                    if h and PX.isAliveModel(m) and not (F.ESPBoss and PX.isBossName(m.Name)) then
+                        list[#list + 1] = { m = m, h = h, d = (h.Position - r.Position).Magnitude }
+                    end
+                end
+                table.sort(list, function(a, b) return a.d < b.d end)
+                for i = 1, math.min(#list, 25) do
+                    local it = list[i]
+                    local hp = PX.modelHPPercent(it.m)
+                    local txt = hp and (it.m.Name .. " " .. hp .. "%") or it.m.Name
+                    w[it.m] = true
+                    PX.setESPEntry(it.m, "mob", it.h, Color3.fromRGB(255, 86, 86), txt, nil)
+                end
             end
         end
-        PX.updateGroup("chest", list)
+        PX.syncESPGroup("mob", w)
     end
-    if PX.due("fruit", 1.5) then
-        local list = {}
+
+    if PX.due("chest", 0.7) then
+        local w = {}
+        if F.ESPChest then
+            local chests = PX.findChests()
+            for i = 1, math.min(#chests, 45) do
+                local c = chests[i]
+                local tier, col = PX.chestTierInfo(c.obj)
+                w[c.part] = true
+                PX.setESPEntry(c.part, "chest", c.part, col, tier, nil, c.pos)
+            end
+        end
+        PX.syncESPGroup("chest", w)
+    end
+
+    if PX.due("fruit", 1.2) then
+        local w = {}
         if F.ESPFruit then
             for _, f in ipairs(PX.findFruits()) do
-                local d = r and math.floor((f.pos - r.Position).Magnitude) or 0
-                list[f.part] = { color = Color3.fromRGB(120, 255, 140), text = f.name .. "  " .. d .. "m" }
+                w[f.part] = true
+                PX.setESPEntry(f.part, "fruit", f.part, Color3.fromRGB(95, 255, 130), "[FRUIT] " .. f.name, nil, f.pos)
             end
         end
-        PX.updateGroup("fruit", list)
+        PX.syncESPGroup("fruit", w)
     end
+
+    if PX.due("sea", 0.9) then
+        local w = {}
+        if F.ESPSea then
+            for _, folder in ipairs({ workspace:FindFirstChild("SeaBeasts"), PX.enemiesFolder(), workspace }) do
+                if folder then
+                    for _, m in ipairs(folder:GetChildren()) do
+                        if m:IsA("Model") and PX.isSeaName(m.Name) and PX.isAliveModel(m) then
+                            local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
+                            if p then
+                                local hp = PX.modelHPPercent(m)
+                                local txt = hp and ("[SEA] " .. m.Name .. " " .. hp .. "%") or ("[SEA] " .. m.Name)
+                                w[m] = true
+                                PX.setESPEntry(m, "sea", p, Color3.fromRGB(255, 168, 52), txt, nil)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        PX.syncESPGroup("sea", w)
+    end
+
     if PX.due("island", 2.0) then
-        local list = {}
+        local w = {}
         if F.ESPIsland then
             for _, sp in ipairs({
-                { "mirage", "Mirage Island", Color3.fromRGB(0, 235, 255) },
+                { "mirage", "Mirage Island", Color3.fromRGB(0, 238, 255) },
                 { "kitsune", "Kitsune Island", Color3.fromRGB(255, 140, 230) },
                 { "prehistoric", "Prehistoric Island", Color3.fromRGB(255, 120, 60) },
                 { "frozen", "Frozen Dimension", Color3.fromRGB(150, 220, 255) },
             }) do
                 local pos, inst = PX.findSpecialIsland(sp[1])
                 if pos and inst then
-                    local d = r and math.floor((pos - r.Position).Magnitude) or 0
-                    list[inst] = { color = sp[3], text = sp[2] .. " " .. d .. "m", noHL = true }
+                    w[inst] = true
+                    PX.setESPEntry(inst, "island", inst, sp[3], sp[2], nil, pos)
                 end
             end
         end
-        PX.updateGroup("island", list)
+        PX.syncESPGroup("island", w)
     end
-end
-
-function PX.clearESP()
-    for _, hl in pairs(PX.espMap) do safe(function() hl:Destroy() end) end
-    for _, lb in pairs(PX.espLabel) do safe(function() lb:Destroy() end) end
-    PX.espMap, PX.espOwner, PX.espLabel = {}, {}, {}
-    PX.espNext = { player = 0, mob = 0, chest = 0, fruit = 0, boss = 0, island = 0 }
 end
 
 --====================== LIGHTING / NOFOG / LOWCPU / FPS BOOST ======================
@@ -3033,37 +3236,97 @@ function PX.flyToIsland(name)
     end
 end
 
---====================== RAID ======================
+--====================== RAID v2 (ENTER FROM ANYWHERE) & KILL AURA ======================
 PX.CHIP_LIST = { "Flame", "Ice", "Quake", "Light", "Dark", "Spider", "Rumble", "Magma", "Buddha", "Sand", "Phoenix", "Dough" }
+PX.raidStage   = 1
+PX.raidEmptyT  = 0
+PX.wasInRaid   = false
+PX.raidEnterT  = 0
+
+function PX.hasRaidChip()
+    for _, src in ipairs({ PX.char(), plr and plr:FindFirstChild("Backpack") }) do
+        if src then
+            for _, t in ipairs(src:GetChildren()) do
+                if t:IsA("Tool") then
+                    local nm = string.lower(t.Name)
+                    if nm:find("microchip", 1, true) or nm:find("vi mạch", 1, true) or nm:find("vi mach", 1, true) then
+                        return t
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function PX.getRaidIslandPos(idx, refPos)
+    local locs = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("Locations")
+    if not locs then return nil end
+    local targetName = "Island " .. tostring(idx)
+    local bestPos, bestD = nil, 4500
+    for _, v in ipairs(locs:GetChildren()) do
+        if v.Name == targetName then
+            local p = safe(function() return v:IsA("BasePart") and v.Position or v:GetPivot().Position end)
+            if p then
+                local d = refPos and (p - refPos).Magnitude or 0
+                if d <= bestD then bestPos, bestD = p, d end
+            end
+        end
+    end
+    return bestPos
+end
 
 function PX.inRaid()
     local ok, res = pcall(function()
-        local locs = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("Locations")
-        if locs then
-            for _, v in ipairs(locs:GetChildren()) do
-                if tostring(v.Name):find("Island ", 1, true) then return true end
-            end
-        end
         local pg = plr and plr:FindFirstChild("PlayerGui")
-        if pg and pg:FindFirstChild("Main") and pg.Main:FindFirstChild("TopHUDList") then
-            local timer = pg.Main.TopHUDList:FindFirstChild("RaidTimer")
-            if timer and timer.Visible then return true end
+        if pg and pg:FindFirstChild("Main") then
+            local hud = pg.Main:FindFirstChild("TopHUDList")
+            if hud then
+                local rt = hud:FindFirstChild("RaidTimer")
+                if rt and rt.Visible then return true end
+            end
+            local t = pg.Main:FindFirstChild("Timer")
+            if t and t.Visible then return true end
+        end
+        local r = PX.hrp()
+        if r then
+            local locs = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("Locations")
+            if locs then
+                for _, v in ipairs(locs:GetChildren()) do
+                    if tostring(v.Name):match("^Island %d$") then
+                        local p = safe(function() return v:IsA("BasePart") and v.Position or v:GetPivot().Position end)
+                        if p and (p - r.Position).Magnitude <= 2500 then return true end
+                    end
+                end
+            end
         end
         return false
     end)
     return ok and res == true
 end
 
-function PX.nextRaidIslandPos()
-    local locs = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("Locations")
-    if not locs then return nil end
-    for i = 5, 1, -1 do
-        local isl = locs:FindFirstChild("Island " .. i)
-        if isl then
-            return safe(function() return isl:IsA("BasePart") and isl.Position or isl:GetPivot().Position end)
+function PX.findRaidLabPos()
+    local sea = PX.getSea()
+    if sea == 2 then return Vector3.new(-6438.7, 250.6, -4501.5) end
+    return Vector3.new(-5017.4, 315.0, -2823.0)
+end
+
+function PX.findRaidButton()
+    local fallback = PX.findRaidLabPos()
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        local labParent = map:FindFirstChild("Boat Castle") or map:FindFirstChild("CircleIsland")
+        if labParent then
+            local btnModel = labParent:FindFirstChild("RaidSummon2", true)
+            if btnModel then
+                local mainPart = (btnModel:FindFirstChild("Button") and btnModel.Button:FindFirstChild("Main"))
+                    or btnModel:FindFirstChildWhichIsA("BasePart", true)
+                local cd = btnModel:FindFirstChildWhichIsA("ClickDetector", true)
+                if mainPart then return mainPart, cd, fallback end
+            end
         end
     end
-    return nil
+    return nil, nil, fallback
 end
 
 function PX.raidBuyChip()
@@ -3073,30 +3336,198 @@ function PX.raidBuyChip()
     return PX.invoke("Raids", "Chip") ~= nil
 end
 
+function PX.stepEnterRaid(r)
+    if PX.inRaid() then return true end
+    if not r then return false end
+    local chip = PX.hasRaidChip()
+    if not chip then
+        if F.RaidAutoBuy and (os.clock() - PX.raidEnterT) > 4 then
+            PX.raidEnterT = os.clock()
+            PX.raidBuyChip()
+            PX.setAction("Auto Buy Chip: " .. tostring(F.RaidChip))
+        else
+            PX.setAction(F.Lang == "en" and "Waiting for Raid Chip..." or "Cho Chip Raid...")
+        end
+        return false
+    end
+    local btnPart, cd, fallback = PX.findRaidButton()
+    local dest = (btnPart and btnPart.Position) or fallback
+    local dist = (dest - r.Position).Magnitude
+    if dist > 20 then
+        if not PX.Move.target then
+            PX.moveTo(dest, F.FlySpeed, nil, 0)
+        end
+        PX.setAction((F.Lang == "en" and "Flying to Raid Lab " or "Bay toi phong Raid ") .. math.floor(dist) .. "m")
+        return false
+    end
+    if PX.Move.target then PX.stopMove() end
+    if (os.clock() - PX.raidEnterT) < 1.2 then return false end
+    PX.raidEnterT = os.clock()
+    -- Unequip tools so Special Microchip stays in Backpack (required by Blox Fruits Raid button)
+    local h = PX.hum()
+    if h then safe(function() h:UnequipTools() end) end
+    if cd and type(fireclickdetector) == "function" then
+        safe(function() fireclickdetector(cd) end)
+    end
+    PX.invoke("Raids", "Start", F.RaidType)
+    -- Also touch Teleporter1 pad inside Raid lab if present
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        local labParent = map:FindFirstChild("Boat Castle") or map:FindFirstChild("CircleIsland")
+        local rs2 = labParent and labParent:FindFirstChild("RaidSummon2", true)
+        local pad = rs2 and rs2:FindFirstChild("Teleporter1", true)
+        if pad and pad:IsA("BasePart") and type(firetouchinterest) == "function" then
+            safe(function()
+                firetouchinterest(pad, r, 0)
+                task.wait(0.05)
+                firetouchinterest(pad, r, 1)
+            end)
+        end
+    end
+    PX.setAction(F.Lang == "en" and "Starting Raid..." or "Dang vao Raid...")
+    return true
+end
+
 function PX.raidStart()
-    local ok = safe(function()
-        if RServ and RServ:FindFirstChild("Remotes") then
-            PX.invoke("Raids", "Start", F.RaidType)
-        end
-        local cd = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Boat Castle")
-        if cd then
-            local btn = cd:FindFirstChild("RaidSummon2", true)
-            if btn and btn:FindFirstChild("Button") and btn.Button:FindFirstChild("Main") then
-                local click = btn.Button.Main:FindFirstChildOfClass("ClickDetector")
-                if click and type(fireclickdetector) == "function" then fireclickdetector(click) end
-            end
-        end
-        return true
-    end)
-    return ok == true
+    local r = PX.hrp()
+    if r then return PX.stepEnterRaid(r) end
+    return false
 end
 
 function PX.raidLeave()
     PX.invoke("Raids", "Leave")
+    PX.wasInRaid = false
 end
 
---====================== SEA EVENT & BOAT SPEED ======================
-PX.SEA_NAMES = { "Sea Beast", "Terrorshark", "Piranha", "Shark", "Sea King", "Kraken", "Leviathan" }
+-- Kill Aura: multi-target RegisterHit + safe client-owned instant finish
+function PX.stepKillAura(maxR)
+    local r = PX.hrp()
+    local folder = PX.enemiesFolder()
+    if not r or not folder then return false end
+    maxR = maxR or F.AuraRange or 450
+    if type(sethiddenproperty) == "function" then
+        safe(function() sethiddenproperty(plr, "SimulationRadius", math.huge) end)
+        safe(function() sethiddenproperty(plr, "MaxSimulationRadius", math.huge) end)
+    end
+    local hits, main = {}, nil
+    for _, m in ipairs(folder:GetChildren()) do
+        if m:IsA("Model") then
+            local h = m:FindFirstChildOfClass("Humanoid")
+            local p = m:FindFirstChild("HumanoidRootPart")
+            if h and p and h.Health > 0 and (p.Position - r.Position).Magnitude <= maxR then
+                local part = m:FindFirstChild("Head") or p
+                main = main or part
+                if #hits < 15 then hits[#hits + 1] = { m, part } end
+                safe(function()
+                    p.CanCollide = false
+                    p.AssemblyLinearVelocity = Vector3.zero
+                    h.WalkSpeed = 0
+                end)
+                local owned = false
+                if type(isnetworkowner) == "function" then
+                    owned = safe(isnetworkowner, p) == true
+                else
+                    owned = safe(function() return p.ReceiveAge == 0 end) == true
+                end
+                if owned then
+                    safe(function() h.Health = 0 end)
+                end
+            end
+        end
+    end
+    if main then
+        PX.equipTool(F.Weapon)
+        local ra, rh = PX.netRemote("RE/RegisterAttack"), PX.netRemote("RE/RegisterHit")
+        if ra and rh then
+            safe(function()
+                ra:FireServer(0)
+                rh:FireServer(main, hits)
+            end)
+        end
+        return true
+    end
+    return false
+end
+
+function PX.stepRaidCombat(r)
+    if not r then return end
+    if not PX.wasInRaid then
+        PX.wasInRaid = true
+        PX.raidEmptyT = 0
+        PX.raidStage = 1
+        local bestI, bestD = 1, math.huge
+        for i = 1, 5 do
+            local p = PX.getRaidIslandPos(i, r.Position)
+            if p then
+                local d = (p - r.Position).Magnitude
+                if d < bestD then bestI, bestD = i, d end
+            end
+        end
+        PX.raidStage = bestI
+    end
+
+    if F.RaidKillAura or F.KillAura then
+        PX.stepKillAura(800)
+    end
+
+    local part, model = PX.nearestMob(1200, "")
+    if part then
+        PX.raidEmptyT = 0
+        if (part.Position - r.Position).Magnitude > (F.Height or 14) + 28 then
+            PX.clearHold()
+            if not PX.Move.target then PX.moveTo(part.Position, F.FlySpeed, nil, F.Height or 14) end
+            PX.setAction("Raid I" .. PX.raidStage .. " -> " .. model.Name)
+        else
+            if PX.Move.target then PX.stopMove() end
+            PX.Hold.part, PX.Hold.model, PX.Hold.customY = part, model, F.Height or 14
+            if F.BringMob then PX.bringMobs(model) end
+            PX.setAction("Raid I" .. PX.raidStage .. ": " .. model.Name)
+            PX.doAttack(F.Weapon)
+            if F.Skill then PX.doSkill(F.Weapon) end
+        end
+        return
+    end
+
+    -- No alive mobs in range -> verify at current stage island, wait 1.4s, advance 1..5
+    PX.clearHold()
+    local curIsl = PX.getRaidIslandPos(PX.raidStage, r.Position)
+    if curIsl then
+        local horiz = Vector3.new(curIsl.X - r.Position.X, 0, curIsl.Z - r.Position.Z).Magnitude
+        if horiz > 85 then
+            if not PX.Move.target then PX.moveTo(curIsl, F.FlySpeed, nil, 42) end
+            PX.setAction("Raid -> Island " .. PX.raidStage)
+            return
+        end
+    end
+    if PX.raidEmptyT == 0 then
+        PX.raidEmptyT = os.clock()
+        PX.setAction("Raid I" .. PX.raidStage .. " clearing...")
+        return
+    end
+    if (os.clock() - PX.raidEmptyT) >= 1.4 and PX.raidStage < 5 then
+        local nxt = PX.raidStage + 1
+        local nxtPos = PX.getRaidIslandPos(nxt, r.Position)
+        if nxtPos then
+            PX.raidStage = nxt
+            PX.raidEmptyT = 0
+            PX.moveTo(nxtPos, F.FlySpeed, nil, 42)
+            PX.setAction("Raid -> Island " .. PX.raidStage)
+        end
+    end
+end
+
+--====================== SEA EVENT v2 & BOAT AUTO-SAIL ======================
+PX.SEA_NAMES = { "Sea Beast", "Terrorshark", "Piranha", "Shark", "Sea King", "Kraken", "Leviathan", "Ghost Ship", "Pirate Brigade", "Grand Brigade", "Haunted Ship" }
+PX.DANGER_ZONES = {
+    ["Zone 2"]             = Vector3.new(-21500, 12, 1800),
+    ["Zone 3"]             = Vector3.new(-25000, 12, 2200),
+    ["Zone 4"]             = Vector3.new(-28500, 12, 2600),
+    ["Zone 5"]             = Vector3.new(-32000, 12, 3000),
+    ["Zone 6 (Rough Sea)"] = Vector3.new(-36500, 12, 3400),
+}
+PX.ZONE_NAMES = { "Zone 2", "Zone 3", "Zone 4", "Zone 5", "Zone 6 (Rough Sea)" }
+PX.seaWeaponIdx = 0
+
 function PX.isSeaName(n)
     n = tostring(n or "")
     for _, k in ipairs(PX.SEA_NAMES) do
@@ -3104,25 +3535,71 @@ function PX.isSeaName(n)
     end
     return false
 end
-function PX.findSeaBeast(maxRange)
+
+function PX.isSeaEventAllowed(name)
+    local low = string.lower(tostring(name or ""))
+    if low:find("sea beast", 1, true) or low:find("seabeast", 1, true) then return F.SeaHuntSB end
+    if low:find("terrorshark", 1, true) then return F.SeaHuntTS end
+    if low:find("piranha", 1, true) or low:find("shark", 1, true) then return F.SeaHuntMobs end
+    if low:find("ship", 1, true) or low:find("brigade", 1, true) then return F.SeaHuntShip end
+    return true
+end
+
+function PX.findSeaEvent(maxRange)
     local r = PX.hrp()
-    if not r then return nil, nil end
-    maxRange = maxRange or F.SeaRange or 800
-    local best, bestD = nil, maxRange
-    for _, folder in ipairs({ workspace:FindFirstChild("SeaBeasts"), workspace:FindFirstChild("Enemies"), workspace }) do
+    if not r then return nil, nil, nil end
+    maxRange = maxRange or F.SeaRange or 1200
+    local bestPart, bestModel, bestD = nil, nil, maxRange
+    for _, folder in ipairs({ workspace:FindFirstChild("SeaBeasts"), PX.enemiesFolder(), workspace }) do
         if folder then
             for _, v in ipairs(folder:GetChildren()) do
-                if v:IsA("Model") and PX.isSeaName(v.Name) then
-                    local root = v:FindFirstChild("HumanoidRootPart") or v.PrimaryPart
+                if v:IsA("Model") and PX.isSeaName(v.Name) and PX.isSeaEventAllowed(v.Name) and PX.isAliveModel(v) then
+                    local root = v:FindFirstChild("HumanoidRootPart") or v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
                     if root then
                         local d = (root.Position - r.Position).Magnitude
-                        if d < bestD then best, bestD = root, d end
+                        if d < bestD then bestPart, bestModel, bestD = root, v, d end
                     end
                 end
             end
         end
     end
-    return best, bestD
+    return bestPart, bestD, bestModel
+end
+PX.findSeaBeast = PX.findSeaEvent
+
+function PX.findMyBoat()
+    local boats = workspace:FindFirstChild("Boats")
+    if not boats or not plr then return nil end
+    local r = PX.hrp()
+    local best, bestD = nil, math.huge
+    for _, b in ipairs(boats:GetChildren()) do
+        if b:IsA("Model") then
+            local owner = b:FindFirstChild("Owner")
+            local isMine = (owner and tostring(owner.Value) == plr.Name)
+            local seat = b:FindFirstChildWhichIsA("VehicleSeat", true)
+            if seat then
+                if isMine then return b, seat end
+                if r then
+                    local d = (seat.Position - r.Position).Magnitude
+                    if d < bestD then best, bestD = b, d end
+                end
+            end
+        end
+    end
+    if best then return best, best:FindFirstChildWhichIsA("VehicleSeat", true) end
+    return nil, nil
+end
+
+function PX.doSeaCombat()
+    if F.SeaCycleWeapon then
+        PX.seaWeaponIdx = PX.seaWeaponIdx % #PX.WEAPONS + 1
+        local w = PX.WEAPONS[PX.seaWeaponIdx]
+        PX.doAttack(w)
+        PX.doSkill(w)
+    else
+        PX.doAttack(F.Weapon)
+        if F.Skill then PX.doSkill(F.Weapon) end
+    end
 end
 
 function PX.applyBoatSpeed()
@@ -3130,12 +3607,46 @@ function PX.applyBoatSpeed()
     local h = PX.hum()
     if not h or not h.SeatPart then return end
     local seat = h.SeatPart
-    local boat = seat:FindFirstAncestorOfClass("Model")
-    if boat and seat:IsA("VehicleSeat") then
-        safe(function()
-            seat.MaxSpeed = math.clamp(F.BoatSpeed or 300, 100, 600)
-        end)
+    if seat:IsA("VehicleSeat") then
+        safe(function() seat.MaxSpeed = math.clamp(F.BoatSpeed or 320, 100, 600) end)
     end
+end
+
+function PX.stepAutoSail()
+    if not F.AutoSailSea then return false end
+    -- Pause automatically if Mirage / Kitsune / Prehistoric Island appears
+    if PX.findSpecialIsland("mirage") or PX.findSpecialIsland("kitsune") or PX.findSpecialIsland("prehistoric") then
+        PX.setAction("Special Island Spawned!")
+        return false
+    end
+    local _, seat = PX.findMyBoat()
+    local r = PX.hrp()
+    local h = PX.hum()
+    if not seat or not r or not h then return false end
+    if h.SeatPart ~= seat then
+        if (seat.Position - r.Position).Magnitude > 14 then
+            if not PX.Move.target then PX.moveTo(seat.Position + Vector3.new(0, 4, 0), F.FlySpeed, nil, 0) end
+            PX.setAction("Return to Boat...")
+        else
+            if PX.Move.target then PX.stopMove() end
+            safe(function() seat:Sit(h) end)
+        end
+        return true
+    end
+    local target = PX.DANGER_ZONES[F.SeaZone] or PX.DANGER_ZONES["Zone 6 (Rough Sea)"]
+    local boat = seat:FindFirstAncestorOfClass("Model") or seat.Parent
+    if boat and (seat.Position - target).Magnitude > 150 then
+        local dir = Vector3.new(target.X - seat.Position.X, 0, target.Z - seat.Position.Z).Unit
+        local spd = math.clamp(F.BoatSpeed or 320, 100, 500)
+        safe(function()
+            seat.MaxSpeed = spd
+            seat.CFrame = CFrame.new(seat.Position, seat.Position + dir * 20)
+            seat.AssemblyLinearVelocity = dir * math.min(spd, 240)
+        end)
+        PX.setAction("Auto Sail -> " .. tostring(F.SeaZone))
+        return true
+    end
+    return false
 end
 
 --====================== PVP ======================
@@ -3278,7 +3789,7 @@ function PX.loadConfig()
     for k, v in pairs(t) do
         if F[k] ~= nil and not PX.CFG_SKIP[k] and type(v) == type(F[k]) then F[k] = v end
     end
-    F.FlySpeed = math.clamp(F.FlySpeed or 220, 100, 300)
+    F.FlySpeed = math.clamp(F.FlySpeed or 325, 150, 360)
     F.FlyHeight = math.clamp(F.FlyHeight or 120, 40, 350)
     F.ChestDelay = math.clamp(F.ChestDelay or 8, 0, 40)
     PX.applyTheme(F.Theme)
@@ -3310,59 +3821,8 @@ function PX.hook(text, force)
     end
 end
 
---====================== GACHA TIMER & ROLL ======================
-PX.gachaNotified = false
-PX.gachaLbl = nil
-
-function PX.formatGachaTime(sec)
-    sec = math.max(0, math.floor(sec))
-    local h = math.floor(sec / 3600)
-    local m = math.floor((sec % 3600) / 60)
-    local s = sec % 60
-    if F.Lang == "en" then
-        return (h > 0) and string.format("%dh %dm %ds", h, m, s) or string.format("%dm %ds", m, s)
-    end
-    return (h > 0) and string.format("%d gio %d phut %d giay", h, m, s) or string.format("%d phut %d giay", m, s)
-end
-
-function PX.parseCooldownSeconds(...)
-    local args = { ... }
-    for _, v in ipairs(args) do
-        if type(v) == "number" then
-            if v > 1700000000 then
-                local diff = v - os.time()
-                if diff > 0 and diff <= 7200 then return diff end
-            elseif v > 0 and v <= 7200 then
-                return v
-            end
-        elseif type(v) == "string" and v ~= "" then
-            local low = v:lower()
-            local hh, mm, ss = low:match("(%d+):(%d+):(%d+)")
-            if hh and mm and ss then return tonumber(hh) * 3600 + tonumber(mm) * 60 + tonumber(ss) end
-            local m2, s2 = low:match("(%d+):(%d+)")
-            if m2 and s2 then return tonumber(m2) * 60 + tonumber(s2) end
-            local h = tonumber(low:match("(%d+)%s*h") or low:match("(%d+)%s*hour") or low:match("(%d+)%s*giờ") or low:match("(%d+)%s*gio")) or 0
-            local m = tonumber(low:match("(%d+)%s*m") or low:match("(%d+)%s*min") or low:match("(%d+)%s*phút") or low:match("(%d+)%s*phut")) or 0
-            local s = tonumber(low:match("(%d+)%s*s") or low:match("(%d+)%s*sec") or low:match("(%d+)%s*giây") or low:match("(%d+)%s*giay")) or 0
-            local total = h * 3600 + m * 60 + s
-            if total > 0 and total <= 7200 then return total end
-        end
-    end
-    return nil
-end
-
-function PX.updateGachaLabel()
-    local rem = (F.GachaReadyUnix or 0) - os.time()
-    local txt
-    if rem > 0 then
-        txt = (F.Lang == "en" and "Gacha Ready In: " or "Random Fruit sau: ") .. PX.formatGachaTime(rem)
-    else
-        txt = (F.Lang == "en" and "Gacha: Ready to Roll! ✅" or "Random Fruit: San sang! ✅")
-    end
-    if PX.gachaLbl then PX.gachaLbl.Text = txt end
-    if PX.stGachaLbl then PX.stGachaLbl.Text = txt end
-end
-PX.bindLang(PX.updateGachaLabel)
+--====================== IN-PLACE RANDOM FRUIT (NO TIMER) ======================
+PX.rollingGacha = false
 
 function PX.snapshotFruits()
     local set = {}
@@ -3375,6 +3835,7 @@ function PX.snapshotFruits()
     end
     return set
 end
+
 function PX.findNewFruit(before)
     for _, src in ipairs({ PX.char(), plr and plr:FindFirstChild("Backpack") }) do
         if src then
@@ -3386,80 +3847,39 @@ function PX.findNewFruit(before)
     return nil
 end
 
-function PX.checkGachaTime(silent)
-    local ok1, r1, r2, r3 = PX.invokeMulti("Cousin", "CheckTime")
-    local rem = ok1 and PX.parseCooldownSeconds(r1, r2, r3) or nil
-    if not rem then
-        local ok2, a1, a2, a3 = PX.invokeMulti("Cousin", "Check")
-        rem = ok2 and PX.parseCooldownSeconds(a1, a2, a3) or nil
-    end
-    if not rem then
-        local gRF = PX.netRemote("RF/GachaNetworkRF")
-        if gRF then
-            local ok3, g1, g2 = pcall(function() return gRF:InvokeServer("CheckTime") end)
-            rem = ok3 and PX.parseCooldownSeconds(g1, g2) or nil
-        end
-    end
-    if rem and rem > 0 then
-        F.GachaReadyUnix = os.time() + math.floor(rem)
-        PX.gachaNotified = false
-        PX.updateGachaLabel()
-        if not silent then PX.toast((F.Lang == "en" and "Gacha in: " or "Con ") .. PX.formatGachaTime(rem)) end
-        return rem
-    end
-    PX.updateGachaLabel()
-    if not silent then PX.toast(F.Lang == "en" and "Gacha looks ready!" or "San sang Random Fruit!", "ok") end
-    return 0
-end
-
 function PX.tryRollRemote(before)
-    local ok, r1, r2, r3 = PX.invokeMulti("Cousin", "Buy")
-    task.wait(0.35)
-    local got = PX.findNewFruit(before)
-    if got then return "got", got.Name end
-    local rem = ok and PX.parseCooldownSeconds(r1, r2, r3) or nil
-    if rem and rem > 0 then return "cooldown", rem end
+    local ok, r1, r2 = PX.invokeMulti("Cousin", "Buy")
+    if not ok then
+        local gRF = PX.netRemote("RF/GachaNetworkRF")
+        if gRF then ok, r1, r2 = pcall(function() return gRF:InvokeServer("Buy") end) end
+    end
+    for _ = 1, 5 do
+        task.wait(0.15)
+        local got = PX.findNewFruit(before)
+        if got then return "got", got.Name end
+    end
     if r1 == true or r1 == 1 then return "got", "Devil Fruit" end
     local msg = (type(r1) == "string" and r1 ~= "" and r1) or (type(r2) == "string" and r2 ~= "" and r2)
     return "fail", msg or tostring(r1)
 end
 
-function PX.rollGacha()
-    local before = PX.snapshotFruits()
-    local status, val = PX.tryRollRemote(before)
-    if status == "fail" then
-        local r = PX.hrp()
-        local zPos = PX.findNPCPos({ "Blox Fruit Gacha", "Zioles", "Dealer Cousin" }, Vector3.new(-5040, 315, -3030))
-        if r and (zPos - r.Position).Magnitude > 250 then
-            PX.toast(F.Lang == "en" and "Flying to Zioles..." or "Dang bay toi Zioles...")
-            PX.moveTo(zPos, F.FlySpeed, nil, 0)
-            local t0 = os.clock()
-            while not F.Stop and os.clock() - t0 < 75 do
-                local cr = PX.hrp()
-                if not cr or (zPos - cr.Position).Magnitude <= 22 or not PX.Move.active then break end
-                task.wait(0.2)
-            end
-            task.wait(0.25)
-            local cr = PX.hrp()
-            if cr and (zPos - cr.Position).Magnitude <= 35 then status, val = PX.tryRollRemote(before) end
+-- 100% In-Place Random Fruit (no flight, no timer display)
+function PX.rollGacha(silent)
+    if PX.rollingGacha then return end
+    PX.rollingGacha = true
+    local ok, err = pcall(function()
+        local before = PX.snapshotFruits()
+        local status, val = PX.tryRollRemote(before)
+        if status == "got" then
+            PX.toast((F.Lang == "en" and "Rolled: " or "Random ra: ") .. tostring(val) .. "!", "ok")
+            if F.HookFruit then PX.hook("Random Fruit: " .. tostring(val)) end
+            if F.AutoStoreFruit then task.delay(0.5, PX.autoStoreFruits) end
+        elseif not silent then
+            PX.toast("Gacha: " .. tostring(val or "Chua den gio / Khong du Beli"), "err")
         end
-    end
-    if status == "got" then
-        F.GachaReadyUnix = os.time() + 7200
-        PX.gachaNotified = false
-        PX.updateGachaLabel()
-        safe(PX.saveConfig)
-        PX.toast("Random: " .. tostring(val) .. "!", "ok")
-        if F.HookFruit then PX.hook("Random Fruit: " .. tostring(val)) end
-        if F.AutoStoreFruit then task.delay(0.5, PX.autoStoreFruits) end
-    elseif status == "cooldown" then
-        F.GachaReadyUnix = os.time() + math.floor(val)
-        PX.gachaNotified = false
-        PX.updateGachaLabel()
-        PX.toast("Cooldown: " .. PX.formatGachaTime(val), "err")
-    else
-        PX.toast("Gacha: " .. tostring(val or "Error"), "err")
-    end
+    end)
+    PX.rollingGacha = false
+    if not ok and not silent then PX.toast("Gacha err: " .. tostring(err), "err") end
 end
 
 --====================== FIGHTING STYLES ======================
@@ -3586,38 +4006,46 @@ PX.RAID_TYPES = { "Normal", "Advanced" }
 function PX.buildTabShop()
     local pg = PX.newTab("Shop", "Cua hang", 1)
     PX.section(pg, "Cua hang & Tien ich", 1)
-    PX.gachaLbl = PX.infoRow(pg, "Random Fruit: ...", 2)
-    PX.button(pg, "Random Fruit (Gacha)", function() task.spawn(PX.rollGacha) end, 3)
-    PX.toggle(pg, "Tu dong Random Fruit", "AutoGacha", nil, 4)
-    PX.toggle(pg, "Bao khi den gio Random", "GachaNotify", nil, 5)
-    PX.button(pg, "Xem thoi gian Random", function() task.spawn(PX.checkGachaTime, false) end, 6)
-    PX.button(pg, "Doi Xuong (Roll Bone)", function() PX.invoke("Bones", "Buy", 1, 1); PX.toast("Roll Bone!", "ok") end, 7)
-    PX.toggle(pg, "Tu dong Doi Xuong", "AutoBone", nil, 8)
-    PX.button(pg, "Mua Geppo (Nhay khong)", function() PX.invoke("BuyHaki", "Geppo"); PX.toast("Geppo!", "ok") end, 9)
-    PX.button(pg, "Mua Buso Haki", function() PX.invoke("BuyHaki", "Buso"); PX.toast("Buso Haki!", "ok") end, 10)
-    PX.button(pg, "Mua Soru (Toc bien)", function() PX.invoke("BuyHaki", "Soru"); PX.toast("Soru!", "ok") end, 11)
-    PX.button(pg, "Mua Ken Haki", function() PX.invoke("KenTalk", "Buy"); PX.toast("Ken Haki!", "ok") end, 12)
+    PX.button(pg, "Random Fruit (Gacha)", function() task.spawn(PX.rollGacha, false) end, 2)
+    PX.toggle(pg, "Tu dong Random Fruit", "AutoGacha", nil, 3)
+    PX.button(pg, "Doi Xuong (Roll Bone)", function() PX.invoke("Bones", "Buy", 1, 1); PX.toast("Roll Bone!", "ok") end, 4)
+    PX.button(pg, "Trade nhanh 10 lan Xuong", function()
+        task.spawn(function()
+            for _ = 1, 10 do
+                if F.Stop then break end
+                local r = PX.invoke("Bones", "Buy", 1, 1)
+                if r == 0 or r == false then break end
+                task.wait(0.1)
+            end
+            PX.toast("Done 10x Bone!", "ok")
+        end)
+    end, 8)
+    PX.toggle(pg, "Tu dong Doi Xuong", "AutoBone", nil, 9)
+    PX.button(pg, "Mua Geppo (Nhay khong)", function() PX.invoke("BuyHaki", "Geppo"); PX.toast("Geppo!", "ok") end, 10)
+    PX.button(pg, "Mua Buso Haki", function() PX.invoke("BuyHaki", "Buso"); PX.toast("Buso Haki!", "ok") end, 11)
+    PX.button(pg, "Mua Soru (Toc bien)", function() PX.invoke("BuyHaki", "Soru"); PX.toast("Soru!", "ok") end, 12)
+    PX.button(pg, "Mua Ken Haki", function() PX.invoke("KenTalk", "Buy"); PX.toast("Ken Haki!", "ok") end, 13)
     PX.button(pg, "Reset Stat (2500 Frag)", function()
         task.spawn(function()
             PX.invoke("BlackbeardReward", "Refund", "1")
             local res = PX.invoke("BlackbeardReward", "Refund", "2")
             PX.toast("Refund: " .. tostring(res or "OK"), "ok")
         end)
-    end, 13)
+    end, 14)
     PX.button(pg, "Doi Toc (3000 Frag)", function()
         task.spawn(function()
             PX.invoke("BlackbeardReward", "Reroll", "1")
             local res = PX.invoke("BlackbeardReward", "Reroll", "2")
             PX.toast("Reroll: " .. tostring(res or "OK"), "ok")
         end)
-    end, 14)
-    PX.button(pg, "Mua Toc Cyborg", function() PX.invoke("CyborgTrainer", "Buy"); PX.toast("Cyborg!", "ok") end, 15)
-    PX.button(pg, "Mua Toc Ghoul", function() PX.invoke("Ectoplasm", "BuyCheck", 4); PX.invoke("Ectoplasm", "Change", 4); PX.toast("Ghoul!", "ok") end, 16)
-    PX.button(pg, "Vao phe Hai Tac", function() PX.invoke("SetTeam", "Pirates"); PX.toast("Pirates!", "ok") end, 17)
-    PX.button(pg, "Vao phe Hai Quan", function() PX.invoke("SetTeam", "Marines"); PX.toast("Marines!", "ok") end, 18)
-    PX.button(pg, "Nhap toan bo Code 2x EXP", PX.redeemAllCodes, 19)
-    PX.button(pg, "Mo Shop Trai Ac Quy", function() PX.invoke("GetFruits"); PX.toast("Opened Fruit Shop") end, 20)
-    PX.button(pg, "Mo Bang Danh Hieu", function() PX.invoke("getTitles"); PX.toast("Opened Titles") end, 21)
+    end, 15)
+    PX.button(pg, "Mua Toc Cyborg", function() PX.invoke("CyborgTrainer", "Buy"); PX.toast("Cyborg!", "ok") end, 16)
+    PX.button(pg, "Mua Toc Ghoul", function() PX.invoke("Ectoplasm", "BuyCheck", 4); PX.invoke("Ectoplasm", "Change", 4); PX.toast("Ghoul!", "ok") end, 17)
+    PX.button(pg, "Vao phe Hai Tac", function() PX.invoke("SetTeam", "Pirates"); PX.toast("Pirates!", "ok") end, 18)
+    PX.button(pg, "Vao phe Hai Quan", function() PX.invoke("SetTeam", "Marines"); PX.toast("Marines!", "ok") end, 19)
+    PX.button(pg, "Nhap toan bo Code 2x EXP", PX.redeemAllCodes, 20)
+    PX.button(pg, "Mo Shop Trai Ac Quy", function() PX.invoke("GetFruits"); PX.toast("Opened Fruit Shop") end, 21)
+    PX.button(pg, "Mo Bang Danh Hieu", function() PX.invoke("getTitles"); PX.toast("Opened Titles") end, 22)
 
     PX.section(pg, "Vo thuat (Fighting Style)", 30)
     PX.dropdown(pg, "Chon Vo Thuat", "SelectedStyle", PX.STYLE_NAMES, 31)
@@ -3632,8 +4060,7 @@ function PX.buildTabStatus()
     PX.section(pg, "Thong tin Server", 1)
     PX.stTimeLbl    = PX.infoRow(pg, "Time: 0h 0m 0s", 2)
     PX.stAccountLbl = PX.infoRow(pg, "Level: ... | Beli: ... | Frag: ...", 3)
-    PX.stGachaLbl   = PX.infoRow(pg, "Random Fruit: ...", 4)
-    PX.stMoonLbl    = PX.infoRow(pg, "Moon Phase: ...", 5)
+    PX.stMoonLbl    = PX.infoRow(pg, "Moon Phase: ...", 4)
     PX.stMirageLbl  = PX.infoRow(pg, "Mirage Island: ❌", 6)
     PX.stKitLbl     = PX.infoRow(pg, "Kitsune Island: ❌", 7)
     PX.stPreLbl     = PX.infoRow(pg, "Prehistoric Island: ❌", 8)
@@ -3672,15 +4099,16 @@ function PX.buildTabLocal()
     PX.section(pg, "Di chuyen & Dao", 1)
     PX.button(pg, "Dung bay ngay lap tuc", function() PX.stopMove(); PX.clearHold(); PX.toast("Da dung bay") end, 2)
     PX.dropdown(pg, "Che do di chuyen", "TPMode", PX.TP_MODES, 3)
-    PX.numbox(pg, "Toc do bay (100-300)", "FlySpeed", 20, 100, 300, 4)
-    PX.numbox(pg, "Do cao bay mac dinh", "FlyHeight", 20, 40, 350, 5)
+    PX.toggle(pg, "Dung cong dich chuyen nhanh", "UsePortal", nil, 4)
+    PX.numbox(pg, "Toc do bay (150-360)", "FlySpeed", 15, 150, 360, 5)
+    PX.numbox(pg, "Do cao bay mac dinh", "FlyHeight", 20, 40, 350, 6)
     PX.toggle(pg, "Bay tu do (WASD)", "Fly", function(v)
         if not v then PX.stopMove() end
-    end, 6)
+    end, 7)
     local isls = PX.islandNamesForSea()
     if F.SelectedIsland == "" and isls[1] then F.SelectedIsland = isls[1] end
-    PX.dropdown(pg, "Chon Dao", "SelectedIsland", PX.islandNamesForSea, 7)
-    PX.button(pg, "Bay toi Dao da chon", function() PX.flyToIsland(F.SelectedIsland) end, 8)
+    PX.dropdown(pg, "Chon Dao", "SelectedIsland", PX.islandNamesForSea, 8)
+    PX.button(pg, "Bay toi Dao da chon", function() PX.flyToIsland(F.SelectedIsland) end, 9)
     PX.button(pg, "Bay ve Spawn", function()
         local pos = Vector3.new(0, 60, 0)
         safe(function()
@@ -3689,7 +4117,7 @@ function PX.buildTabLocal()
         end)
         PX.moveTo(pos, F.FlySpeed, nil, 0)
         PX.toast("Bay ve Spawn")
-    end, 9)
+    end, 10)
 
     PX.section(pg, "Chi so & Toc", 20)
     PX.numbox(pg, "WalkSpeed", "Speed", 5, 16, 400, 21, function(v)
@@ -3710,7 +4138,9 @@ function PX.buildTabSetFarm()
     PX.section(pg, "Cau hinh danh & vu khi", 1)
     PX.dropdown(pg, "Chon Vu Khi", "Weapon", PX.WEAPONS, 2)
     PX.toggle(pg, "Fast Attack (RegisterHit)", "FastAttack", nil, 3)
-    PX.toggle(pg, "Auto Click M1", "AutoClick", nil, 4)
+    PX.toggle(pg, "Kill Aura (Quet quai quanh minh)", "KillAura", nil, 4)
+    PX.numbox(pg, "Ban kinh Kill Aura", "AuraRange", 50, 100, 1000, 5)
+    PX.toggle(pg, "Auto Click M1", "AutoClick", nil, 6)
     PX.toggle(pg, "Auto Buso Haki", "Buso", nil, 5)
     PX.toggle(pg, "Auto Ken Haki", "AutoKen", nil, 6)
     PX.toggle(pg, "Gom quai (Bring Mob)", "BringMob", nil, 7)
@@ -3761,10 +4191,22 @@ function PX.buildTabFarming()
 
     PX.section(pg, "Quai & Tuy chon", 20)
     PX.mobDrop = PX.dropdown(pg, "Chon Quai", "SelectedMob", PX.listMobNames, 21, function(v)
-        if v ~= "No mobs nearby" then F.MobName = v; F.FarmMode = "Name"; PX.syncAll() end
+        if v ~= "No mobs found" then F.MobName = v; PX.syncAll() end
     end)
-    PX.button(pg, "Lam moi danh sach Quai", function() if PX.mobDrop then PX.mobDrop.refresh() end; PX.toast("Refreshed Mobs") end, 22)
-    PX.textbox(pg, "Loc ten quai", "MobName", 23)
+    PX.toggle(pg, "Auto Farm Quai da chon", "FarmSelectedMob", function(v)
+        if v and (F.SelectedMob == "" or F.SelectedMob == "No mobs found") then
+            local all = PX.listMobNames()
+            if all[1] and all[1] ~= "No mobs found" then
+                F.SelectedMob = all[1]
+                F.MobName = all[1]
+                PX.syncAll()
+            end
+        elseif not v then
+            PX.clearHold(); PX.stopMove()
+        end
+    end, 22)
+    PX.button(pg, "Lam moi danh sach Quai", function() if PX.mobDrop then PX.mobDrop.refresh() end; PX.toast("Refreshed Mobs") end, 23)
+    PX.textbox(pg, "Loc ten quai", "MobName", 24)
 end
 
 function PX.buildTabBossChest()
@@ -3808,58 +4250,77 @@ function PX.buildTabFruitRaid()
     PX.section(pg, "Auto Raid", 20)
     PX.dropdown(pg, "Chon Chip Raid", "RaidChip", PX.CHIP_LIST, 21)
     PX.dropdown(pg, "Loai Raid", "RaidType", PX.RAID_TYPES, 22)
-    PX.button(pg, "Mua Chip Raid", function() PX.raidBuyChip(); PX.toast("Sent Buy Chip: " .. F.RaidChip, "ok") end, 23)
-    PX.toggle(pg, "Auto vao Raid", "RaidAuto", nil, 24)
-    PX.toggle(pg, "Auto danh & qua dao Raid", "RaidKill", function(v) if not v then PX.clearHold(); PX.stopMove() end end, 25)
-    PX.button(pg, "Bat dau Raid", function() PX.raidStart(); PX.toast("Start Raid!") end, 26)
-    PX.button(pg, "Roi khoi Raid", function() PX.raidLeave(); PX.toast("Left Raid") end, 27)
+    PX.toggle(pg, "Auto Mua Chip Raid", "RaidAutoBuy", nil, 23)
+    PX.button(pg, "Mua Chip Raid", function() PX.raidBuyChip(); PX.toast("Sent Buy Chip: " .. F.RaidChip, "ok") end, 24)
+    PX.toggle(pg, "Auto Di Raid (Co Chip o dau cung vao)", "RaidAuto", function(v)
+        if not v then PX.clearHold(); PX.stopMove(); PX.wasInRaid = false end
+    end, 25)
+    PX.toggle(pg, "Kill Aura trong Raid", "RaidKillAura", nil, 26)
+    PX.toggle(pg, "Kill Aura (Quet quai quanh minh)", "KillAura", nil, 27)
+    PX.button(pg, "Vao Raid ngay (Tu moi vi tri)", function() task.spawn(PX.raidStart) end, 28)
+    PX.button(pg, "Roi khoi Raid", function() PX.raidLeave(); PX.toast("Left Raid") end, 29)
 end
 
 function PX.buildTabSea()
     local pg = PX.newTab("Sea", "Su kien Bien", 8)
     PX.section(pg, "San Su kien Bien", 1)
-    PX.toggle(pg, "Auto san Sea Event", "SeaKill", function(v) if not v then PX.stopMove() end end, 2)
-    PX.toggle(pg, "Auto ne khi yeu mau", "SeaDodge", nil, 3)
-    PX.numbox(pg, "Nguong mau (%)", "SeaHP", 5, 5, 90, 4)
-    PX.numbox(pg, "Ban kinh tim Sea Event", "SeaRange", 100, 200, 6000, 5)
+    PX.toggle(pg, "Auto san Sea Event", "SeaKill", function(v) if not v then PX.clearHold(); PX.stopMove() end end, 2)
+    PX.toggle(pg, "Xoay vong full Vu khi & Skill", "SeaCycleWeapon", nil, 3)
+    PX.toggle(pg, "San Sea Beast", "SeaHuntSB", nil, 4)
+    PX.toggle(pg, "San Terrorshark", "SeaHuntTS", nil, 5)
+    PX.toggle(pg, "San Ca Map & Piranha", "SeaHuntMobs", nil, 6)
+    PX.toggle(pg, "San Thuyen Ma / Hai Tac", "SeaHuntShip", nil, 7)
+    PX.toggle(pg, "Auto ne khi yeu mau", "SeaDodge", nil, 8)
+    PX.numbox(pg, "Nguong mau (%)", "SeaHP", 5, 5, 90, 9)
+    PX.numbox(pg, "Do cao lo lung tren bien", "SeaHeight", 4, 24, 90, 10)
+    PX.numbox(pg, "Ban kinh tim Sea Event", "SeaRange", 100, 300, 6000, 11)
     PX.button(pg, "Bay toi Sea Event gan nhat", function()
-        local b = PX.findSeaBeast()
-        if b then PX.moveTo(b.Position, F.FlySpeed, nil, F.Height); PX.toast("Bay toi Sea Event!")
+        local b = PX.findSeaEvent()
+        if b then PX.moveTo(b.Position, F.FlySpeed, nil, F.SeaHeight); PX.toast("Bay toi Sea Event!")
         else PX.toast("Khong thay Sea Event", "err") end
-    end, 6)
+    end, 12)
     PX.button(pg, "Quet Sea Event quanh day", function()
-        local b, d = PX.findSeaBeast()
-        PX.toast(b and ("Sea Event: " .. math.floor(d or 0) .. "m") or "None")
-    end, 7)
+        local b, d, m = PX.findSeaEvent()
+        PX.toast(b and ((m and m.Name or "Sea Event") .. ": " .. math.floor(d or 0) .. "m") or "None")
+    end, 13)
 
     PX.section(pg, "Dao Bi An & Thuyen", 20)
+    PX.toggle(pg, "Auto lai Thuyen ra vung bien", "AutoSailSea", function(v) if not v then PX.stopMove() end end, 21)
+    PX.dropdown(pg, "Chon Vung Bien", "SeaZone", PX.ZONE_NAMES, 22)
+    PX.toggle(pg, "Tu quay ve Thuyen khi danh xong", "SeaReturnBoat", nil, 23)
+    PX.button(pg, "Bay ve Thuyen cua minh", function()
+        local _, seat = PX.findMyBoat()
+        if seat then PX.moveTo(seat.Position + Vector3.new(0, 4, 0), F.FlySpeed, nil, 0); PX.toast("Returning to Boat!", "ok")
+        else PX.toast("Khong thay Thuyen!", "err") end
+    end, 24)
     PX.button(pg, "Bay toi Dao Bi An (Mirage)", function()
         local p = PX.findSpecialIsland("mirage")
         if p then PX.moveTo(p, F.FlySpeed, nil, 80); PX.toast("Mirage Island!", "ok") else PX.toast("Khong co Mirage", "err") end
-    end, 21)
+    end, 25)
     PX.button(pg, "Bay toi Dao Cao (Kitsune)", function()
         local p = PX.findSpecialIsland("kitsune")
         if p then PX.moveTo(p, F.FlySpeed, nil, 60); PX.toast("Kitsune Island!", "ok") else PX.toast("Khong co Kitsune", "err") end
-    end, 22)
+    end, 26)
     PX.button(pg, "Bay toi Dao Nui Lua", function()
         local p = PX.findSpecialIsland("prehistoric")
         if p then PX.moveTo(p, F.FlySpeed, nil, 60); PX.toast("Prehistoric Island!", "ok") else PX.toast("Khong co Prehistoric", "err") end
-    end, 23)
-    PX.toggle(pg, "Tang toc do Thuyen", "BoatSpeedOn", nil, 24)
-    PX.numbox(pg, "Toc do Thuyen", "BoatSpeed", 25, 100, 600, 25)
+    end, 27)
+    PX.toggle(pg, "Tang toc do Thuyen", "BoatSpeedOn", nil, 28)
+    PX.numbox(pg, "Toc do Thuyen", "BoatSpeed", 25, 100, 600, 29)
 end
 
 function PX.buildTabESP()
     local pg = PX.newTab("ESP", "ESP", 9)
     PX.section(pg, "Hien thi Xuyen tuong", 1)
-    PX.toggle(pg, "ESP Nguoi choi", "ESPPlayer", nil, 2)
-    PX.toggle(pg, "ESP Quai thuong", "ESPMob", nil, 3)
-    PX.toggle(pg, "ESP Boss", "ESPBoss", nil, 4)
-    PX.toggle(pg, "ESP Ruong", "ESPChest", nil, 5)
-    PX.toggle(pg, "ESP Devil Fruit", "ESPFruit", nil, 6)
-    PX.toggle(pg, "ESP Dao Bi An / Kitsune", "ESPIsland", nil, 7)
-    PX.toggle(pg, "Hien ten & khoang cach", "ESPDist", nil, 8)
-    PX.button(pg, "Xoa sach ESP", function() PX.clearESP(); PX.toast("Cleared ESP") end, 9, THEME.Danger)
+    PX.toggle(pg, "ESP Nguoi choi", "ESPPlayer", PX.forceESP, 2)
+    PX.toggle(pg, "ESP Quai thuong", "ESPMob", PX.forceESP, 3)
+    PX.toggle(pg, "ESP Boss", "ESPBoss", PX.forceESP, 4)
+    PX.toggle(pg, "ESP Ruong", "ESPChest", PX.forceESP, 5)
+    PX.toggle(pg, "ESP Devil Fruit", "ESPFruit", PX.forceESP, 6)
+    PX.toggle(pg, "ESP Su kien Bien", "ESPSea", PX.forceESP, 7)
+    PX.toggle(pg, "ESP Dao Bi An / Kitsune", "ESPIsland", PX.forceESP, 8)
+    PX.toggle(pg, "Hien ten & khoang cach", "ESPDist", PX.forceESP, 9)
+    PX.button(pg, "Xoa sach ESP", function() PX.clearESP(); PX.toast("Cleared ESP") end, 10, THEME.Danger)
 end
 
 function PX.buildTabPvP()
@@ -3895,7 +4356,7 @@ function PX.buildTabWebhook()
     PX.toggle(pg, "Bao khi chet", "HookDeath", nil, 6)
     PX.button(pg, "Gui thu Webhook", function()
         if not F.HookURL or F.HookURL == "" then PX.toast("Chua dan URL Webhook!", "err"); return end
-        PX.hook("Test webhook tu PulseX Hub v5.0!", true)
+        PX.hook("Test webhook tu PulseX Hub v5.2!", true)
         PX.toast("Da gui thu Webhook!", "ok")
     end, 7)
 end
@@ -4084,6 +4545,9 @@ end
 PX.questTick = 0
 
 function PX.farmWant()
+    if F.FarmSelectedMob and F.SelectedMob ~= "" and F.SelectedMob ~= "No mobs found" then
+        return F.SelectedMob
+    end
     local m = F.FarmMode
     if m == "Name" or m == "Mastery" then return (F.MobName ~= "" and F.MobName) or F.SelectedMob or "" end
     if m == "Quest" then
@@ -4111,7 +4575,7 @@ end
 function PX.handleQuest(r)
     if PX.hasQuest() then return false end
     if os.clock() - PX.questTick < 3 then return false end
-    local cq = PX.currentQuest()
+    local cq = (F.FarmSelectedMob and PX.questForMob(F.SelectedMob)) or PX.currentQuest()
     local npcPos = PX.resolveQuestNPCPos(cq) or PX.questNPCPos
     if npcPos and (npcPos - r.Position).Magnitude > 25 then
         PX.clearHold()
@@ -4121,12 +4585,16 @@ function PX.handleQuest(r)
     end
     PX.questTick = os.clock()
     if PX.Move.target then PX.stopMove() end
-    PX.startQuest()
+    if F.FarmSelectedMob and cq then
+        PX.invoke("StartQuest", cq[3], cq[4])
+    else
+        PX.startQuest()
+    end
     return false
 end
 
 function PX.farmStep(r)
-    local m = F.FarmMode
+    local m = F.FarmSelectedMob and "Name" or F.FarmMode
     if m == "Bones" then
         local part, model = PX.nearestMobAny(4000, PX.BONE_MOBS)
         if not part then
@@ -4181,12 +4649,12 @@ function PX.farmStep(r)
         return
     end
 
-    if F.Quest and (m == "Quest" or m == "Level") then
+    if F.Quest and (m == "Quest" or m == "Level" or (F.FarmSelectedMob and PX.questForMob(F.SelectedMob) ~= nil)) then
         if PX.handleQuest(r) then return end
     end
 
     local want = PX.farmWant()
-    local cq = PX.currentQuest()
+    local cq = (F.FarmSelectedMob and PX.questForMob(F.SelectedMob)) or PX.currentQuest()
     local rng = (want ~= "") and math.max(F.Range, 3000) or F.Range
     local part, model = PX.nearestMob(rng, want)
 
@@ -4265,14 +4733,29 @@ function PX.updateStatusUI(r, lastLvl)
     if PX.stMetaLbl then
         PX.stMetaLbl.Text = string.format("Ping: %dms | Players: %d", PX.pingValue(), Players and #Players:GetPlayers() or 0)
     end
-    PX.updateGachaLabel()
     return lvl
 end
+
+-- Dedicated Turbo Bone Auto-Trade Loop (~8 trades/sec, auto-sleeps 3s when out of bones/limit)
+task.spawn(function()
+    while not F.Stop do
+        if F.AutoBone then
+            local ok, res = pcall(function() return PX.invoke("Bones", "Buy", 1, 1) end)
+            if ok and (res == 0 or res == false) then
+                task.wait(3)
+            else
+                task.wait(0.12)
+            end
+        else
+            task.wait(0.4)
+        end
+    end
+end)
 
 -- Main loop (optimized ticks)
 task.spawn(function()
     local tickN, lastLvl, notifiedMirage = 0, nil, false
-    local busoT, kenT, raceT, boneT, storeT, raidT = 0, 0, 0, 0, 0, 0
+    local busoT, kenT, raceT, storeT, gachaT = 0, 0, 0, 0, 0
     while not F.Stop do
         pcall(function()
             tickN = tickN + 1
@@ -4307,18 +4790,18 @@ task.spawn(function()
                 end
             end
 
-            -- Auto Stat / Bone / StoreFruit / Gacha
+            -- Auto Stat / StoreFruit / In-Place Gacha (no timer) / Standalone Kill Aura
             if F.StatAuto and tickN % 5 == 0 then PX.invoke("AddPoint", F.StatPriority or "Melee", 1) end
-            if F.AutoBone and now - boneT > 2 then boneT = now; PX.invoke("Bones", "Buy", 1, 1) end
             if F.AutoStoreFruit and now - storeT > 3 then storeT = now; PX.autoStoreFruits() end
-            if F.AutoGacha and (F.GachaReadyUnix or 0) <= os.time() and tickN % 50 == 0 then task.spawn(PX.rollGacha) end
+            if F.AutoGacha and now - gachaT > 20 then gachaT = now; task.spawn(PX.rollGacha, true) end
+            if F.KillAura and r then PX.stepKillAura(F.AuraRange or 450) end
             if F.SpamJoin and tostring(F.InputJobId or "") ~= "" and tickN % 15 == 0 then
                 safe(function() TP:TeleportToPlaceInstance(game.PlaceId, F.InputJobId:gsub("%s+", ""), plr) end)
             end
 
             -- Safe Sky Escape on Low HP
             local hpPct = PX.hpPercent()
-            if F.SafeSky and r and hpPct <= (F.SafeSkyHP or 30) and (F.Farm or F.BossAuto or F.RaidKill) then
+            if F.SafeSky and r and hpPct <= (F.SafeSkyHP or 30) and (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill) then
                 PX.safeSkyActive = true
                 PX.clearHold()
                 PX.setAction("Safe Sky (" .. math.floor(hpPct) .. "% HP)")
@@ -4327,18 +4810,18 @@ task.spawn(function()
                 PX.safeSkyActive = false
             end
 
-            -- Priorities: Dodge > Boss > Fruit > Farm > Chest > Raid > Sea > PvP
-            local dodging = F.SeaDodge and r and hpPct < F.SeaHP and PX.findSeaBeast() ~= nil
+            -- Priorities: Dodge > Boss > Fruit > Farm/SelectedMob > Chest > Raid > Sea > Sail > PvP
+            local dodging = F.SeaDodge and r and hpPct < F.SeaHP and PX.findSeaEvent() ~= nil
             local bossHere = F.BossAuto and r and PX.findBoss(F.BossRange) ~= nil
             local fruitHere = F.Fruit and r and (PX.findFruits()[1] ~= nil) and ((PX.findFruits()[1].pos - r.Position).Magnitude < F.FruitRange)
             local busy = dodging or bossHere or fruitHere
-            if busy and PX.Hold.part then PX.clearHold() end
+            if busy and PX.Hold.part and not (bossHere and PX.Hold.model) then PX.clearHold() end
 
             if dodging then
-                local b = PX.findSeaBeast()
+                local b = PX.findSeaEvent()
                 if b and not PX.Move.target then
                     local dir = (r.Position - b.Position)
-                    PX.moveTo(r.Position + (dir.Magnitude < 1 and Vector3.new(0, 1, 0) or dir.Unit) * 160, F.FlySpeed, nil, 25)
+                    PX.moveTo(r.Position + (dir.Magnitude < 1 and Vector3.new(0, 1, 0) or dir.Unit) * 180, F.FlySpeed, nil, 30)
                     PX.setAction("Sea Dodge!")
                 end
             elseif bossHere then
@@ -4350,7 +4833,7 @@ task.spawn(function()
                         PX.setAction("Boss -> " .. math.floor(bd) .. "m")
                     else
                         if PX.Move.target then PX.stopMove() end
-                        PX.Hold.part, PX.Hold.model = b, b.Parent
+                        PX.Hold.part, PX.Hold.model, PX.Hold.customY = b, b.Parent, F.Height
                         PX.setAction("Fighting Boss")
                         PX.doAttack(F.Weapon)
                         if F.Skill then PX.doSkill(F.Weapon) end
@@ -4368,7 +4851,7 @@ task.spawn(function()
                         if F.HookFruit then PX.hook("Collected Fruit: " .. tostring(f.name)) end
                     end
                 end
-            elseif F.Farm and r then
+            elseif (F.Farm or F.FarmSelectedMob) and r then
                 PX.farmStep(r)
                 busy = true
             elseif F.Attack then
@@ -4400,44 +4883,48 @@ task.spawn(function()
                 end
             end
 
-            -- Raid Auto Start & Kill + Next Island
-            if F.RaidAuto and not PX.inRaid() and now - raidT > 5 then
-                raidT = now; PX.raidStart()
-            end
-            if F.RaidKill and r and not busy and PX.inRaid() then
-                local part, model = PX.nearestMob(2500, "")
-                if part then
-                    if (part.Position - r.Position).Magnitude > (F.Height or 12) + 25 then
-                        PX.clearHold()
-                        if not PX.Move.target then PX.moveTo(part.Position, F.FlySpeed, nil, F.Height) end
-                    else
-                        if PX.Move.target then PX.stopMove() end
-                        PX.Hold.part, PX.Hold.model = part, model
-                        if F.BringMob then PX.bringMobs(model) end
-                        PX.doAttack(F.Weapon)
-                        if F.Skill then PX.doSkill(F.Weapon) end
-                    end
-                else
-                    local ni = PX.nextRaidIslandPos()
-                    if ni and not PX.Move.target then
-                        PX.moveTo(ni, F.FlySpeed, nil, 60)
-                        PX.setAction("Raid -> Next Island")
-                    end
+            -- Raid v2 (Enter from anywhere with chip + Island 1->5 + Kill Aura)
+            local currentlyInRaid = (F.RaidAuto or F.RaidKill) and PX.inRaid() or false
+            if currentlyInRaid and r and not busy then
+                busy = true
+                PX.stepRaidCombat(r)
+            else
+                if not currentlyInRaid then PX.wasInRaid = false end
+                if F.RaidAuto and r and not busy and not currentlyInRaid then
+                    busy = true
+                    PX.stepEnterRaid(r)
                 end
             end
 
-            -- Sea Beast & PvP
+            -- Sea Event v2 (Air-Hold + Weapon/Skill Cycle + Auto-Sail + Return to Boat)
             if F.SeaKill and r and not busy then
-                local b, bd = PX.findSeaBeast()
+                local b, bd, bm = PX.findSeaEvent()
                 if b then
-                    if bd > F.AttackDist + 15 then
-                        if not PX.Move.target then PX.moveTo(b.Position, F.FlySpeed, nil, F.Height + 10) end
+                    busy = true
+                    local hoverY = math.max(F.SeaHeight or 42, 24)
+                    if bd > hoverY + 32 then
+                        PX.clearHold()
+                        if not PX.Move.target then PX.moveTo(b.Position, F.FlySpeed, nil, hoverY) end
+                        PX.setAction("Sea -> " .. (bm and bm.Name or "Target") .. " " .. math.floor(bd) .. "m")
                     else
                         if PX.Move.target then PX.stopMove() end
-                        PX.doAttack(F.Weapon)
-                        if F.Skill then PX.doSkill(F.Weapon) end
+                        PX.Hold.part, PX.Hold.model, PX.Hold.customY = b, bm, hoverY
+                        PX.setAction("Hunting " .. (bm and bm.Name or "Sea Event"))
+                        PX.doSeaCombat()
+                    end
+                elseif F.AutoSailSea then
+                    PX.clearHold()
+                    PX.stepAutoSail()
+                elseif F.SeaReturnBoat then
+                    PX.clearHold()
+                    local _, seat = PX.findMyBoat()
+                    if seat and (seat.Position - r.Position).Magnitude > 18 then
+                        if not PX.Move.target then PX.moveTo(seat.Position + Vector3.new(0, 4, 0), F.FlySpeed, nil, 0) end
+                        PX.setAction("Returning to Boat...")
                     end
                 end
+            elseif F.AutoSailSea and r and not busy then
+                PX.stepAutoSail()
             end
             if F.PvPAuto and r and not busy then
                 local p, pd = PX.findPvPTarget(F.PvPRange)
@@ -4455,16 +4942,9 @@ task.spawn(function()
                 end
             end
 
-            -- Status, Mirage webhook & Gacha ready toast
+            -- Status & Mirage webhook
             if tickN % 6 == 0 then
                 lastLvl = PX.updateStatusUI(r, lastLvl)
-                if F.GachaNotify and (F.GachaReadyUnix or 0) > 0 and os.time() >= F.GachaReadyUnix and not PX.gachaNotified then
-                    PX.gachaNotified = true
-                    F.GachaReadyUnix = 0
-                    PX.updateGachaLabel()
-                    PX.toast(F.Lang == "en" and "Gacha is READY!" or "Den gio Random Fruit roi!", "ok")
-                    if F.HookFruit then PX.hook("Blox Fruit Gacha is READY!") end
-                end
                 if F.HookEvent then
                     local hasMir = PX.findSpecialIsland("mirage") ~= nil
                     if hasMir and not notifiedMirage then
@@ -4524,7 +5004,7 @@ function PX.playIntro()
         Position = UDim2.new(0, 0, 0, 44),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "Blox Fruits  •  v5.0",
+        Text = "Blox Fruits  •  v5.2",
         TextColor3 = THEME.Accent,
         TextSize = 10,
         ZIndex = 51,
@@ -4557,7 +5037,7 @@ function PX.playIntro()
 end
 
 --====================== START ======================
-PX.setAction("PulseX v5.0")
+PX.setAction("PulseX v5.2")
 task.spawn(function()
     safe(PX.playIntro)
     safe(function() if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end end)
@@ -4568,10 +5048,8 @@ task.spawn(function()
         PX.fit()
         PX.scr.Scale = PX.baseScale
     end
-    PX.toast(F.Lang == "en" and "PulseX Hub v5.0 Ready!" or "PulseX Hub v5.0 San sang!", "ok")
-    task.wait(1)
-    safe(PX.checkGachaTime, true)
+    PX.toast(F.Lang == "en" and "PulseX Hub v5.2 Ready!" or "PulseX Hub v5.2 San sang!", "ok")
 end)
 safe(function()
-    print("[PulseX] v5.0 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX] v5.2 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
