@@ -1,6 +1,6 @@
 --[[
 =====================================================================
-    PulseX Hub  v6.0   |   Blox Fruits        (24/12/2026)
+    PulseX Hub  v6.3   |   Blox Fruits        (24/12/2026)
     ---------------------------------------------------------------
     - Pure Roblox ScreenGui (No Rayfield / No Drawing / No external lib)
     - Compatible: Velocity, Volcano, Solara, Delta, Fluxus, Arceus X, CodeX, Hydrogen
@@ -67,7 +67,7 @@ local F = {
     FlySpeed       = 260,
     FlyHeight      = 120,
     UsePortal      = true,
-    TPMode         = "fly",          -- "fly" | "instant"
+    TPMode         = "auto",          -- (v6.3) bay + cong tu dong, khong con che do rieng
     Fly            = false,
     SelectedIsland = "",
     SelectedGate   = "",
@@ -150,7 +150,7 @@ local function safe(fn, ...)
     return nil
 end
 
-safe(function() print("[PulseX] Booting v6.0...") end)
+safe(function() print("[PulseX] Booting v6.3...") end)
 
 if not safe(function() return game:IsLoaded() end) then
     safe(function() game.Loaded:Wait() end)
@@ -374,7 +374,7 @@ local EN_MAP = {
     ["Giao dien & Ngon ngu"] = "Theme & Language",
     ["Toi uu FPS / Fix Lag"] = "Performance & Visuals",
     ["Cau hinh & Thoat"] = "Config & Unload",
-    -- v6.0 new tabs & controls
+    -- v6.3 new tabs & controls
     ["Bang dieu khien"] = "Dashboard",
     ["Dao & Dich chuyen"] = "Islands & Teleport",
     ["Raid"] = "Raid",
@@ -387,19 +387,20 @@ local EN_MAP = {
     ["BAT COMBO FARM (Farm + Ruong + Trai + Aura)"] = "COMBO FARM (Farm + Chest + Fruit + Aura)",
     ["BAT COMBO BIEN (Sea + Sail + Aura)"] = "COMBO SEA (Sea + Sail + Aura)",
     ["BAT COMBO RAID (Raid + Aura)"] = "COMBO RAID (Raid + Aura)",
-    ["TAT KHAN CAP (Panic - tat het)"] = "PANIC (Turn Everything Off)",
+    ["Di chuyen nhanh"] = "Quick Travel",
+    ["Lam moi diem den"] = "Refresh destinations",
     ["Dich chuyen nhanh (TP tuc thoi)"] = "Quick Teleport",
     ["Lam moi danh sach diem TP"] = "Refresh Teleport Points",
     ["Cong dich chuyen"] = "Portal Gates",
     ["Bay toi Dao"] = "Fly to Islands",
     ["Dao dac biet & Submerged"] = "Special Islands & Submerged",
-    ["TP toi Mirage Island"] = "TP to Mirage Island",
-    ["TP toi Kitsune Island"] = "TP to Kitsune Island",
-    ["TP toi Prehistoric Island"] = "TP to Prehistoric Island",
+    ["Di toi Mirage Island"] = "Travel to Mirage Island",
+    ["Di toi Kitsune Island"] = "Travel to Kitsune Island",
+    ["Di toi Prehistoric Island"] = "Travel to Prehistoric Island",
     ["Xuong Submerged (Dao Ca Tiki)"] = "Enter Submerged Island",
     ["Thuyen & Lai"] = "Boat & Sailing",
-    ["TP ve Thuyen cua minh"] = "TP to My Boat",
-    ["TP toi Phong Raid"] = "TP to Raid Lobby",
+    ["Di toi Thuyen cua minh"] = "Go to My Boat",
+    ["Di toi Phong Raid"] = "Travel to Raid Lobby",
     ["Bay & Di chuyen"] = "Flight & Movement",
     ["Chi so & Toc"] = "Stats & Speed",
     ["Toc do & Suc manh"] = "Race & Power",
@@ -427,7 +428,7 @@ local EN_MAP = {
     ["Doi Xuong (Roll Bone)"] = "Roll Bones",
     ["Trade nhanh 10 lan Xuong"] = "Roll 10x Bones",
     ["Tu dong Doi Xuong"] = "Auto Roll Bones (Turbo)",
-    ["Dung cong dich chuyen nhanh"] = "Use Portal Shortcuts",
+    ["Tu dong qua cong khi di xa"] = "Auto portal for long trips",
     ["Toc do bay (120-300)"] = "Flight Speed (120-300)",
     ["Do cao dung yen Raid"] = "Raid Sky Hover Height",
     ["Auto Farm Quai da chon"] = "Auto Farm Selected Mob",
@@ -610,6 +611,19 @@ function PX.corner(obj, r)
     return PX.mk("UICorner", { CornerRadius = UDim.new(0, r or 5) }, obj)
 end
 
+-- Liquid glass: gradient do dam (sang o tren, mo o duoi) + vet sang mo
+function PX.liquid(obj, flip)
+    local g = PX.mk("UIGradient", {
+        Rotation = flip and -90 or 90,
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.18),
+            NumberSequenceKeypoint.new(0.55, 0.62),
+            NumberSequenceKeypoint.new(1, 0.9),
+        }),
+    }, obj)
+    return g
+end
+
 function PX.tw(obj, dur, props, style, dir)
     if not TS then return nil end
     local t = TS:Create(
@@ -633,6 +647,32 @@ PX.Main = PX.mk("Frame", {
     Visible = false,
 }, sg)
 PX.corner(PX.Main, 9)
+PX.MainSheen = PX.mk("Frame", {
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+    BackgroundTransparency = 0.94,
+    Size = UDim2.new(1, 0, 0, 140),
+    BorderSizePixel = 0,
+    Active = false,
+    ZIndex = 0,
+}, PX.Main)
+PX.corner(PX.MainSheen, 9)
+PX.MainSheenGrad = PX.mk("UIGradient", {
+    Rotation = 100,
+    Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.42, 0.55),
+        NumberSequenceKeypoint.new(0.58, 0.3),
+        NumberSequenceKeypoint.new(1, 1),
+    }),
+}, PX.MainSheen)
+PX.sheenT = 0
+task.spawn(function()
+    while sg and sg.Parent do
+        PX.sheenT = (PX.sheenT + 0.02) % 1
+        safe(function() PX.MainSheenGrad.Offset = Vector2.new(0, -PX.sheenT) end)
+        task.wait(0.1)
+    end
+end)
 PX.MainStroke = PX.mk("UIStroke", {
     Color = THEME.ShellRim,
     Thickness = 1,
@@ -702,7 +742,7 @@ PX.TopSub = PX.mk("TextLabel", {
     Position = UDim2.new(0, 42, 0, 21),
     Size = UDim2.new(0, 190, 0, 12),
     Font = Enum.Font.GothamMedium,
-    Text = "BLOX FRUITS  •  v6.0",
+    Text = "BLOX FRUITS  •  v6.3",
     TextColor3 = THEME.Muted,
     TextSize = 8.5,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -848,8 +888,8 @@ PX.Sidebar = PX.mk("ScrollingFrame", {
     Position = UDim2.new(0, 5, 0, 39),
     Size = UDim2.new(1, -10, 1, -45),
     BorderSizePixel = 0,
-    ScrollBarThickness = 2,
-    ScrollBarImageColor3 = Color3.fromRGB(190, 195, 205),
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = THEME.Accent,
     CanvasSize = UDim2.new(0, 0, 0, 0),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
     ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -949,7 +989,7 @@ PX.VerLbl = PX.mk("TextLabel", {
     Position = UDim2.new(1, -96, 0, 0),
     Size = UDim2.new(0, 88, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "PulseX v6.0",
+    Text = "PulseX v6.3",
     TextColor3 = THEME.AccentDim,
     TextSize = 9,
     TextXAlignment = Enum.TextXAlignment.Right,
@@ -1177,7 +1217,7 @@ PX.NavSearch.FocusLost:Connect(function() PX.SearchStroke.Color = THEME.RowStrok
 function PX.tabGroup(title, order)
     local t = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 20),
+        Size = UDim2.new(1, 0, 0, 18),
         Font = Enum.Font.GothamBold,
         Text = tr(title),
         TextColor3 = THEME.Muted,
@@ -1197,7 +1237,7 @@ function PX.newTab(name, label, order)
     local b = PX.mk("TextButton", {
         BackgroundColor3 = THEME.TabActive,
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 27),
+        Size = UDim2.new(1, 0, 0, 25),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamSemibold,
         Text = "       " .. tr(label),
@@ -1317,8 +1357,9 @@ function PX.infoRow(parent, initText, order)
         BorderSizePixel = 0,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 4)
+    PX.corner(row, 6)
     PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
+    PX.liquid(row)
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.new(0, 10, 0, 0),
@@ -1344,8 +1385,9 @@ function PX.toggle(parent, label, key, cb, order, desc)
         AutoButtonColor = false,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 4)
+    PX.corner(row, 6)
     PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
+    PX.liquid(row)
 
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
@@ -1436,8 +1478,9 @@ function PX.button(parent, label, cb, order, customColor)
         BorderSizePixel = 0,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 4)
+    PX.corner(row, 6)
     PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
+    PX.liquid(row)
 
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
@@ -1464,7 +1507,8 @@ function PX.button(parent, label, cb, order, customColor)
         TextSize = 10.5,
         AutoButtonColor = false,
     }, row)
-    PX.corner(btn, 4)
+    PX.corner(btn, 6)
+    PX.liquid(btn)
     if not customColor then
         PX.bindAccent(function() btn.BackgroundColor3 = THEME.AccentBtn end)
     end
@@ -1484,8 +1528,9 @@ function PX.numbox(parent, label, key, step, minv, maxv, order, cb)
         BorderSizePixel = 0,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 4)
+    PX.corner(row, 6)
     PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
+    PX.liquid(row)
 
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
@@ -1565,8 +1610,9 @@ function PX.textbox(parent, label, key, order, cb)
         BorderSizePixel = 0,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 4)
+    PX.corner(row, 6)
     PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
+    PX.liquid(row)
 
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
@@ -1756,6 +1802,48 @@ end
 function PX.enemiesFolder()
     return workspace:FindFirstChild("Enemies")
 end
+
+-- Nuoc / dai duong: tim mat nuoc gan nhan vat (Blox Fruits day nuoc lam nhan vat bi bat len -> farm duoi nuoc bi giat)
+PX.waterSurf, PX.waterT = nil, 0
+function PX.planarDist(a, b)
+    local d = a - b
+    return math.sqrt(d.X * d.X + d.Z * d.Z)
+end
+function PX.waterSurfaceY(atPos)
+    local T = workspace:FindFirstChildOfClass("Terrain")
+    local r = PX.hrp()
+    if not T or (not r and not atPos) then return nil end
+    local now = os.clock()
+    if not atPos and PX.waterT and (now - PX.waterT) < 1.5 then return PX.waterSurf end
+    if not atPos then PX.waterT = now end
+    local function matAt(p)
+        local ok, mats = pcall(function()
+            return T:ReadVoxels(Region3.new(p - Vector3.new(2, 2, 2), p + Vector3.new(2, 2, 2)), 4)
+        end)
+        if not ok or not mats then return false end
+        local ok2, isWater = pcall(function()
+            local sz = mats.Size
+            for x = 1, sz.X do
+                for y = 1, sz.Y do
+                    for z = 1, sz.Z do
+                        if mats[x][y][z] == Enum.Material.Water then return true end
+                    end
+                end
+            end
+            return false
+        end)
+        return ok2 and isWater or false
+    end
+    local base = atPos or r.Position
+    if not matAt(base) then PX.waterSurf = nil; return nil end
+    local surf = nil
+    for i = 1, 30 do
+        local p = base + Vector3.new(0, i * 4, 0)
+        if not matAt(p) then surf = p.Y - 2; break end
+    end
+    PX.waterSurf = surf
+    return surf
+end
 function PX.statValue(name)
     local ok, v = pcall(function()
         if name == "Level" then return plr.Data.Level.Value end
@@ -1904,31 +1992,57 @@ function PX.findNPCPos(names, fallbackPos)
     return fallbackPos
 end
 
--- Instant teleport (no flight, no rubberband): stream -> CFrame -> zero velocity
-function PX.instantTP(pos, label)
+-- Di chuyen thong minh: uu tien cong dich chuyen (server teleport that) roi bay not doan cuoi
+function PX.travelTo(pos, label)
+    if typeof(pos) == "CFrame" then pos = pos.Position end
     if typeof(pos) ~= "Vector3" then return false end
     local r = PX.hrp()
     if not r then return false end
-    PX.stopMove()
     PX.clearHold()
-    safe(function() plr:RequestStreamAroundAsync(pos) end)
-    safe(function()
-        r.CFrame = CFrame.new(pos)
-        r.AssemblyLinearVelocity = Vector3.zero
-        r.AssemblyAngularVelocity = Vector3.zero
-    end)
-    PX.Move.virtualPos, PX.Move.lastPos = pos, pos
-    PX.Move.t, PX.Move.stuck = 0, 0
-    task.spawn(function()
-        task.wait(0.25)
-        local cr = PX.hrp()
-        if cr and (cr.Position - pos).Magnitude > 120 then
-            safe(function() cr.CFrame = CFrame.new(pos) end)
-        end
-    end)
-    PX.setAction("TP: " .. tostring(label or "Diem den"))
+    PX.stopMove()
+    local lbl = tostring(label or "diem den")
+    local d = (pos - r.Position).Magnitude
+    if d <= 260 then
+        PX.moveTo(pos, math.min(F.FlySpeed or 260, 220), nil, 6)
+        PX.setAction("Bay toi " .. lbl .. " (" .. math.floor(d) .. "m)")
+        return true
+    end
+    local g = (F.UsePortal ~= false) and PX.pickGate(pos, r.Position) or nil
+    if g then
+        PX.portalBusy = true
+        task.spawn(function()
+            local ok, used = false, nil
+            local cur, hops = g, 0
+            while cur and hops < 2 do
+                hops = hops + 1
+                used = used and (used .. " > ") or ""
+                used = used .. cur.name
+                PX.setAction("Cong: " .. cur.name)
+                ok = PX.useGate(cur)
+                task.wait(0.35)
+                local cr = PX.hrp()
+                if not cr then break end
+                if (pos - cr.Position).Magnitude <= 900 then break end
+                local nxt = (F.UsePortal ~= false) and PX.pickGate(pos, cr.Position) or nil
+                if nxt and nxt.name == cur.name then nxt = nil end
+                cur = nxt
+            end
+            PX.portalBusy = false
+            local cr = PX.hrp()
+            if cr and (pos - cr.Position).Magnitude > 60 then
+                PX.moveTo(pos, F.FlySpeed or 260, nil, F.FlyHeight or 120)
+                PX.setAction("Bay toi " .. lbl)
+            end
+            PX.toast((ok and "Qua cong: " or "Cong loi, bay thang: ") .. tostring(used or g.name), ok and "ok" or "err")
+        end)
+        return true
+    end
+    PX.moveTo(pos, F.FlySpeed or 260, nil, F.FlyHeight or 120)
+    PX.setAction("Bay toi " .. lbl)
     return true
 end
+
+-- (v6.3) Bo dich chuyen tuc thoi: moi diem den deu qua PX.travelTo (cong + bay muot)
 
 -- Destinations for the Quick-TP grid (resolver returns Vector3 or nil)
 function PX.quickTPList()
@@ -1977,8 +2091,8 @@ function PX.quickTP(entry)
         return
     end
     pos = pos + Vector3.new(0, 4, 0)
-    PX.instantTP(pos, entry[1])
-    PX.toast("TP: " .. tostring(entry[1]), "ok")
+    PX.travelTo(pos, entry[1])
+    PX.toast("Dang di: " .. tostring(entry[1]), "ok")
 end
 
 function PX.panic()
@@ -2271,7 +2385,7 @@ function PX.bringMobs(model, clusterPos)
             local h = m:FindFirstChildOfClass("Humanoid")
             if p and h and h.Health > 0 then
                 local sameName = (not targetName) or (m.Name == targetName)
-                if sameName and (p.Position - center).Magnitude <= range then
+                if sameName and (PX.planarDist(p.Position, center) <= range or (p.Position - center).Magnitude <= range) then
                     safe(function()
                         p.CFrame = CFrame.new(center.X, center.Y, center.Z)
                         p.CanCollide = false
@@ -2532,7 +2646,7 @@ PX.noclipActive = false
 PX.safeSkyActive = false
 PX.lastPortalT  = 0
 
--- v6.0 Smart Gates: 3 cong chinh / Sea (travel = true) + cong dac biet (chi dung khi dich o ngay canh)
+-- v6.3 Smart Gates: 3 cong chinh / Sea (travel = true) + cong dac biet (chi dung khi dich o ngay canh)
 -- Moi cong co nhieu toa do ung vien (server so khop requestEntrance) -> thu lan luot, xac nhan da dich chuyen that.
 PX.GATES = {
     [1] = {
@@ -2758,14 +2872,7 @@ function PX.moveTo(pos, speed, follow, yOffset)
     if not r then return end
     local oy = yOffset or 0
     local dest = pos + Vector3.new(0, oy, 0)
-    if F.TPMode == "instant" then
-        PX.releaseFlightRig()
-        safe(function()
-            r.CFrame = CFrame.new(dest)
-            r.AssemblyLinearVelocity = Vector3.zero
-        end)
-        return
-    end
+    -- (v6.3) Khong con dich chuyen tuc thoi: moi duong dai deu bay muot hoac qua cong
     -- Avoid restarting flight when already smoothly gliding to virtually the same point
     if PX.Move.active and PX.Move.target and (PX.Move.target - dest).Magnitude < 4 and not follow then
         return
@@ -2867,6 +2974,11 @@ function PX.stepMove(dt)
         if PX.Hold.staticPos and (F.RaidAuto or F.RaidKill or F.Farm or F.FarmSelectedMob or F.BossAuto) then
             PX.ensureZeroBV()
             local sp = PX.Hold.staticPos
+            local wy = PX.waterSurfaceY()
+            if wy and sp.Y < wy + 20 and F.BringMob then
+                sp = Vector3.new(sp.X, wy + 20, sp.Z)
+                PX.Hold.staticPos = sp
+            end
             local diff = sp - r.Position
             local dHold = diff.Magnitude
             safe(function()
@@ -2887,6 +2999,10 @@ function PX.stepMove(dt)
             PX.ensureZeroBV()
             local oy = PX.Hold.customY or (F.Height or 12)
             local targetAbove = PX.Hold.part.Position + Vector3.new(0, oy, 0)
+            local wy2 = PX.waterSurfaceY()
+            if wy2 and targetAbove.Y < wy2 + 20 and F.BringMob then
+                targetAbove = Vector3.new(targetAbove.X, wy2 + 20, targetAbove.Z)
+            end
             if F.SeaKill and PX.Hold.customY then
                 targetAbove = Vector3.new(targetAbove.X, math.max(targetAbove.Y, 34), targetAbove.Z)
             end
@@ -3002,7 +3118,7 @@ function PX.stepMove(dt)
         PX.Move.lastPos = curPos
         PX.Move.t = 0
         if PX.Move.stuck >= 3 then
-            if F.AntiStuck then
+            if F.AntiStuck and not PX.waterSurfaceY() then
                 PX.Move.stuck = 0
                 PX.Move.virtualPos = curPos + Vector3.new(0, 16, 0)
                 PX.Move.lastPos = curPos
@@ -3867,9 +3983,8 @@ function PX.flyToIsland(name)
         task.spawn(function() safe(PX.tryEnterSubmerged) end)
     end
     if pos then
-        PX.moveTo(pos, F.FlySpeed, nil, 0)
-        PX.setAction("Bay toi " .. tostring(name))
-        PX.toast("Bay toi: " .. tostring(name), "ok")
+        PX.travelTo(pos, name)
+        PX.toast("Di toi: " .. tostring(name), "ok")
     else
         PX.toast("Khong tim thay dao!", "err")
     end
@@ -4778,7 +4893,6 @@ end
 PX.STATS = { "Melee", "Defense", "Sword", "Gun", "Demon Fruit" }
 PX.FARM_MODES = { "Level", "Quest", "Nearest", "Name", "Bones", "Katakuri", "Mastery" }
 PX.WEAPONS = { "Melee", "Sword", "Gun", "Blox Fruit" }
-PX.TP_MODES = { "fly", "instant" }
 PX.RAID_TYPES = { "Normal", "Advanced" }
 
 function PX.buildTabHome()
@@ -4797,8 +4911,6 @@ function PX.buildTabHome()
     PX.toggle(pg, "Auto nhat Ruong", "Chest", nil, 14)
     PX.toggle(pg, "Auto nhat Trai", "Fruit", nil, 15)
     PX.toggle(pg, "Auto san Sea Event", "SeaKill", nil, 16)
-    PX.toggle(pg, "Kill Aura", "KillAura", nil, 17)
-    PX.toggle(pg, "Bay tu do (WASD)", "Fly", function(v) if not v then PX.stopMove() end end, 18)
 
     PX.section(pg, "Combo nhanh & Khan cap", 20)
     PX.button(pg, "BAT COMBO FARM (Farm + Ruong + Trai + Aura)", function()
@@ -4815,8 +4927,17 @@ function PX.buildTabHome()
     end, 23)
     PX.button(pg, "TAT KHAN CAP (Panic - tat het)", PX.panic, 24, THEME.Danger)
 
-    PX.section(pg, "Meo nhanh", 30)
-    PX.infoRow(pg, "Ctrl Trai: an/hien menu  |  Theme + Ngon ngu o tab Cai dat", 31)
+    PX.section(pg, "Di chuyen nhanh", 30)
+    local tpHost = PX.mk("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BorderSizePixel = 0,
+        LayoutOrder = 31,
+    }, pg)
+    PX.mk("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, tpHost)
+    PX.renderQuickTP(tpHost)
+    PX.button(pg, "Lam moi diem den", function() PX.renderQuickTP(tpHost); PX.toast("Da lam moi", "ok") end, 32)
 end
 
 function PX.renderQuickTP(host)
@@ -4833,7 +4954,7 @@ end
 
 function PX.buildTabIslands()
     local pg = PX.newTab("Islands", "Dao & Dich chuyen", 8)
-    PX.section(pg, "Dich chuyen nhanh (TP tuc thoi)", 1)
+    PX.section(pg, "Dich chuyen nhanh (Cong dich chuyen + bay)", 1)
     local host = PX.mk("Frame", {
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, 0),
@@ -4846,14 +4967,13 @@ function PX.buildTabIslands()
     PX.button(pg, "Lam moi danh sach diem TP", function() PX.renderQuickTP(host); PX.toast("Da lam moi TP", "ok") end, 20)
 
     PX.section(pg, "Cong dich chuyen", 21)
-    PX.toggle(pg, "Dung cong dich chuyen nhanh", "UsePortal", nil, 22)
+    PX.toggle(pg, "Tu dong qua cong khi di xa", "UsePortal", nil, 22, "Bay xa se tu chon cong tot nhat (requestEntrance) roi bay not doan cuoi")
     PX.dropdown(pg, "Chon Cong dich chuyen", "SelectedGate", PX.gateNames, 23)
     PX.button(pg, "Dich chuyen toi Cong da chon", function()
         local n = F.SelectedGate
         if n == "" then n = PX.gateNames()[1] or "" end
         PX.gotoGate(n)
     end, 24)
-    PX.dropdown(pg, "Che do di chuyen", "TPMode", PX.TP_MODES, 25)
 
     PX.section(pg, "Bay toi Dao", 31)
     local isls = PX.islandNamesForSea()
@@ -4867,21 +4987,19 @@ function PX.buildTabIslands()
         PX.moveTo(pos, F.FlySpeed, nil, 0)
         PX.toast("Bay ve Spawn")
     end, 34)
-    PX.numbox(pg, "Toc do bay (120-300)", "FlySpeed", 15, 120, 300, 35)
-    PX.numbox(pg, "Do cao bay mac dinh", "FlyHeight", 20, 40, 350, 36)
 
     PX.section(pg, "Dao dac biet & Submerged", 41)
-    PX.button(pg, "TP toi Mirage Island", function()
+    PX.button(pg, "Di toi Mirage Island", function()
         local p = PX.findSpecialIsland("mirage")
-        if p then PX.instantTP(p + Vector3.new(0, 60, 0), "Mirage") else PX.toast("Khong co Mirage", "err") end
+        if p then PX.travelTo(p + Vector3.new(0, 60, 0), "Mirage") else PX.toast("Khong co Mirage", "err") end
     end, 42)
-    PX.button(pg, "TP toi Kitsune Island", function()
+    PX.button(pg, "Di toi Kitsune Island", function()
         local p = PX.findSpecialIsland("kitsune")
-        if p then PX.instantTP(p + Vector3.new(0, 60, 0), "Kitsune") else PX.toast("Khong co Kitsune", "err") end
+        if p then PX.travelTo(p + Vector3.new(0, 60, 0), "Kitsune") else PX.toast("Khong co Kitsune", "err") end
     end, 43)
-    PX.button(pg, "TP toi Prehistoric Island", function()
+    PX.button(pg, "Di toi Prehistoric Island", function()
         local p = PX.findSpecialIsland("prehistoric")
-        if p then PX.instantTP(p + Vector3.new(0, 60, 0), "Prehistoric") else PX.toast("Khong co Prehistoric", "err") end
+        if p then PX.travelTo(p + Vector3.new(0, 60, 0), "Prehistoric") else PX.toast("Khong co Prehistoric", "err") end
     end, 44)
     PX.button(pg, "Xuong Submerged (Dao Ca Tiki)", function()
         PX.stopMove()
@@ -4890,17 +5008,6 @@ function PX.buildTabIslands()
             PX.toast(ok and "Da xuong Submerged" or "Dang thu lai / can lai tau ngam", ok and "ok" or "err")
         end)
     end, 45)
-
-    PX.section(pg, "Thuyen & Lai", 51)
-    PX.toggle(pg, "Auto lai Thuyen ra vung bien", "AutoSailSea", function(v) if not v then PX.stopMove() end end, 52)
-    PX.dropdown(pg, "Chon Vung Bien", "SeaZone", PX.ZONE_NAMES, 53)
-    PX.toggle(pg, "Tu quay ve Thuyen khi danh xong", "SeaReturnBoat", nil, 54)
-    PX.button(pg, "TP ve Thuyen cua minh", function()
-        local _, seat = PX.findMyBoat()
-        if seat then PX.instantTP(seat.Position + Vector3.new(0, 4, 0), "Thuyen") else PX.toast("Khong thay Thuyen!", "err") end
-    end, 55)
-    PX.toggle(pg, "Tang toc do Thuyen", "BoatSpeedOn", nil, 56)
-    PX.numbox(pg, "Toc do Thuyen", "BoatSpeed", 25, 100, 600, 57)
 end
 function PX.buildTabShop()
     local pg = PX.newTab("Shop", "Cua hang", 4)
@@ -4997,7 +5104,6 @@ function PX.buildTabLocal()
     local pg = PX.newTab("Local", "Nhan vat", 9)
     PX.section(pg, "Bay & Di chuyen", 1)
     PX.button(pg, "Dung bay ngay lap tuc", function() PX.stopMove(); PX.clearHold(); PX.toast("Da dung bay") end, 2)
-    PX.dropdown(pg, "Che do di chuyen", "TPMode", PX.TP_MODES, 3)
     PX.numbox(pg, "Toc do bay (120-300)", "FlySpeed", 15, 120, 300, 4)
     PX.numbox(pg, "Do cao bay mac dinh", "FlyHeight", 20, 40, 350, 5)
     PX.toggle(pg, "Bay tu do (WASD)", "Fly", function(v) if not v then PX.stopMove() end end, 6)
@@ -5030,8 +5136,6 @@ function PX.buildTabSetFarm()
     PX.toggle(pg, "Kill Aura (Quet quai quanh minh)", "KillAura", nil, 4)
     PX.numbox(pg, "Ban kinh Kill Aura", "AuraRange", 50, 100, 1000, 5)
     PX.toggle(pg, "Auto Click M1", "AutoClick", nil, 6)
-    PX.toggle(pg, "Auto Buso Haki", "Buso", nil, 5)
-    PX.toggle(pg, "Auto Ken Haki", "AutoKen", nil, 6)
     PX.toggle(pg, "Gom quai (Bring Mob)", "BringMob", nil, 7)
     PX.numbox(pg, "Ban kinh gom quai", "BringRange", 25, 50, 500, 8)
     PX.numbox(pg, "Do cao tren dau quai", "Height", 2, 10, 80, 9)
@@ -5157,9 +5261,9 @@ function PX.buildTabRaid()
     PX.dropdown(pg, "Loai Raid", "RaidType", PX.RAID_TYPES, 3)
     PX.toggle(pg, "Auto Mua Chip Raid", "RaidAutoBuy", nil, 4)
     PX.button(pg, "Mua Chip Raid", function() PX.raidBuyChip(); PX.toast("Sent Buy Chip: " .. tostring(F.RaidChip), "ok") end, 5)
-    PX.button(pg, "TP toi Phong Raid", function()
+    PX.button(pg, "Di toi Phong Raid", function()
         local pos = PX.findRaidLabPos()
-        if pos then PX.instantTP(pos, "Raid Lobby") else PX.toast("Khong thay phong Raid", "err") end
+        if pos then PX.travelTo(pos, "Raid Lobby") else PX.toast("Khong thay phong Raid", "err") end
     end, 6)
 
     PX.section(pg, "Tu dong Raid", 10)
@@ -5200,9 +5304,9 @@ function PX.buildTabSea()
     PX.toggle(pg, "Auto lai Thuyen ra vung bien", "AutoSailSea", function(v) if not v then PX.stopMove() end end, 21)
     PX.dropdown(pg, "Chon Vung Bien", "SeaZone", PX.ZONE_NAMES, 22)
     PX.toggle(pg, "Tu quay ve Thuyen khi danh xong", "SeaReturnBoat", nil, 23)
-    PX.button(pg, "TP ve Thuyen cua minh", function()
+    PX.button(pg, "Di toi Thuyen cua minh", function()
         local _, seat = PX.findMyBoat()
-        if seat then PX.instantTP(seat.Position + Vector3.new(0, 4, 0), "Thuyen") else PX.toast("Khong thay Thuyen!", "err") end
+        if seat then PX.travelTo(seat.Position + Vector3.new(0, 4, 0), "Thuyen") else PX.toast("Khong thay Thuyen!", "err") end
     end, 24)
 end
 function PX.buildTabESP()
@@ -5252,7 +5356,7 @@ function PX.buildTabWebhook()
     PX.toggle(pg, "Bao khi chet", "HookDeath", nil, 6)
     PX.button(pg, "Gui thu Webhook", function()
         if not F.HookURL or F.HookURL == "" then PX.toast("Chua dan URL Webhook!", "err"); return end
-        PX.hook("Test webhook tu PulseX Hub v6.0!", true)
+        PX.hook("Test webhook tu PulseX Hub v6.3!", true)
         PX.toast("Da gui thu Webhook!", "ok")
     end, 7)
 end
@@ -5298,7 +5402,7 @@ function PX.buildTabSetting()
     end, 29, THEME.Danger)
 end
 
--- Build all 15 tabs (v6.0 split layout, grouped sidebar)
+-- Build all 15 tabs (v6.3 split layout, grouped sidebar)
 PX.tabGroup("TONG QUAN", 0)
 PX.buildTabHome()
 PX.tabGroup("FARM", 1)
@@ -5327,8 +5431,8 @@ PX.uiVisible = false
 PX.FloatBtn = PX.mk("TextButton", {
     BackgroundColor3 = THEME.Panel,
     BackgroundTransparency = 0.08,
-    Position = UDim2.new(0, 18, 0.36, 0),
-    Size = UDim2.new(0, 44, 0, 44),
+    Position = UDim2.new(0, 14, 1, -64),
+    Size = UDim2.new(0, 42, 0, 42),
     BorderSizePixel = 0,
     Font = Enum.Font.GothamBlack,
     Text = "PX",
@@ -5552,7 +5656,7 @@ function PX.farmApproach(r, part, model, followFn)
     local sp = PX.Hold.staticPos
     if sp then
         local reach = math.max(tonumber(F.BringRange) or 280, hgt + 45)
-        if (part.Position - sp).Magnitude > reach then
+        if PX.planarDist(part.Position, sp) > reach then
             PX.clearHold()
             sp = nil
         end
@@ -5567,7 +5671,10 @@ function PX.farmApproach(r, part, model, followFn)
             return true
         end
         if PX.Move.target then PX.stopMove() end
-        sp = Vector3.new(part.Position.X, part.Position.Y + hgt, part.Position.Z)
+        local sy = part.Position.Y + hgt
+        local wy = F.BringMob and PX.waterSurfaceY(part.Position) or nil
+        if wy and sy < wy + 20 then sy = wy + 20 end
+        sp = Vector3.new(part.Position.X, sy, part.Position.Z)
         PX.Hold.staticPos = sp
         PX.Hold.anchor = sp
         PX.Hold.part, PX.Hold.model, PX.Hold.customY = nil, model, hgt
@@ -5576,7 +5683,7 @@ function PX.farmApproach(r, part, model, followFn)
         PX.Hold.part, PX.Hold.model, PX.Hold.customY = nil, model, hgt
     end
     if F.BringMob then
-        local cluster = Vector3.new(PX.Hold.staticPos.X, part.Position.Y, PX.Hold.staticPos.Z)
+        local cluster = Vector3.new(PX.Hold.staticPos.X, PX.Hold.staticPos.Y, PX.Hold.staticPos.Z)
         PX.bringMobs(model, cluster)
     end
     return false
@@ -6001,7 +6108,7 @@ function PX.playIntro()
         Position = UDim2.new(0, 0, 0, 44),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "Blox Fruits  •  v6.0",
+        Text = "Blox Fruits  •  v6.3",
         TextColor3 = THEME.Accent,
         TextSize = 10,
         ZIndex = 51,
@@ -6034,7 +6141,7 @@ function PX.playIntro()
 end
 
 --====================== START ======================
-PX.setAction("PulseX v6.0")
+PX.setAction("PulseX v6.3")
 task.spawn(function()
     safe(PX.playIntro)
     safe(function() if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end end)
@@ -6045,8 +6152,8 @@ task.spawn(function()
         PX.fit()
         PX.scr.Scale = PX.baseScale
     end
-    PX.toast(F.Lang == "en" and "PulseX Hub v6.0 Ready! (LeftCtrl)" or "PulseX Hub v6.0 San sang! (Ctrl Trai)", "ok")
+    PX.toast(F.Lang == "en" and "PulseX Hub v6.3 Ready! (LeftCtrl)" or "PulseX Hub v6.3 San sang! (Ctrl Trai)", "ok")
 end)
 safe(function()
-    print("[PulseX] v6.0 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX] v6.3 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
