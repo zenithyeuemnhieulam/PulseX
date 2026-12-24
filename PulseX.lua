@@ -70,6 +70,7 @@ local F = {
     FlySpeed       = 260,
     FlyHeight      = 120,
     UsePortal      = true,
+    UseSub         = true,            -- (v6.3n) diem duoi nuoc: di tau ngam NPC, khong bay xuyen nuoc
     TPMode         = "auto",          -- (v6.3) bay + cong tu dong, khong con che do rieng
     Fly            = false,
     SelectedIsland = "",
@@ -1995,66 +1996,15 @@ function PX.findNPCPos(names, fallbackPos)
     return fallbackPos
 end
 
--- Di chuyen thong minh: uu tien cong dich chuyen (server teleport that) roi bay not doan cuoi
+-- [PX-PATCH v6.3n] travelTo gio chi la vo boc cua PX.routeTo (1 cua duy nhat cho moi duong di).
+-- Tat ca logic chon duong nam trong block ROUTER + SUBMARINE ben duoi.
 function PX.travelTo(pos, label)
     if typeof(pos) == "CFrame" then pos = pos.Position end
     if typeof(pos) ~= "Vector3" then return false end
-    local r = PX.hrp()
-    if not r then return false end
+    if not PX.hrp() then return false end
     PX.clearHold()
     PX.stopMove()
-    local lbl = tostring(label or "diem den")
-    local d = (pos - r.Position).Magnitude
-    -- (v6.3b) Diem den duoi nuoc (Submerged): di bang tau ngam, khong lao xuong day bien
-    if pos.Y < -20 and PX.getSea() == 3 and not PX.submergedAlreadyIn() then
-        local dock = PX.findNPCPos({ "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
-        task.spawn(function() safe(PX.tryEnterSubmerged) end)
-        if dock then PX.moveTo(dock, F.FlySpeed or 260, nil, 20) end
-        PX.setAction("Xuong Submerged bang tau ngam...")
-        PX.toast("Diem den duoi nuoc -> di tau ngam", "ok")
-        return true
-    end
-    if d <= 260 then
-        PX.moveTo(pos, math.min(F.FlySpeed or 260, 220), nil, 6)
-        PX.setAction("Bay toi " .. lbl .. " (" .. math.floor(d) .. "m)")
-        return true
-    end
-    local g = (F.UsePortal ~= false) and PX.pickGate(pos, r.Position) or nil
-    if g then
-        PX.portalBusy = true
-        task.spawn(function()
-            local ok, used = false, nil
-            local cur, hops = g, 0
-            while cur and hops < 2 do
-                hops = hops + 1
-                used = used and (used .. " > ") or ""
-                used = used .. cur.name
-                PX.setAction("Cong: " .. cur.name)
-                ok = PX.useGate(cur)
-                task.wait(0.35)
-                local cr = PX.hrp()
-                if not cr then break end
-                if (pos - cr.Position).Magnitude <= 900 then break end
-                local nxt = (F.UsePortal ~= false) and PX.pickGate(pos, cr.Position) or nil
-                if nxt and nxt.name == cur.name then nxt = nil end
-                cur = nxt
-            end
-            PX.portalBusy = false
-            local cr = PX.hrp()
-            if cr and (pos - cr.Position).Magnitude > 60 then
-                -- [PX-PATCH v6.3m] yOffset 6 thay vi FlyHeight: cruise da lo do cao,
-                -- truoc day dat dest = pos + 120 -> ha xuong 120 studs moi lan TP = giat.
-                PX.moveTo(pos, F.FlySpeed or 260, nil, 6)
-                PX.setAction("Bay toi " .. lbl)
-            end
-            PX.toast((ok and "Qua cong: " or "Cong loi, bay thang: ") .. tostring(used or g.name), ok and "ok" or "err")
-        end)
-        return true
-    end
-    -- [PX-PATCH v6.3m] cung ly do: bay ngang o do cao FlyHeight roi ha xuong dich, khong dung 120 studs tren dich
-    PX.moveTo(pos, F.FlySpeed or 260, nil, 6)
-    PX.setAction("Bay toi " .. lbl)
-    return true
+    return PX.routeTo(pos, { label = tostring(label or "diem den") })
 end
 
 -- (v6.3) Bo dich chuyen tuc thoi: moi diem den deu qua PX.travelTo (cong + bay muot)
@@ -3722,9 +3672,8 @@ PX.QUEST_AREA = {
     TikiQuest1 = Vector3.new(-16641, 232, 435),
     TikiQuest2 = Vector3.new(-16641, 232, 435),
     TikiQuest3 = Vector3.new(-16641, 232, 435),
-    SubmergedQuest1 = Vector3.new(-16270, 28, 1370),
-    SubmergedQuest2 = Vector3.new(-16270, 28, 1370),
-    SubmergedQuest3 = Vector3.new(-16270, 28, 1370),
+    -- (v6.3n) Submerged: KHONG co toa do mat nuoc. NPC va bai quai deu duoi nuoc nen
+    -- resolveQuestNPCPos se tra ve spawn point cua quai (de lot xuong dao), khong phai dock tau ngam.
 }
 PX.subTryAt, PX.subSkipT, PX.subTries = 0, 0, 0
 PX.questFailName, PX.questFailT = nil, 0
@@ -3747,7 +3696,8 @@ function PX.bestSpawnMobForLevel(lvl)
                 local mob, lvStr = s.Name:match("^(.-)%s*%[[Ll][Vv]%.?%s*(%d+)%]")
                 if not mob then mob, lvStr = s.Name:match("^(.-)%s*%[.-(%d+)%]") end
                 local lvNum = tonumber(lvStr)
-                if mob and lvNum and lvNum > bestLv and lvNum <= lvl and not PX.isBossName(mob) then
+                if mob and lvNum and lvNum > bestLv and lvNum <= lvl and not PX.isBossName(mob)
+                    and not (PX.questIsSubmerged and PX.questIsSubmerged(mob)) then
                     bestLv = lvNum
                     bestName = mob:gsub("%s+$", "")
                 end
@@ -3835,24 +3785,21 @@ function PX.resolveQuestNPCPos(q)
             if p and p.Magnitude > 10 then return p end
         end
     end
+    -- (v6.3n) Quest Submerged: NPC duoi nuoc chua stream -> nhay toi spawn point cua quai truoc
+    if tostring(q[3] or ""):find("Submerged", 1, true) then
+        local sp = PX.spawnPointFor(q[2])
+        local p = sp and safe(function() return sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position end)
+        if p then return p end
+        return nil
+    end
     local area = q[3] and PX.QUEST_AREA[q[3]]
     if area then return area end
     return PX.questNPCPos
 end
 
-function PX.submergedAlreadyIn()
-    local r = PX.hrp()
-    if not r then return false end
-    if r.Position.Y < -40 then return true end
-    local sp = PX.spawnPointFor("Reef Bandit") or PX.spawnPointFor("Grand Devotee")
-    if sp then
-        local p = sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position
-        if p.Y < -20 and (p - r.Position).Magnitude < 1400 then return true end
-    end
-    local npc = PX.findNPCPos({ "Submerged Quest Giver" })
-    if npc and (npc - r.Position).Magnitude < 1600 then return true end
-    return false
-end
+-- [PX-PATCH v6.3n] PX.submergedAlreadyIn() duoc dinh nghia lai trong block ROUTER + SUBMARINE
+-- (kiem tra Y <-35 / gan NPC duoi nuoc theo 3D thay vi "NPC trong 1600 studs la coi nhu da xuong").
+-- Ban cu da bi xoa de chi con 1 nguon su that.
 
 function PX.tryEnterSubmerged(force)
     if PX.getSea() ~= 3 then return false end
@@ -3887,38 +3834,250 @@ function PX.tryEnterSubmerged(force)
         PX.subSkipT, PX.subTries = 0, 0
         return true
     end
-    if (PX.subTries or 0) >= 2 then PX.subSkipT = os.clock() end
+    -- [PX-PATCH v6.3n] bo co che "2 lan loi -> bo quest 120s": gio PX.stepSubTrip
+    -- quan ly cooldown ngan va khong bao gio roi xuong nuoc bang cach bay xuyen.
     return false
 end
 
-function PX.enterSubmergedIfNeeded(r, want)
-    if not r or PX.getSea() ~= 3 then return false end
-    local cq = PX.currentQuest()
-    local wantQ = want and PX.questForMob(want)
-    local isSubQuest = (wantQ and tostring(wantQ[3]):find("Submerged", 1, true) ~= nil)
-        or (F.FarmSelectedMob and PX.questForMob(F.SelectedMob) and tostring(PX.questForMob(F.SelectedMob)[3]):find("Submerged", 1, true) ~= nil)
-    local sp = PX.spawnPointFor(want) or (wantQ and PX.spawnPointFor(wantQ[2]))
-    local spPos = sp and safe(function() return sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position end)
-    local wantSub = isSubQuest or (spPos and spPos.Y < -20)
-    if not wantSub then return false end
-    if PX.submergedAlreadyIn() then PX.subSkipT = 0; return false end
-    if (os.clock() - (PX.subSkipT or 0)) < 120 then return false end
+--====================== [PX-PATCH v6.3n] ROUTER + SUBMARINE ======================
+-- 1 cua duy nhat cho moi duong di: PX.routeTo(dest, opts)
+--   * dich duoi nuoc (Dao Ca Tiki / Submerged) -> BAT BUOC di tau ngam NPC Submarine Worker
+--   * xa (> 900 studs) + UsePortal              -> 3 cong dich chuyen cua sea hien tai (requestEntrance)
+--   * con lai                                   -> bay muot, khong warp / snap
+-- Truoc day farm goi thang PX.moveTo nen: (a) khong bao gio dung cong, (b) bay xuyen nuoc
+-- xuong day bien khi quest nam o Submerged, (c) tuong "da xuong" chi vi NPC o gan 1600 studs.
+PX.SUB_DOCK = Vector3.new(-16270, 25, 1370)
+PX.SUB_NPC  = { "Submarine Worker" }
+PX.SUB_MOBS = { "Reef Bandit", "Coral Pirate", "Sea Chanter", "Ocean Prophet", "High Disciple", "Grand Devotee" }
+PX.Sub = { phase = "idle", dest = nil, t = 0, tries = 0, cool = 0 }
+PX.subEntered, PX.subCheckT, PX.subCheckV = false, 0, false
 
-    local dockPos = PX.findNPCPos({ "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
-    local subDest = spPos or dockPos
-    local horiz = Vector3.new(subDest.X - r.Position.X, 0, subDest.Z - r.Position.Z).Magnitude
-    if not spPos or horiz > 1500 then
-        if (os.clock() - (PX.subTryAt or 0)) > 3.5 then
-            task.spawn(function() safe(PX.tryEnterSubmerged) end)
-        end
-        if not PX.Move.target then
-            PX.moveTo(spPos or dockPos, F.FlySpeed, nil, 0)
-            PX.setAction(F.Lang == "en" and "Entering Submerged Island..." or "Di xuong Dao Ca Tiki...")
-        end
+-- Dang o duoi nuoc THAT SU? (Y <-35, hoac dang o dao sau khi da xuong bang tau ngam)
+function PX.inSubmergedZone()
+    local r = PX.hrp()
+    if not r then return false end
+    if r.Position.Y < -35 then
+        PX.subEntered, PX.subCheckV = true, true
         return true
     end
-    PX.tryEnterSubmerged()
-    return not PX.submergedAlreadyIn()
+    if PX.subEntered then
+        -- chi coi la da len mat nuoc khi ve lai dock tau ngam hoac len cao Tiki Outpost
+        if (r.Position - PX.SUB_DOCK).Magnitude < 320 or r.Position.Y > 200 then
+            PX.subEntered = false
+        else
+            return true
+        end
+    end
+    local now = os.clock()
+    if (now - (PX.subCheckT or 0)) < 0.75 then return PX.subCheckV end
+    PX.subCheckT, PX.subCheckV = now, false
+    local npc = PX.findNPCPos({ "Submerged Quest Giver" })
+    if npc and npc.Y < -20 and (npc - r.Position).Magnitude < 150 then
+        PX.subEntered, PX.subCheckV = true, true
+        return true
+    end
+    for _, nm in ipairs(PX.SUB_MOBS) do
+        local sp = PX.spawnPointFor(nm)
+        local p = sp and safe(function() return sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position end)
+        if p and p.Y < -20 and (p - r.Position).Magnitude < 200 then
+            PX.subEntered, PX.subCheckV = true, true
+            return true
+        end
+    end
+    return false
+end
+
+-- ten cu, giu de khong vo cho khac
+function PX.submergedAlreadyIn()
+    return PX.inSubmergedZone()
+end
+
+function PX.questIsSubmerged(want, cq)
+    local function isSub(q) return q ~= nil and tostring(q[3] or ""):find("Submerged", 1, true) ~= nil end
+    if isSub(cq) then return true end
+    if want and want ~= "" and isSub(PX.questForMob(want)) then return true end
+    if F.FarmSelectedMob and F.SelectedMob ~= "" and isSub(PX.questForMob(F.SelectedMob)) then return true end
+    return false
+end
+
+function PX.isUnderwaterDest(dest)
+    return dest ~= nil and dest.Y < -20
+end
+
+function PX.subCooling()
+    return (os.clock() - (PX.Sub.cool or 0)) < 12
+end
+
+-- Chu trinh tau ngam: bay toi NPC -> noi chuyen -> cho toi khi o duoi nuoc
+function PX.beginSubTrip(dest, label, force)
+    local r = PX.hrp()
+    if not r then return false end
+    if PX.getSea() ~= 3 then return false end
+    if F.UseSub == false then
+        PX.setAction("Tau ngam dang tat - khong bay xuong")
+        return true
+    end
+    if not force and (PX.subSkipT or 0) ~= 0 and (os.clock() - PX.subSkipT) < 180 and not PX.inSubmergedZone() then
+        PX.setAction("Tau ngam loi - tam bo qua quest duoi nuoc")
+        return true
+    end
+    if PX.inSubmergedZone() then
+        PX.Sub.phase = "idle"
+        if dest then PX.moveTo(dest, math.min(F.FlySpeed or 260, 220), nil, 0) end
+        return true
+    end
+    local s = PX.Sub
+    if s.phase ~= "toDock" and s.phase ~= "board" then
+        if PX.subCooling() then
+            PX.setAction("Tau ngam loi gan day - cho " .. math.ceil(12 - (os.clock() - s.cool)) .. "s")
+            return true
+        end
+        s.phase, s.dest, s.tries, s.t = "toDock", dest, 0, os.clock()
+    end
+    if dest then s.dest = dest end
+    if s.phase == "toDock" then
+        local dock = PX.findNPCPos(PX.SUB_NPC, PX.SUB_DOCK) or PX.SUB_DOCK
+        local dd = (dock - r.Position).Magnitude
+        if dd > 42 then
+            if not PX.Move.target or (PX.Move.target - dock).Magnitude > 70 then
+                PX.clearHold()
+                PX.moveTo(dock, F.FlySpeed or 260, nil, 8)
+            end
+            PX.setAction("Bay toi tau ngam NPC (" .. math.floor(dd) .. "m)")
+            return true
+        end
+        s.phase, s.t, s.tries = "board", os.clock(), 0
+    end
+    return PX.stepSubTrip()
+end
+
+-- Goi moi vong farm: tra true khi dang ban di tau ngam (farm phai dung yen cho)
+function PX.stepSubTrip()
+    local s = PX.Sub
+    if not s or s.phase == "idle" then return false end
+    local r = PX.hrp()
+    if not r then s.phase, s.dest = "idle", nil; return false end
+    if PX.inSubmergedZone() then
+        local dest = s.dest
+        s.phase, s.dest, s.tries = "idle", nil, 0
+        PX.subSkipT, PX.subEntered = 0, true
+        if PX.Move.target then PX.stopMove() end
+        if dest then PX.moveTo(dest, math.min(F.FlySpeed or 260, 240), nil, 0) end
+        PX.setAction("Da xuong Dao Ca Tiki")
+        PX.toast("Da xuong Dao Ca Tiki (tau ngam)", "ok")
+        return true
+    end
+    if s.phase == "toDock" then return PX.beginSubTrip(s.dest) end
+    if (os.clock() - (s.t or 0)) < 1.2 then return true end
+    s.t = os.clock()
+    s.tries = (s.tries or 0) + 1
+    if PX.Move.target then PX.stopMove() end
+    PX.setAction("Noi chuyen tau ngam (" .. s.tries .. "/6)")
+    safe(function() PX.tryEnterSubmerged(true) end)
+    task.wait(0.5)
+    if PX.inSubmergedZone() then return PX.stepSubTrip() end
+    if s.tries >= 6 then
+        s.phase, s.dest, s.cool = "idle", nil, os.clock()
+        -- Khong bao gio bay xuyen nuoc: bo qua 3 phut va doi sang quai tren can
+        PX.subSkipT = os.clock()
+        PX.subEntered = false
+        PX.setAction("Tau ngam khong chay - bo qua 3 phut, KHONG bay xuyen nuoc")
+        PX.toast("Tau ngam loi - bo qua (khong bay xuong), farm quai tren can", "err")
+        return true
+    end
+    return true
+end
+
+-- Driver rieng cho nut bam / luong khong co vong farm: day chu trinh tau ngam toi khi xong
+function PX.driveSubTrip(maxSec)
+    task.spawn(function()
+        local t0 = os.clock()
+        while PX.Sub.phase ~= "idle" and (os.clock() - t0) < (maxSec or 25) do
+            if not PX.stepSubTrip() then break end
+            task.wait(0.15)
+        end
+    end)
+end
+
+-- Qua cong (toi da 3 chang) roi bay not doan cuoi
+function PX.gateHop(dest, g, opts)
+    opts = opts or {}
+    PX.portalBusy = true
+    task.spawn(function()
+        local ok, used, cur, hops = false, nil, g, 0
+        while cur and hops < 3 do
+            hops = hops + 1
+            used = (used and (used .. " > ") or "") .. cur.name
+            PX.setAction("Cong: " .. cur.name)
+            ok = PX.useGate(cur)
+            task.wait(0.35)
+            local cr = PX.hrp()
+            if not cr then break end
+            if (dest - cr.Position).Magnitude <= 900 then break end
+            local nxt = (F.UsePortal ~= false) and PX.pickGate(dest, cr.Position) or nil
+            if nxt and nxt.name == cur.name then nxt = nil end
+            cur = nxt
+        end
+        PX.portalBusy = false
+        local cr = PX.hrp()
+        if cr and (dest - cr.Position).Magnitude > 60 then
+            PX.moveTo(dest, opts.speed or F.FlySpeed or 260, opts.follow, opts.yOff or 6)
+        end
+        PX.toast((ok and "Qua cong: " or "Cong loi, bay thang: ") .. tostring(used or (g and g.name) or "?"), ok and "ok" or "err")
+    end)
+    return true
+end
+
+-- ROUTER: tat ca di chuyen dai deu di qua day
+function PX.routeTo(dest, opts)
+    opts = opts or {}
+    if typeof(dest) == "CFrame" then dest = dest.Position end
+    if typeof(dest) ~= "Vector3" then return false end
+    local r = PX.hrp()
+    if not r then return false end
+    local lbl = tostring(opts.label or "diem den")
+    -- 1) Dich duoi nuoc -> tau ngam, khong bao gio bay thang xuong
+    if (opts.underwater or PX.isUnderwaterDest(dest)) and not PX.inSubmergedZone() then
+        if PX.getSea() == 3 then return PX.beginSubTrip(dest, lbl) end
+    end
+    -- 1b) Dang o duoi nuoc ma can len mat nuoc -> noi len truoc, khong bay xuyen qua dao
+    if PX.inSubmergedZone() and dest.Y > 20 then
+        local exitPos = Vector3.new(PX.SUB_DOCK.X, PX.SUB_DOCK.Y + 30, PX.SUB_DOCK.Z)
+        local de = (exitPos - r.Position).Magnitude
+        if (dest - r.Position).Magnitude > 400 and de > 90 then
+            PX.moveTo(exitPos, F.FlySpeed or 260, nil, 0)
+            PX.setAction("Noi len mat nuoc...")
+            return true
+        end
+    end
+    local d = (dest - r.Position).Magnitude
+    -- 2) Gan: bay muot o do cao thap de vao tam danh ngay
+    if d <= 900 then
+        PX.moveTo(dest, opts.speed or math.min(F.FlySpeed or 260, 240), opts.follow, opts.yOff or 6)
+        PX.setAction("Bay toi " .. lbl .. " (" .. math.floor(d) .. "m)")
+        return true
+    end
+    -- 3) Xa: cong dich chuyen cua sea (3 cong sea 3) roi bay not
+    local g = (F.UsePortal ~= false and not opts.noGate) and PX.pickGate(dest, r.Position) or nil
+    if g then return PX.gateHop(dest, g, opts) end
+    PX.moveTo(dest, opts.speed or F.FlySpeed or 260, opts.follow, opts.yOff or 6)
+    PX.setAction("Bay toi " .. lbl .. " (" .. math.floor(d) .. "m)")
+    return true
+end
+
+-- Giu ten cu: gio chi la vo boc cua router (farm goi khi khong tim thay quai)
+function PX.enterSubmergedIfNeeded(r, want)
+    if not r or PX.getSea() ~= 3 then return false end
+    if PX.inSubmergedZone() then return false end
+    local cq = PX.currentQuest()
+    local wantQ = want and PX.questForMob(want)
+    local sp = PX.spawnPointFor(want) or (wantQ and PX.spawnPointFor(wantQ[2]))
+    local spPos = sp and safe(function() return sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position end)
+    if not (PX.questIsSubmerged(want, cq) or (spPos and spPos.Y < -20)) then return false end
+    -- (v6.3n) neu dang skip / cooldown / tat tau ngam thi KHONG chan farm tren can
+    if F.UseSub == false or PX.subCooling() then return false end
+    if (PX.subSkipT or 0) ~= 0 and (os.clock() - PX.subSkipT) < 180 then return false end
+    return PX.beginSubTrip(spPos)
 end
 
 function PX.startQuest()
@@ -3987,11 +4146,16 @@ function PX.turnInQuest(r)
     if not r or not PX.hasQuest() then return false end
     if os.clock() - (PX.turnTick or 0) < 0.8 then return true end
     local cq = PX.currentQuest()
+    -- [PX-PATCH v6.3n] NPC tra quest o duoi nuoc -> phai xuong bang tau ngam truoc (khong lao xuong)
+    if PX.questIsSubmerged(nil, cq) and not PX.inSubmergedZone() then
+        PX.beginSubTrip(nil, "NPC tra quest")
+        return true
+    end
     local npc = PX.resolveQuestNPCPos(cq) or PX.questNPCPos
     if not npc then return false end
     if (npc - r.Position).Magnitude > 32 then
         PX.clearHold()
-        if not PX.Move.target then PX.moveTo(npc, F.FlySpeed, nil, 6) end
+        if not PX.Move.target then PX.routeTo(npc, { label = "NPC tra quest", yOff = 6 }) end
         PX.setAction(F.Lang == "en" and "Return to quest NPC" or "Bay ve NPC tra quest")
         return true
     end
@@ -5063,12 +5227,13 @@ function PX.buildTabIslands()
 
     PX.section(pg, "Cong dich chuyen", 21)
     PX.toggle(pg, "Tu dong qua cong khi di xa", "UsePortal", nil, 22, "Bay xa se tu chon cong tot nhat (requestEntrance) roi bay not doan cuoi")
-    PX.dropdown(pg, "Chon Cong dich chuyen", "SelectedGate", PX.gateNames, 23)
+    PX.toggle(pg, "Dung tau ngam cho dao duoi nuoc", "UseSub", nil, 23, "Dao Ca Tiki / Submerged: bay toi NPC tau ngam roi xuong, KHONG bay xuyen nuoc")
+    PX.dropdown(pg, "Chon Cong dich chuyen", "SelectedGate", PX.gateNames, 24)
     PX.button(pg, "Dich chuyen toi Cong da chon", function()
         local n = F.SelectedGate
         if n == "" then n = PX.gateNames()[1] or "" end
         PX.gotoGate(n)
-    end, 24)
+    end, 25)
 
     PX.section(pg, "Bay toi Dao", 31)
     local isls = PX.islandNamesForSea()
@@ -5098,10 +5263,12 @@ function PX.buildTabIslands()
     end, 44)
     PX.button(pg, "Xuong Submerged (Dao Ca Tiki)", function()
         PX.stopMove()
-        task.spawn(function()
-            local ok = PX.tryEnterSubmerged(true)
-            PX.toast(ok and "Da xuong Submerged" or "Dang thu lai / can lai tau ngam", ok and "ok" or "err")
-        end)
+        PX.clearHold()
+        PX.Sub.phase, PX.Sub.cool, PX.Sub.tries = "idle", 0, 0
+        PX.subSkipT = 0
+        PX.beginSubTrip(nil, "Xuong Submerged", true)
+        PX.driveSubTrip(30)
+        PX.toast("Dang bay toi tau ngam NPC...", "ok")
     end, 45)
 end
 function PX.buildTabShop()
@@ -5669,14 +5836,16 @@ function PX.farmWant()
             if q and q ~= "" then
                 local qq = PX.questForMob(q)
                 local isSubQ = qq and tostring(qq[3]):find("Submerged", 1, true) ~= nil
-                if not (isSubQ and (lvl >= 2750 or (os.clock() - (PX.subSkipT or 0) < 120))) then
+                if not (isSubQ and (lvl >= 2750 or PX.subCooling())) then
                     return q
                 end
             end
         end
         local cq = PX.currentQuest()
         local isSub = cq and tostring(cq[3]):find("Submerged", 1, true) ~= nil
-        local subBlocked = isSub and (lvl >= 2750 or (os.clock() - (PX.subSkipT or 0) < 120))
+        local subBlocked = isSub and (lvl >= 2750
+            or PX.subCooling()
+            or ((PX.subSkipT or 0) ~= 0 and (os.clock() - PX.subSkipT) < 180))
         if subBlocked or (lvl >= 2750 and tostring(F.QuestOverride or "") == "") then
             local hi = PX.bestSpawnMobForLevel(math.max(lvl, 2750))
             if hi then return hi end
@@ -5704,29 +5873,29 @@ end
 
 function PX.handleQuest(r)
     if PX.hasQuest() then return false end
+    -- [PX-PATCH v6.3n] dang di tau ngam -> cho, khong bao gio bay xuyen nuoc
+    if PX.stepSubTrip() then return true end
     if os.clock() - PX.questTick < 2.5 then return false end
     local cq = (F.FarmSelectedMob and PX.questForMob(F.SelectedMob)) or PX.currentQuest()
     if not cq then return false end
     local qName = tostring(cq[3] or "")
-    if qName:find("Submerged", 1, true) then
-        if (os.clock() - (PX.subSkipT or 0) < 120) then return false end
-        if not PX.submergedAlreadyIn() then
-            local dock = PX.findNPCPos({ "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
-            if dock and (dock - r.Position).Magnitude > 60 then
-                PX.clearHold()
-                if not PX.Move.target then PX.moveTo(dock, F.FlySpeed) end
-                PX.setAction("Di xuong Submerged...")
-                return true
-            end
-            if not PX.tryEnterSubmerged() then return true end
+    -- Quest o Submerged: xuong bang tau ngam truoc da, roi moi noi chuyen NPC
+    if PX.questIsSubmerged(nil, cq) and not PX.inSubmergedZone() then
+        if F.UseSub == false or PX.subCooling()
+            or ((PX.subSkipT or 0) ~= 0 and (os.clock() - PX.subSkipT) < 180) then
+            return false
         end
+        PX.beginSubTrip(nil)
+        return true
     end
     if PX.questFailName == qName and (os.clock() - (PX.questFailT or 0) < 25) then return false end
     local npcPos = PX.resolveQuestNPCPos(cq) or PX.questNPCPos
     if not npcPos then return false end
     if (npcPos - r.Position).Magnitude > 30 then
         PX.clearHold()
-        if not PX.Move.target then PX.moveTo(npcPos, F.FlySpeed) end
+        if not PX.Move.target then
+            PX.routeTo(npcPos, { label = "NPC quest", yOff = 6 })
+        end
         PX.setAction("Bay ve NPC Quest")
         return true
     end
@@ -5775,8 +5944,8 @@ function PX.farmApproach(r, part, model, followFn)
         if (flyPos - r.Position).Magnitude > hgt + 30 then
             PX.clearHold()
             if not PX.Move.target then
-                PX.moveTo(flyPos, F.FlySpeed, follow, hgt)
-                PX.setAction("Bay toi " .. tostring(model and model.Name or "Quai"))
+                -- [PX-PATCH v6.3n] quai o khac dao (>900 studs) -> cong dich chuyen truoc, roi bay muot
+                PX.routeTo(flyPos, { label = tostring(model and model.Name or "Quai"), yOff = hgt, follow = follow })
             end
             return true
         end
@@ -5848,6 +6017,8 @@ function PX.farmStep(r)
     end
 
     local lvlNow = safe(function() return plr.Data.Level.Value end) or 0
+    -- [PX-PATCH v6.3n] dang di tau ngam -> dung yen cho, khong bay xuyen nuoc
+    if PX.stepSubTrip() then return end
     local skipQuest = (m == "Level" and lvlNow >= 2750 and not PX.hasQuest())
     if F.Quest and not skipQuest and (m == "Quest" or m == "Level" or (F.FarmSelectedMob and PX.questForMob(F.SelectedMob) ~= nil)) then
         -- [PX-PATCH v6.3m] quest xong -> ve NPC tra -> nhan quest moi, khong farm tiep vo ich
@@ -5865,13 +6036,23 @@ function PX.farmStep(r)
     if not part then
         PX.clearHold()
         if PX.enterSubmergedIfNeeded(r, want) then return end
+        if PX.stepSubTrip() then return end
+        if PX.questIsSubmerged(want, cq) and not PX.inSubmergedZone()
+            and F.UseSub ~= false and not PX.subCooling()
+            and not ((PX.subSkipT or 0) ~= 0 and (os.clock() - PX.subSkipT) < 180) then
+            PX.setAction("Cho tau ngam xuong Dao Ca Tiki")
+            return
+        end
         local sp = PX.spawnPointFor(want) or (cq and PX.spawnPointFor(cq[2]))
         local spPos = sp and safe(function() return sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position end)
         local dest = spPos or PX.areaForMob(want, cq)
-        if dest and not PX.Move.target then
+        if dest then
             local wyD = F.BringMob and PX.waterSurfaceY(dest) or nil
             if wyD then dest = Vector3.new(dest.X, wyD + 20, dest.Z) end
-            PX.moveTo(dest, F.FlySpeed, nil, math.min(tonumber(F.Height) or 22, 35))
+            if not PX.Move.target then
+                -- [PX-PATCH v6.3n] di qua router: xa thi dung cong, gan thi bay muot
+                PX.routeTo(dest, { label = "bai " .. tostring(want), yOff = math.min(tonumber(F.Height) or 22, 35) })
+            end
             PX.setAction("Toi bai: " .. tostring(want))
         end
         return
