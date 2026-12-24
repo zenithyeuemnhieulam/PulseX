@@ -35,6 +35,9 @@ local F = {
     FastAttack     = true,
     BringMob       = true,
     BringRange     = 280,
+    -- [PX-PATCH v6.3m] ban kinh vong xep quai + do sau ha quai (chinh 2 so nay neu quai bi xa/gan qua)
+    BringRing      = 9,
+    BringDrop      = 3,
     MasteryHP      = 30,
     MasteryWeapon  = "Blox Fruit",
     SkillKeys      = "ZXCV",
@@ -2039,14 +2042,17 @@ function PX.travelTo(pos, label)
             PX.portalBusy = false
             local cr = PX.hrp()
             if cr and (pos - cr.Position).Magnitude > 60 then
-                PX.moveTo(pos, F.FlySpeed or 260, nil, F.FlyHeight or 120)
+                -- [PX-PATCH v6.3m] yOffset 6 thay vi FlyHeight: cruise da lo do cao,
+                -- truoc day dat dest = pos + 120 -> ha xuong 120 studs moi lan TP = giat.
+                PX.moveTo(pos, F.FlySpeed or 260, nil, 6)
                 PX.setAction("Bay toi " .. lbl)
             end
             PX.toast((ok and "Qua cong: " or "Cong loi, bay thang: ") .. tostring(used or g.name), ok and "ok" or "err")
         end)
         return true
     end
-    PX.moveTo(pos, F.FlySpeed or 260, nil, F.FlyHeight or 120)
+    -- [PX-PATCH v6.3m] cung ly do: bay ngang o do cao FlyHeight roi ha xuong dich, khong dung 120 studs tren dich
+    PX.moveTo(pos, F.FlySpeed or 260, nil, 6)
     PX.setAction("Bay toi " .. lbl)
     return true
 end
@@ -2388,6 +2394,14 @@ function PX.bringMobs(model, clusterPos)
     if not center then return end
     local targetName = model and model.Name
     local range = tonumber(F.BringRange) or 280
+    -- [PX-PATCH v6.3m] Xep quai thanh VONG tron quanh diem giu, moi con 1 slot co dinh,
+    -- va chi dat lai khi no da troi xa slot (hysteresis). Truoc day moi tick (10Hz)
+    -- dat TAT CA quai ve dung 1 diem = nhieu part chong nhau -> physics solver rung
+    -- -> ca man hinh giat. So lan ghi CFrame gio chi con 1 lan/con.
+    local ring = math.clamp(tonumber(F.BringRing) or 9, 4, 30)
+    local drop = math.clamp(tonumber(F.BringDrop) or 3, 0, 20)
+    local slotY = center.Y - drop
+    local i = 0
     for _, m in ipairs(folder:GetChildren()) do
         if m:IsA("Model") then
             local p = m:FindFirstChild("HumanoidRootPart")
@@ -2395,14 +2409,23 @@ function PX.bringMobs(model, clusterPos)
             if p and h and h.Health > 0 then
                 local sameName = (not targetName) or (m.Name == targetName)
                 if sameName and (PX.planarDist(p.Position, center) <= range or (p.Position - center).Magnitude <= range) then
-                    safe(function()
-                        p.CFrame = CFrame.new(center.X, center.Y, center.Z)
-                        p.CanCollide = false
-                        p.AssemblyLinearVelocity = Vector3.zero
-                        p.AssemblyAngularVelocity = Vector3.zero
-                        h.WalkSpeed = 0
-                        h.JumpPower = 0
-                    end)
+                    i = i + 1
+                    local ang = (i % 8) * (math.pi / 4)
+                    local slot = Vector3.new(center.X + math.cos(ang) * ring, slotY, center.Z + math.sin(ang) * ring)
+                    local drifted = (p.Position - slot).Magnitude > (ring + 8)
+                    if drifted then
+                        safe(function()
+                            p.CFrame = CFrame.new(slot)
+                            p.CanCollide = false
+                            p.AssemblyLinearVelocity = Vector3.zero
+                            p.AssemblyAngularVelocity = Vector3.zero
+                            h.WalkSpeed = 0
+                            h.JumpPower = 0
+                        end)
+                    else
+                        if p.CanCollide then safe(function() p.CanCollide = false end) end
+                        if h.WalkSpeed ~= 0 then safe(function() h.WalkSpeed = 0; h.JumpPower = 0 end) end
+                    end
                 end
             end
         end
@@ -2863,7 +2886,10 @@ function PX.stopMove()
     PX.Move.useCruise = false
     PX.Move.virtualPos = nil
     PX.Move.portaling = false
-    if not PX.Hold.part and not PX.Hold.staticPos and not F.Fly and not PX.safeSkyActive then
+    local farmHold = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill
+    -- [PX-PATCH v6.3m] dang farm thi GIU rig bay: truoc day stopMove() go rig -> PlatformStand
+    -- bat/tat lien tuc moi lan toi quai -> nhan vat "tut" 1 frame = giat.
+    if not PX.Hold.part and not PX.Hold.staticPos and not F.Fly and not PX.safeSkyActive and not farmHold then
         PX.releaseFlightRig()
     elseif PX.flyBV then
         safe(function() PX.flyBV.Velocity = Vector3.zero end)
@@ -2975,12 +3001,11 @@ function PX.stepMove(dt)
             local diff = sp - r.Position
             local dHold = diff.Magnitude
             safe(function()
-                if dHold <= 36 then
-                    r.CFrame = CFrame.new(sp, sp + PX.Hold.look * 10)
-                else
-                    local step = math.clamp(F.FlySpeed or 260, 120, 300) * math.min(dt, 0.036)
-                    local np = r.Position + diff.Unit * math.min(step, dHold)
-                    r.CFrame = CFrame.new(np, np + PX.Hold.look * 10)
+                -- [PX-PATCH v6.3m] bo cu snap 36 studs + bo ghi CFrame khi da dung yen
+                local step = math.clamp(F.FlySpeed or 260, 120, 300) * math.min(dt, 0.036)
+                if dHold > 0.15 then
+                    local np = (dHold <= step) and sp or (r.Position + diff.Unit * step)
+                    r.CFrame = CFrame.new(np, sp + PX.Hold.look * 10)
                 end
                 r.AssemblyLinearVelocity = Vector3.zero
                 r.AssemblyAngularVelocity = Vector3.zero
@@ -3010,19 +3035,21 @@ function PX.stepMove(dt)
             local lookFlat = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
             if lookFlat.Magnitude > 0.1 then PX.Hold.look = lookFlat.Unit end
             safe(function()
-                if dHold <= 36 then
-                    r.CFrame = CFrame.new(anchor, anchor + PX.Hold.look * 10)
-                else
-                    local step = math.clamp(F.FlySpeed or 260, 120, 300) * math.min(dt, 0.036)
-                    local np = r.Position + diff.Unit * math.min(step, dHold)
-                    r.CFrame = CFrame.new(np, np + PX.Hold.look * 10)
+                -- [PX-PATCH v6.3m] cung vay: khong con snap 36 studs, quay mat ve anchor cho khong bi xoay
+                local step = math.clamp(F.FlySpeed or 260, 120, 300) * math.min(dt, 0.036)
+                if dHold > 0.15 then
+                    local np = (dHold <= step) and anchor or (r.Position + diff.Unit * step)
+                    r.CFrame = CFrame.new(np, anchor + PX.Hold.look * 10)
                 end
                 r.AssemblyLinearVelocity = Vector3.zero
                 r.AssemblyAngularVelocity = Vector3.zero
             end)
         else
             if PX.Hold.part or PX.Hold.staticPos then PX.clearHold() end
-            if PX.flyBV then PX.releaseFlightRig() end
+            -- [PX-PATCH v6.3m] dang farm thi khong go rig: day chinh la cho bat/tat PlatformStand
+            -- moi lan doi quai (clearHold -> release -> ensure lai) lam nhan vat giat tung frame.
+            local keepRig = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill
+            if PX.flyBV and not keepRig then PX.releaseFlightRig() end
         end
         return
     end
@@ -3910,6 +3937,81 @@ function PX.startQuest()
     PX.questFailT = os.clock()
     PX.setAction("Quest fail (" .. tostring(q[3]) .. ")")
     return false
+end
+
+--====================== [PX-PATCH v6.3m] QUEST-AWARE FARM ======================
+-- Truoc day hub chi biet "co quest hay khong" (hasQuest) va khong bao gio tra quest:
+-- farm Level se dung im o moc 100% kill vi XP chi duoc cong khi tra NPC. Block nay doc
+-- tien do tu UI (VI/EN), biet luc nao xong, bay ve NPC, CompleteQuest roi nhan quest moi.
+function PX.questUIText()
+    local ok, txt = pcall(function()
+        local q = plr.PlayerGui.Main.Quest
+        if not q then return "" end
+        local c = q:FindFirstChild("Container") or q
+        local parts = {}
+        for _, d in ipairs(c:GetDescendants()) do
+            if d:IsA("TextLabel") and d.Text ~= "" then parts[#parts + 1] = d.Text end
+        end
+        return table.concat(parts, " ")
+    end)
+    if not ok or type(txt) ~= "string" then return "" end
+    return (txt:gsub("<[^>]+>", " "))
+end
+
+-- Tra ve: done, cur, max, raw
+function PX.questProgress()
+    local t = PX.questUIText()
+    local cs, ms = t:match("(%d+)%s*/%s*(%d+)")
+    local cur, mx = tonumber(cs) or 0, tonumber(ms) or 0
+    local done = (mx > 0 and cur >= mx)
+    local low = t:lower()
+    for _, kw in ipairs({ "hoan thanh", "hoàn thành", "complete", "completed", "da xong", "đã xong" }) do
+        if low:find(kw, 1, true) then done = true; break end
+    end
+    return done, cur, mx, t
+end
+
+-- Ten quai CHUAN theo quest dang co (uu tien UI -> map ve bang quest -> fallback)
+function PX.questTargetMob()
+    local ui = PX.questMobFromUI()
+    if ui and ui ~= "" then
+        local q = PX.questForMob(ui)
+        return q and q[2] or ui
+    end
+    local cq = PX.currentQuest()
+    return cq and cq[2] or ""
+end
+
+-- Tra quest: bay ve NPC -> CompleteQuest -> nhan tiep quest ke (vong farm level dung)
+function PX.turnInQuest(r)
+    if not r or not PX.hasQuest() then return false end
+    if os.clock() - (PX.turnTick or 0) < 0.8 then return true end
+    local cq = PX.currentQuest()
+    local npc = PX.resolveQuestNPCPos(cq) or PX.questNPCPos
+    if not npc then return false end
+    if (npc - r.Position).Magnitude > 32 then
+        PX.clearHold()
+        if not PX.Move.target then PX.moveTo(npc, F.FlySpeed, nil, 6) end
+        PX.setAction(F.Lang == "en" and "Return to quest NPC" or "Bay ve NPC tra quest")
+        return true
+    end
+    if PX.Move.target then PX.stopMove() end
+    PX.turnTick = os.clock()
+    -- [PX-PATCH v6.3m] thu lan luot cac signature CompleteQuest da tung gap trong Blox Fruits
+    PX.invoke("CompleteQuest", cq and cq[3], cq and cq[4])
+    task.wait(0.3)
+    if PX.hasQuest() then PX.invoke("CompleteQuest", cq and cq[3]); task.wait(0.3) end
+    if PX.hasQuest() then PX.invoke("CompleteQuest"); task.wait(0.3) end
+    if PX.hasQuest() then
+        PX.setAction("Tra quest that bai - farm tiep")
+        return false
+    end
+    PX.questNPCPos = npc
+    PX.questTick = 0
+    PX.setAction("Da tra quest, nhan quest moi")
+    task.wait(0.15)
+    PX.startQuest()
+    return true
 end
 
 --====================== ISLAND LISTS (PER SEA) ======================
@@ -5555,16 +5657,16 @@ function PX.farmWant()
     local m = F.FarmMode
     if m == "Name" or m == "Mastery" then return (F.MobName ~= "" and F.MobName) or F.SelectedMob or "" end
     if m == "Quest" then
-        local q = PX.questMobFromUI()
-        if q then return q end
-        local cq = PX.currentQuest()
-        return cq and cq[2] or ""
+        -- [PX-PATCH v6.3m] dung ten quai chuan tu bang quest (tranh lech so nhieu/ten hien thi)
+        local q = PX.questTargetMob()
+        if q ~= "" then return q end
+        return ""
     end
     if m == "Level" then
         local lvl = safe(function() return plr.Data.Level.Value end) or 0
         if PX.hasQuest() then
-            local q = PX.questMobFromUI()
-            if q then
+            local q = PX.questTargetMob()
+            if q and q ~= "" then
                 local qq = PX.questForMob(q)
                 local isSubQ = qq and tostring(qq[3]):find("Submerged", 1, true) ~= nil
                 if not (isSubQ and (lvl >= 2750 or (os.clock() - (PX.subSkipT or 0) < 120))) then
@@ -5748,6 +5850,10 @@ function PX.farmStep(r)
     local lvlNow = safe(function() return plr.Data.Level.Value end) or 0
     local skipQuest = (m == "Level" and lvlNow >= 2750 and not PX.hasQuest())
     if F.Quest and not skipQuest and (m == "Quest" or m == "Level" or (F.FarmSelectedMob and PX.questForMob(F.SelectedMob) ~= nil)) then
+        -- [PX-PATCH v6.3m] quest xong -> ve NPC tra -> nhan quest moi, khong farm tiep vo ich
+        if PX.hasQuest() and PX.questProgress() then
+            if PX.turnInQuest(r) then return end
+        end
         if PX.handleQuest(r) then return end
     end
 
