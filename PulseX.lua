@@ -1,6 +1,6 @@
 --[[
 =====================================================================
-    PulseX Hub  v5.3   |   Blox Fruits        (21/12/2026)
+    PulseX Hub  v5.4   |   Blox Fruits        (24/12/2026)
     ---------------------------------------------------------------
     - Pure Roblox ScreenGui (No Rayfield / No Drawing / No external lib)
     - Compatible: Velocity, Volcano, Solara, Delta, Fluxus, Arceus X, CodeX, Hydrogen
@@ -68,6 +68,7 @@ local F = {
     TPMode         = "fly",          -- "fly" | "instant"
     Fly            = false,
     SelectedIsland = "",
+    SelectedGate   = "",
     FarmSelectedMob = false,
     -- esp
     ESPPlayer      = false,
@@ -147,7 +148,7 @@ local function safe(fn, ...)
     return nil
 end
 
-safe(function() print("[PulseX] Booting v5.3...") end)
+safe(function() print("[PulseX] Booting v5.4...") end)
 
 if not safe(function() return game:IsLoaded() end) then
     safe(function() game.Loaded:Wait() end)
@@ -2161,53 +2162,114 @@ PX.noclipActive = false
 PX.safeSkyActive = false
 PX.lastPortalT  = 0
 
-PX.PORTALS = {
+-- v5.4 Smart Gates: 3 cong chinh / Sea (travel = true) + cong dac biet (chi dung khi dich o ngay canh)
+-- Moi cong co nhieu toa do ung vien (server so khop requestEntrance) -> thu lan luot, xac nhan da dich chuyen that.
+PX.GATES = {
     [1] = {
-        Vector3.new(-4607.8, 872.5, -1667.5),   -- Skylands Upper 1
-        Vector3.new(-7894.6, 5547.1, -380.2),   -- Skylands Upper 2
-        Vector3.new(61163.8, 11.7, 1819.7),     -- Underwater City
-        Vector3.new(3864.6, 6.7, -1926.2),      -- Whirlpool Entrance
+        { name = "Sky Island (Duoi)",  travel = true,  pos = { Vector3.new(-4607.8, 872.5, -1667.5) } },
+        { name = "Sky Island (Tren)",  travel = true,  pos = { Vector3.new(-7894.6, 5547.1, -380.2) } },
+        { name = "Underwater City",    travel = true,  pos = { Vector3.new(61163.8, 11.7, 1819.7) } },
+        { name = "Whirlpool (Ra)",     travel = false, pos = { Vector3.new(3864.6, 6.7, -1926.2) } },
     },
     [2] = {
-        Vector3.new(-286.9, 306.1, 597.7),      -- Swan Mansion
-        Vector3.new(2284.9, 15.1, 905.4),       -- Flamingos / Outside Mansion
-        Vector3.new(923.2, 126.9, 32852.8),     -- Cursed Ship Inside
-        Vector3.new(-6508.5, 89.0, -132.8),     -- Cursed Ship Outside
+        { name = "Swan Mansion",       travel = true,  pos = { Vector3.new(-288.5, 306.1, 598.0), Vector3.new(-286.9, 306.1, 597.7) } },
+        { name = "Flamingo (Ngoai)",   travel = true,  pos = { Vector3.new(2284.9, 15.2, 905.5) } },
+        { name = "Cursed Ship (Ngoai)",travel = true,  pos = { Vector3.new(-6508.6, 89.0, -132.8) } },
+        { name = "Cursed Ship (Trong)",travel = false, pos = { Vector3.new(923.2, 127.0, 32852.8) } },
     },
     [3] = {
-        Vector3.new(-5075.5, 314.5, -3150.0),   -- Castle on the Sea
-        Vector3.new(5749.7, 611.9, -276.2),     -- Hydra Island
-        Vector3.new(-12471.1, 374.9, -7551.6),  -- Floating Turtle Mansion
-        Vector3.new(28286.3, 14896.5, 102.6),   -- Temple of Time
-        Vector3.new(-12463.8, 374.9, -7523.7),  -- Turtle Interior
+        { name = "Mansion (Rua)",      travel = true,  pos = { Vector3.new(-12463.9, 374.9, -7523.8), Vector3.new(-12471.1, 374.9, -7551.6) } },
+        { name = "Castle on the Sea",  travel = true,  pos = { Vector3.new(-5084.8, 316.5, -3145.4), Vector3.new(-5075.5, 314.5, -3150.0) } },
+        { name = "Hydra Island",       travel = true,  pos = { Vector3.new(5661.5, 1013.1, -335.0), Vector3.new(5749.7, 611.9, -276.2) } },
+        { name = "Temple of Time",     travel = false, pos = { Vector3.new(28282.6, 14896.9, 105.1), Vector3.new(28286.3, 14896.5, 102.6) } },
     },
 }
+PX.portalBusy = false
+PX.portalFail = {}      -- [gate] = os.clock() khi that bai (bo qua 90s)
+PX.GATE_COST  = 320     -- chi phi quy doi (studs) cho moi lan dich chuyen
+
+function PX.gateList()
+    return PX.GATES[(PX.getSea and PX.getSea()) or 3] or PX.GATES[3]
+end
+
+function PX.gateNames()
+    local t = {}
+    for _, g in ipairs(PX.gateList()) do t[#t + 1] = g.name end
+    return t
+end
+
+-- Chon cong tot nhat: tong quang duong (cong -> dich + chi phi) phai ngan hon bay thang ro ret
+function PX.pickGate(dest, from)
+    if not dest or not from then return nil end
+    local direct = (dest - from).Magnitude
+    if direct < 900 then return nil end
+    local now = os.clock()
+    local best, bestCost = nil, math.min(direct * 0.82, direct - 500)
+    for _, g in ipairs(PX.gateList()) do
+        local failT = PX.portalFail[g]
+        if not failT or (now - failT) > 90 then
+            local gp = g.pos[1]
+            local d = (dest - gp).Magnitude
+            if (g.travel or d < 800) and (from - gp).Magnitude > 450 then
+                local cost = d + PX.GATE_COST
+                if cost < bestCost then best, bestCost = g, cost end
+            end
+        end
+    end
+    return best
+end
+
+-- Dich chuyen qua 1 cong (yield). Tra ve true neu server thuc su dua nhan vat toi cong.
+function PX.useGate(g)
+    if not g then return false end
+    for _, cand in ipairs(g.pos) do
+        local r = PX.hrp()
+        if not r then return false end
+        local start = r.Position
+        if (start - cand).Magnitude < 450 then return true end
+        safe(function() plr:RequestStreamAroundAsync(cand) end)
+        PX.invoke("requestEntrance", cand)
+        for _ = 1, 22 do
+            task.wait(0.07)
+            local cr = PX.hrp()
+            if not cr then return false end
+            if (cr.Position - start).Magnitude > 300 and (cr.Position - cand).Magnitude < 700 then
+                task.wait(0.15) -- doi server chot vi tri, tranh bi keo nguoc
+                PX.lastPortalT = os.clock()
+                return true
+            end
+        end
+    end
+    PX.portalFail[g] = os.clock()
+    return false
+end
 
 function PX.tryPortalShortcut(dest)
     if not F.UsePortal or not dest then return false end
+    if (os.clock() - PX.lastPortalT) < 1.2 then return false end
     local r = PX.hrp()
     if not r then return false end
-    local now = os.clock()
-    if (now - PX.lastPortalT) < 2.5 then return false end
-    local curDist = (dest - r.Position).Magnitude
-    if curDist < 2200 then return false end
-    local sea = PX.getSea and PX.getSea() or 3
-    local list = PX.PORTALS[sea]
-    if not list then return false end
-    local bestPortal, bestDist = nil, curDist - 1800
-    for _, p in ipairs(list) do
-        local d = (dest - p).Magnitude
-        if d < bestDist then
-            bestPortal = p
-            bestDist = d
+    local g = PX.pickGate(dest, r.Position)
+    if not g then return false end
+    PX.setAction("Cong: " .. g.name)
+    return PX.useGate(g)
+end
+
+function PX.gotoGate(name)
+    for _, g in ipairs(PX.gateList()) do
+        if g.name == name then
+            task.spawn(function()
+                PX.stopMove()
+                PX.portalFail[g] = nil
+                PX.portalBusy = true
+                local ok = PX.useGate(g)
+                PX.portalBusy = false
+                PX.toast((ok and "Da dich chuyen: " or "Cong loi/chua mo: ") .. name, ok and "ok" or "err")
+            end)
+            return
         end
     end
-    if bestPortal then
-        PX.lastPortalT = now
-        PX.invoke("requestEntrance", bestPortal)
-        return true
-    end
-    return false
+    PX.toast("Khong co cong nay o Sea hien tai", "err")
 end
 
 PX.Move = {
@@ -2347,21 +2409,25 @@ function PX.moveTo(pos, speed, follow, yOffset)
     PX.Move.active = true
     PX.Move.climbed = false
     PX.Move.useCruise = (Vector3.new(dest.X - r.Position.X, 0, dest.Z - r.Position.Z).Magnitude > 95 and dest.Y >= -30)
-    PX.Move.portaling = false
+    PX.Move.portaling = PX.portalBusy
     PX.applyNoClip()
     PX.ensureZeroBV()
-    if (dest - r.Position).Magnitude > 2200 and F.UsePortal then
+    if F.UsePortal and not PX.portalBusy and (os.clock() - PX.lastPortalT) > 1.2
+        and PX.pickGate(dest, r.Position) then
+        PX.portalBusy = true
         PX.Move.portaling = true
         task.spawn(function()
             safe(PX.tryPortalShortcut, dest)
-            task.wait(0.12)
             local cr = PX.hrp()
-            if cr and PX.Move.active then
+            local tgt = PX.Move.target
+            if cr and PX.Move.active and tgt then
                 PX.Move.virtualPos = cr.Position
                 PX.Move.lastPos = cr.Position
+                PX.Move.t, PX.Move.stuck, PX.Move.reT = 0, 0, 0
                 PX.Move.climbed = false
-                PX.Move.useCruise = (Vector3.new(dest.X - cr.Position.X, 0, dest.Z - cr.Position.Z).Magnitude > 95 and dest.Y >= -30)
+                PX.Move.useCruise = (Vector3.new(tgt.X - cr.Position.X, 0, tgt.Z - cr.Position.Z).Magnitude > 95 and tgt.Y >= -30)
             end
+            PX.portalBusy = false
             PX.Move.portaling = false
         end)
     end
@@ -4158,6 +4224,12 @@ function PX.buildTabLocal()
     PX.button(pg, "Dung bay ngay lap tuc", function() PX.stopMove(); PX.clearHold(); PX.toast("Da dung bay") end, 2)
     PX.dropdown(pg, "Che do di chuyen", "TPMode", PX.TP_MODES, 3)
     PX.toggle(pg, "Dung cong dich chuyen nhanh", "UsePortal", nil, 4)
+    PX.dropdown(pg, "Chon Cong dich chuyen", "SelectedGate", PX.gateNames, 11)
+    PX.button(pg, "Dich chuyen toi Cong da chon", function()
+        local n = F.SelectedGate
+        if n == "" then n = PX.gateNames()[1] or "" end
+        PX.gotoGate(n)
+    end, 12)
     PX.numbox(pg, "Toc do bay (120-300)", "FlySpeed", 15, 120, 300, 5)
     PX.numbox(pg, "Do cao bay mac dinh", "FlyHeight", 20, 40, 350, 6)
     PX.toggle(pg, "Bay tu do (WASD)", "Fly", function(v)
@@ -4415,7 +4487,7 @@ function PX.buildTabWebhook()
     PX.toggle(pg, "Bao khi chet", "HookDeath", nil, 6)
     PX.button(pg, "Gui thu Webhook", function()
         if not F.HookURL or F.HookURL == "" then PX.toast("Chua dan URL Webhook!", "err"); return end
-        PX.hook("Test webhook tu PulseX Hub v5.3!", true)
+        PX.hook("Test webhook tu PulseX Hub v5.4!", true)
         PX.toast("Da gui thu Webhook!", "ok")
     end, 7)
 end
@@ -5065,7 +5137,7 @@ function PX.playIntro()
         Position = UDim2.new(0, 0, 0, 44),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "Blox Fruits  •  v5.3",
+        Text = "Blox Fruits  •  v5.4",
         TextColor3 = THEME.Accent,
         TextSize = 10,
         ZIndex = 51,
@@ -5098,7 +5170,7 @@ function PX.playIntro()
 end
 
 --====================== START ======================
-PX.setAction("PulseX v5.3")
+PX.setAction("PulseX v5.4")
 task.spawn(function()
     safe(PX.playIntro)
     safe(function() if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end end)
@@ -5109,8 +5181,8 @@ task.spawn(function()
         PX.fit()
         PX.scr.Scale = PX.baseScale
     end
-    PX.toast(F.Lang == "en" and "PulseX Hub v5.3 Ready! (LeftCtrl)" or "PulseX Hub v5.3 San sang! (Ctrl Trai)", "ok")
+    PX.toast(F.Lang == "en" and "PulseX Hub v5.4 Ready! (LeftCtrl)" or "PulseX Hub v5.4 San sang! (Ctrl Trai)", "ok")
 end)
 safe(function()
-    print("[PulseX] v5.3 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX] v5.4 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
