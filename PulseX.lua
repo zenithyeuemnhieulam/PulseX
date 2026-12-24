@@ -1,6 +1,6 @@
 --[[
 =====================================================================
-    PulseX Hub  v6.3   |   Blox Fruits        (24/12/2026)
+    PulseX Hub  v6.3   |   Blox Fruits        (24/12/2026 - build 63b)
     ---------------------------------------------------------------
     - Pure Roblox ScreenGui (No Rayfield / No Drawing / No external lib)
     - Compatible: Velocity, Volcano, Solara, Delta, Fluxus, Arceus X, CodeX, Hydrogen
@@ -2002,6 +2002,15 @@ function PX.travelTo(pos, label)
     PX.stopMove()
     local lbl = tostring(label or "diem den")
     local d = (pos - r.Position).Magnitude
+    -- (v6.3b) Diem den duoi nuoc (Submerged): di bang tau ngam, khong lao xuong day bien
+    if pos.Y < -20 and PX.getSea() == 3 and not PX.submergedAlreadyIn() then
+        local dock = PX.findNPCPos({ "Submarine Worker" }, Vector3.new(-16270, 25, 1370))
+        task.spawn(function() safe(PX.tryEnterSubmerged) end)
+        if dock then PX.moveTo(dock, F.FlySpeed or 260, nil, 20) end
+        PX.setAction("Xuong Submerged bang tau ngam...")
+        PX.toast("Diem den duoi nuoc -> di tau ngam", "ok")
+        return true
+    end
     if d <= 260 then
         PX.moveTo(pos, math.min(F.FlySpeed or 260, 220), nil, 6)
         PX.setAction("Bay toi " .. lbl .. " (" .. math.floor(d) .. "m)")
@@ -2776,6 +2785,7 @@ function PX.releaseFlightRig()
     local h = PX.hum()
     if h then
         safe(function()
+            h.PlatformStand = false
             h:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
             h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
             h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
@@ -2792,6 +2802,7 @@ function PX.ensureZeroBV()
     if h then
         safe(function()
             h.Sit = false
+            h.PlatformStand = true
             h:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
             h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
             h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
@@ -2800,8 +2811,8 @@ function PX.ensureZeroBV()
     PX.flyBV = safe(function()
         local bv = Instance.new("BodyVelocity")
         bv.Name = "PulseX_ZeroBV"
-        bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-        bv.P = 15000
+        bv.MaxForce = Vector3.new(60000, 60000, 60000)
+        bv.P = 6000
         bv.Velocity = Vector3.zero
         bv.Parent = r
         return bv
@@ -2892,25 +2903,7 @@ function PX.moveTo(pos, speed, follow, yOffset)
     PX.Move.portaling = PX.portalBusy
     PX.applyNoClip()
     PX.ensureZeroBV()
-    if F.UsePortal and not PX.portalBusy and (os.clock() - PX.lastPortalT) > 0.8
-        and PX.pickGate(dest, r.Position) then
-        PX.portalBusy = true
-        PX.Move.portaling = true
-        task.spawn(function()
-            safe(PX.tryPortalShortcut, dest)
-            local cr = PX.hrp()
-            local tgt = PX.Move.target
-            if cr and PX.Move.active and tgt then
-                PX.Move.virtualPos = cr.Position
-                PX.Move.lastPos = cr.Position
-                PX.Move.t, PX.Move.stuck, PX.Move.reT = 0, 0, 0
-                PX.Move.climbed = false
-                PX.Move.useCruise = (Vector3.new(tgt.X - cr.Position.X, 0, tgt.Z - cr.Position.Z).Magnitude > 95 and tgt.Y >= -30)
-            end
-            PX.portalBusy = false
-            PX.Move.portaling = false
-        end)
-    end
+    -- (v6.4) KHONG tu dong qua cong o day nua: chi PX.travelTo moi dung cong -> farm khong bi warp giua duong
     if (dest - r.Position).Magnitude > 1400 then
         task.spawn(function() safe(function() plr:RequestStreamAroundAsync(dest) end) end)
     end
@@ -5653,6 +5646,18 @@ end
 -- Bay toi quai roi giu 1 vi tri co dinh tren cao, gom quai xuong duoi (khong lock theo quai)
 function PX.farmApproach(r, part, model, followFn)
     local hgt = math.clamp(tonumber(F.Height) or 22, 10, 80)
+    -- Neu quai o duoi nuoc: moi diem bay/follow deu duoc nang len mat nuoc (khong lan xuong day)
+    local follow = followFn
+    if followFn then
+        follow = function()
+            local v = safe(followFn)
+            if typeof(v) == "Vector3" and F.BringMob then
+                local wyf = PX.waterSurfaceY(v)
+                if wyf then return Vector3.new(v.X, wyf + 20, v.Z) end
+            end
+            return v
+        end
+    end
     local sp = PX.Hold.staticPos
     if sp then
         local reach = math.max(tonumber(F.BringRange) or 280, hgt + 45)
@@ -5662,10 +5667,13 @@ function PX.farmApproach(r, part, model, followFn)
         end
     end
     if not sp then
-        if (part.Position - r.Position).Magnitude > hgt + 30 then
+        local flyPos = part.Position
+        local wy0 = (F.BringMob and PX.waterSurfaceY(part.Position)) or nil
+        if wy0 then flyPos = Vector3.new(part.Position.X, wy0 + 20, part.Position.Z) end
+        if (flyPos - r.Position).Magnitude > hgt + 30 then
             PX.clearHold()
             if not PX.Move.target then
-                PX.moveTo(part.Position, F.FlySpeed, followFn, hgt)
+                PX.moveTo(flyPos, F.FlySpeed, follow, hgt)
                 PX.setAction("Bay toi " .. tostring(model and model.Name or "Quai"))
             end
             return true
@@ -5755,6 +5763,8 @@ function PX.farmStep(r)
         local spPos = sp and safe(function() return sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position end)
         local dest = spPos or PX.areaForMob(want, cq)
         if dest and not PX.Move.target then
+            local wyD = F.BringMob and PX.waterSurfaceY(dest) or nil
+            if wyD then dest = Vector3.new(dest.X, wyD + 20, dest.Z) end
             PX.moveTo(dest, F.FlySpeed, nil, math.min(tonumber(F.Height) or 22, 35))
             PX.setAction("Toi bai: " .. tostring(want))
         end
