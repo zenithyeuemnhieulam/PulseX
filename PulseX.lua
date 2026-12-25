@@ -13,8 +13,8 @@
 --====================== STATE (BACKWARD COMPAT + v5.0) ======================
 local F = {
     Lang           = "vi",           -- "vi" | "en"
-    Theme          = "Sky Blue",     -- [PX-PATCH v6.4] default sky-blue accent matching video
-    WindowTrans    = 10,             -- [PX-PATCH v6.4] window transparency % (0..50)
+    Theme          = "Pearl Light",  -- [PX-PATCH v6.7] bright high-contrast default theme
+    WindowTrans    = 2,              -- [PX-PATCH v6.7] crisp nearly-opaque window transparency % (0..50)
     -- farm
     Farm           = false,
     Attack         = false,
@@ -70,11 +70,12 @@ local F = {
     StatAuto       = false,
     StatPriority   = "Melee",
     -- moving
-    FlySpeed       = 330,             -- [PX-PATCH v6.3o] Tween nhanh + muot (120..380, chuan Blox Fruits 320-350)
+    FlySpeed       = 325,             -- [PX-PATCH v6.7] Smooth PBD LinearVelocity+AlignOrientation flight (120..360)
     FlyHeight      = 120,
     UsePortal      = true,
     UseSub         = true,            -- (v6.3n) diem duoi nuoc: di tau ngam NPC, khong bay xuyen nuoc
-    WalkOnWater    = true,            -- [PX-PATCH v6.3o] tu dong dung/di tren mat nuoc (khong mat mau)
+    WalkOnWater    = true,            -- [PX-PATCH v6.7] Auto-enabled on boot, pre-physics Stepped pad, Settings only
+    AutoTravel     = false,           -- [PX-PATCH v6.6] Toggle-driven travel in Teleport Island tab
     TPMode         = "auto",          -- (v6.3) bay + cong tu dong, khong con che do rieng
     Fly            = false,
     SelectedIsland = "",
@@ -122,6 +123,7 @@ local F = {
     SeaReturnBoat  = true,
     AutoSailSea    = false,
     SeaZone        = "Zone 6 (Rough Sea)",
+    SeaTarget      = "All",           -- [PX-PATCH v6.6] Consolidated Sea Event filter dropdown
     BoatSpeedOn    = false,
     BoatSpeed      = 320,
     -- pvp
@@ -146,6 +148,9 @@ local F = {
     AutoCombatV2      = false,
     AutoYoruV2        = false,
     AutoYoruV3        = false,
+    -- [PX-PATCH v6.6] Tiki Outpost Boss (Tyrant of the Skies)
+    AutoTikiBoss      = false,
+    AutoBreakTikiPots = true,
     -- webhook
     HookURL        = "",
     DiscordUserId  = "",             -- [PX-PATCH v6.4] optional Discord user ID mention
@@ -225,6 +230,14 @@ PX.CFG = {
         secretDoorPos = Vector3.new(-5565, 315, -2965),
         safeHoverPos  = Vector3.new(-5565, 345, -2965),
         arenaAltarPos = Vector3.new(3780, 15, -3498),
+    },
+    -- [PX-PATCH v6.6] Tiki Outpost Boss config
+    TIKI_BOSS = {
+        requiredSea = 3,
+        centerPos   = Vector3.new(-16641, 232, 435),
+        bossNames   = { "Tyrant of the Skies", "Tyrant" },
+        mobs        = { "Isle Outlaw", "Island Boy", "Sun-kissed Warrior", "Isle Champion", "Serpent Hunter", "Skull Slayer" },
+        potKeywords = { "pot", "jar", "vase", "bottle" },
     },
 }
 
@@ -337,82 +350,163 @@ sg.Enabled = true
 PX.mountGui(sg)
 if getgenv then getgenv().PulseX_Gui = sg end
 
---====================== THEMES (DEEP SLATE - v6.4) ======================
--- [PX-PATCH v6.4] Bo sung Sky Blue, Ice, Violet; doi nen dark-slate giong video mau
+--====================== THEMES (BRIGHT PEARL LIGHT & LUMINOUS DARK - v6.7) ======================
+-- [PX-PATCH v6.7] Full-palette live theme engine (surfaces + strokes + text + accents)
+PX.THEME_BASES = {
+    Light = {
+        isLight         = true,
+        Shell           = Color3.fromRGB(230, 237, 248),
+        ShellRim        = Color3.fromRGB(168, 186, 214),
+        TopBg           = Color3.fromRGB(244, 248, 254),
+        Panel           = Color3.fromRGB(241, 246, 253),
+        HeaderBg        = Color3.fromRGB(233, 240, 251),
+        Row             = Color3.fromRGB(255, 255, 255),
+        InfoBg          = Color3.fromRGB(247, 250, 255),
+        RowHover        = Color3.fromRGB(240, 246, 255),
+        RowStroke       = Color3.fromRGB(200, 212, 230),
+        Input           = Color3.fromRGB(237, 243, 252),
+        InputDim        = Color3.fromRGB(234, 240, 250),
+        InputStroke     = Color3.fromRGB(182, 198, 222),
+        TabActive       = Color3.fromRGB(219, 234, 254),
+        TabActiveStroke = Color3.fromRGB(130, 174, 248),
+        TabActiveText   = Color3.fromRGB(20, 74, 196),
+        TabIdle         = Color3.fromRGB(51, 65, 85),
+        BadgeBg         = Color3.fromRGB(228, 238, 253),
+        Text            = Color3.fromRGB(15, 23, 42),
+        Muted           = Color3.fromRGB(71, 85, 105),
+        SectionText     = Color3.fromRGB(24, 88, 208),
+        BoxOff          = Color3.fromRGB(184, 198, 218),
+        DropBg          = Color3.fromRGB(245, 249, 255),
+        Danger          = Color3.fromRGB(220, 38, 68),
+        Ok              = Color3.fromRGB(16, 154, 92),
+        Warn            = Color3.fromRGB(214, 118, 8),
+    },
+    Dark = {
+        isLight         = false,
+        Shell           = Color3.fromRGB(24, 31, 45),
+        ShellRim        = Color3.fromRGB(72, 90, 122),
+        TopBg           = Color3.fromRGB(30, 39, 56),
+        Panel           = Color3.fromRGB(29, 37, 53),
+        HeaderBg        = Color3.fromRGB(36, 46, 66),
+        Row             = Color3.fromRGB(41, 52, 73),
+        InfoBg          = Color3.fromRGB(36, 46, 65),
+        RowHover        = Color3.fromRGB(51, 64, 90),
+        RowStroke       = Color3.fromRGB(70, 88, 120),
+        Input           = Color3.fromRGB(27, 35, 50),
+        InputDim        = Color3.fromRGB(25, 32, 46),
+        InputStroke     = Color3.fromRGB(68, 86, 118),
+        TabActive       = Color3.fromRGB(48, 64, 92),
+        TabActiveStroke = Color3.fromRGB(86, 128, 198),
+        TabActiveText   = Color3.fromRGB(255, 255, 255),
+        TabIdle         = Color3.fromRGB(206, 217, 234),
+        BadgeBg         = Color3.fromRGB(33, 44, 64),
+        Text            = Color3.fromRGB(250, 252, 255),
+        Muted           = Color3.fromRGB(186, 200, 222),
+        SectionText     = Color3.fromRGB(110, 198, 255),
+        BoxOff          = Color3.fromRGB(64, 78, 104),
+        DropBg          = Color3.fromRGB(32, 41, 58),
+        Danger          = Color3.fromRGB(248, 88, 112),
+        Ok              = Color3.fromRGB(52, 232, 158),
+        Warn            = Color3.fromRGB(255, 204, 88),
+    },
+}
+
 PX.THEMES = {
+    ["Pearl Light"] = {
+        base        = "Light",
+        Accent      = Color3.fromRGB(37, 99, 235),
+        AccentBtn   = Color3.fromRGB(29, 78, 216),
+        AccentSel   = Color3.fromRGB(37, 99, 235),
+        AccentDim   = Color3.fromRGB(96, 148, 244),
+        SectionText = Color3.fromRGB(24, 88, 208),
+    },
+    ["Mint Daylight"] = {
+        base            = "Light",
+        Accent          = Color3.fromRGB(5, 150, 105),
+        AccentBtn       = Color3.fromRGB(4, 120, 87),
+        AccentSel       = Color3.fromRGB(5, 150, 105),
+        AccentDim       = Color3.fromRGB(52, 196, 152),
+        TabActive       = Color3.fromRGB(209, 250, 229),
+        TabActiveStroke = Color3.fromRGB(52, 211, 153),
+        TabActiveText   = Color3.fromRGB(6, 95, 70),
+        BadgeBg         = Color3.fromRGB(220, 246, 236),
+        SectionText     = Color3.fromRGB(4, 120, 87),
+    },
+    ["Crystal Night"] = {
+        base        = "Dark",
+        Accent      = Color3.fromRGB(78, 172, 255),
+        AccentBtn   = Color3.fromRGB(50, 142, 238),
+        AccentSel   = Color3.fromRGB(38, 118, 210),
+        AccentDim   = Color3.fromRGB(82, 152, 226),
+        SectionText = Color3.fromRGB(110, 198, 255),
+    },
     ["Sky Blue"] = {
-        Accent    = Color3.fromRGB(59, 158, 255),
-        AccentBtn = Color3.fromRGB(45, 136, 232),
-        AccentSel = Color3.fromRGB(36, 112, 198),
-        AccentDim = Color3.fromRGB(74, 144, 218),
+        base        = "Dark",
+        Accent      = Color3.fromRGB(59, 168, 255),
+        AccentBtn   = Color3.fromRGB(45, 136, 232),
+        AccentSel   = Color3.fromRGB(36, 112, 198),
+        AccentDim   = Color3.fromRGB(74, 144, 218),
+        SectionText = Color3.fromRGB(110, 198, 255),
     },
     ["PulseX Cyan"] = {
-        Accent    = Color3.fromRGB(0, 224, 255),
-        AccentBtn = Color3.fromRGB(0, 178, 212),
-        AccentSel = Color3.fromRGB(0, 138, 170),
-        AccentDim = Color3.fromRGB(0, 132, 158),
+        base        = "Dark",
+        Accent      = Color3.fromRGB(24, 222, 255),
+        AccentBtn   = Color3.fromRGB(0, 178, 212),
+        AccentSel   = Color3.fromRGB(0, 138, 170),
+        AccentDim   = Color3.fromRGB(44, 168, 198),
+        SectionText = Color3.fromRGB(80, 232, 255),
     },
-    ["Violet"] = {
-        Accent    = Color3.fromRGB(165, 110, 255),
-        AccentBtn = Color3.fromRGB(132, 82, 220),
-        AccentSel = Color3.fromRGB(108, 66, 185),
-        AccentDim = Color3.fromRGB(115, 86, 172),
-    },
-    ["Ice"] = {
-        Accent    = Color3.fromRGB(125, 211, 252),
-        AccentBtn = Color3.fromRGB(56, 189, 248),
-        AccentSel = Color3.fromRGB(14, 165, 233),
-        AccentDim = Color3.fromRGB(56, 152, 200),
-    },
-    ["Banana Gold"] = {
-        Accent    = Color3.fromRGB(228, 198, 90),
-        AccentBtn = Color3.fromRGB(198, 176, 102),
-        AccentSel = Color3.fromRGB(168, 148, 76),
-        AccentDim = Color3.fromRGB(155, 142, 96),
-    },
-    ["Neon Violet"] = {
-        Accent    = Color3.fromRGB(165, 110, 255),
-        AccentBtn = Color3.fromRGB(132, 82, 220),
-        AccentSel = Color3.fromRGB(108, 66, 185),
-        AccentDim = Color3.fromRGB(115, 86, 172),
-    },
-    ["Crimson Pulse"] = {
-        Accent    = Color3.fromRGB(255, 86, 112),
-        AccentBtn = Color3.fromRGB(214, 62, 88),
-        AccentSel = Color3.fromRGB(168, 48, 68),
-        AccentDim = Color3.fromRGB(165, 72, 88),
+    ["Royal Violet"] = {
+        base        = "Dark",
+        Accent      = Color3.fromRGB(168, 122, 255),
+        AccentBtn   = Color3.fromRGB(132, 82, 220),
+        AccentSel   = Color3.fromRGB(108, 66, 185),
+        AccentDim   = Color3.fromRGB(136, 102, 206),
+        SectionText = Color3.fromRGB(196, 162, 255),
     },
     ["Emerald"] = {
-        Accent    = Color3.fromRGB(52, 232, 158),
-        AccentBtn = Color3.fromRGB(36, 186, 126),
-        AccentSel = Color3.fromRGB(28, 146, 98),
-        AccentDim = Color3.fromRGB(48, 150, 110),
+        base        = "Dark",
+        Accent      = Color3.fromRGB(52, 232, 158),
+        AccentBtn   = Color3.fromRGB(36, 186, 126),
+        AccentSel   = Color3.fromRGB(28, 146, 98),
+        AccentDim   = Color3.fromRGB(56, 176, 126),
+        SectionText = Color3.fromRGB(92, 240, 180),
+    },
+    ["Amber Gold"] = {
+        base        = "Dark",
+        Accent      = Color3.fromRGB(250, 204, 72),
+        AccentBtn   = Color3.fromRGB(218, 170, 48),
+        AccentSel   = Color3.fromRGB(178, 134, 34),
+        AccentDim   = Color3.fromRGB(196, 162, 74),
+        SectionText = Color3.fromRGB(255, 220, 118),
+    },
+    ["Crimson Rose"] = {
+        base        = "Dark",
+        Accent      = Color3.fromRGB(255, 104, 132),
+        AccentBtn   = Color3.fromRGB(220, 68, 96),
+        AccentSel   = Color3.fromRGB(176, 50, 74),
+        AccentDim   = Color3.fromRGB(196, 96, 116),
+        SectionText = Color3.fromRGB(255, 148, 168),
     },
 }
-PX.THEME_NAMES = { "Sky Blue", "PulseX Cyan", "Violet", "Ice", "Banana Gold", "Crimson Pulse", "Emerald" }
+-- Backward compatibility aliases for saved configs
+PX.THEMES["Violet"]        = PX.THEMES["Royal Violet"]
+PX.THEMES["Ice"]           = PX.THEMES["Crystal Night"]
+PX.THEMES["Banana Gold"]   = PX.THEMES["Amber Gold"]
+PX.THEMES["Crimson Pulse"] = PX.THEMES["Crimson Rose"]
 
-local THEME = {
-    Shell     = Color3.fromRGB(20, 22, 26),
-    ShellRim  = Color3.fromRGB(38, 42, 50),
-    Panel     = Color3.fromRGB(18, 20, 24),
-    Row       = Color3.fromRGB(28, 31, 38),
-    RowHover  = Color3.fromRGB(36, 40, 50),
-    RowStroke = Color3.fromRGB(42, 46, 56),
-    Input     = Color3.fromRGB(33, 37, 45),
-    InputDim  = Color3.fromRGB(22, 25, 31),
-    TabActive = Color3.fromRGB(28, 32, 40),
-    Text      = Color3.fromRGB(240, 243, 248),
-    Muted     = Color3.fromRGB(125, 133, 144),
-    BoxOff    = Color3.fromRGB(22, 25, 31),
-    DropBg    = Color3.fromRGB(20, 22, 27),
-    Danger    = Color3.fromRGB(235, 72, 96),
-    Ok        = Color3.fromRGB(52, 232, 158),
-    Warn      = Color3.fromRGB(255, 202, 86),
-    Accent    = PX.THEMES["Sky Blue"].Accent,
-    AccentBtn = PX.THEMES["Sky Blue"].AccentBtn,
-    AccentSel = PX.THEMES["Sky Blue"].AccentSel,
-    AccentDim = PX.THEMES["Sky Blue"].AccentDim,
-}
+PX.THEME_NAMES = { "Pearl Light", "Mint Daylight", "Crystal Night", "Sky Blue", "PulseX Cyan", "Royal Violet", "Emerald", "Amber Gold", "Crimson Rose" }
+
+local THEME = {}
+local function PX_loadThemeTokens(name)
+    local p = PX.THEMES[name] or PX.THEMES["Pearl Light"]
+    local b = PX.THEME_BASES[p.base or "Light"] or PX.THEME_BASES.Light
+    for k, v in pairs(b) do THEME[k] = v end
+    for k, v in pairs(p) do
+        if k ~= "base" then THEME[k] = v end
+    end
+end
+PX_loadThemeTokens("Pearl Light")
 
 PX.accentHooks = {}
 function PX.bindAccent(fn)
@@ -420,16 +514,13 @@ function PX.bindAccent(fn)
     safe(fn)
 end
 function PX.applyTheme(name)
-    local p = PX.THEMES[name] or PX.THEMES["Sky Blue"]
-    F.Theme = PX.THEMES[name] and name or "Sky Blue"
-    THEME.Accent    = p.Accent
-    THEME.AccentBtn = p.AccentBtn
-    THEME.AccentSel = p.AccentSel
-    THEME.AccentDim = p.AccentDim
+    local key = PX.THEMES[name] and name or "Pearl Light"
+    F.Theme = key
+    PX_loadThemeTokens(key)
     for _, fn in ipairs(PX.accentHooks) do safe(fn) end
 end
 function PX.applyWindowTrans(pct)
-    F.WindowTrans = math.clamp(tonumber(pct) or 10, 0, 50)
+    F.WindowTrans = math.clamp(tonumber(pct) or 2, 0, 50)
     if PX.Main then
         safe(function() PX.Main.BackgroundTransparency = F.WindowTrans / 100 end)
     end
@@ -720,17 +811,9 @@ function PX.corner(obj, r)
     return PX.mk("UICorner", { CornerRadius = UDim.new(0, r or 5) }, obj)
 end
 
--- Liquid glass: gradient do dam (sang o tren, mo o duoi) + vet sang mo
+-- [PX-PATCH v6.7] Disabled transparency gradient washout so every card stays crisp and readable
 function PX.liquid(obj, flip)
-    local g = PX.mk("UIGradient", {
-        Rotation = flip and -90 or 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.18),
-            NumberSequenceKeypoint.new(0.55, 0.62),
-            NumberSequenceKeypoint.new(1, 0.9),
-        }),
-    }, obj)
-    return g
+    return nil
 end
 
 function PX.tw(obj, dur, props, style, dir)
@@ -744,55 +827,40 @@ function PX.tw(obj, dur, props, style, dir)
     return t
 end
 
---====================== TWO-LAYER SMOKED GLASS WINDOW ======================
+--====================== [PX-PATCH v6.7] BRIGHT CRISP HIGH-CONTRAST WINDOW ======================
 PX.Main = PX.mk("Frame", {
     BackgroundColor3 = THEME.Shell,
-    BackgroundTransparency = math.clamp((F.WindowTrans or 10) / 100, 0, 0.55),
+    BackgroundTransparency = math.clamp((F.WindowTrans or 2) / 100, 0, 0.55),
     BorderSizePixel = 0,
     AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.new(0.5, 0, 0.5, 0),
-    Size = UDim2.new(0, 620, 0, 410),
+    Size = UDim2.new(0, 700, 0, 460),
     ClipsDescendants = true,
     Visible = false,
 }, sg)
-PX.corner(PX.Main, 10)
-PX.MainSheen = PX.mk("Frame", {
-    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-    BackgroundTransparency = 0.94,
-    Size = UDim2.new(1, 0, 0, 140),
+PX.corner(PX.Main, 12)
+PX.MainTopAccent = PX.mk("Frame", {
+    BackgroundColor3 = THEME.Accent,
+    Size = UDim2.new(1, 0, 0, 2),
     BorderSizePixel = 0,
-    Active = false,
-    ZIndex = 0,
+    ZIndex = 5,
 }, PX.Main)
-PX.corner(PX.MainSheen, 9)
-PX.MainSheenGrad = PX.mk("UIGradient", {
-    Rotation = 100,
-    Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 1),
-        NumberSequenceKeypoint.new(0.42, 0.55),
-        NumberSequenceKeypoint.new(0.58, 0.3),
-        NumberSequenceKeypoint.new(1, 1),
-    }),
-}, PX.MainSheen)
-PX.sheenT = 0
-task.spawn(function()
-    while sg and sg.Parent do
-        PX.sheenT = (PX.sheenT + 0.02) % 1
-        safe(function() PX.MainSheenGrad.Offset = Vector2.new(0, -PX.sheenT) end)
-        task.wait(0.1)
-    end
-end)
 PX.MainStroke = PX.mk("UIStroke", {
     Color = THEME.ShellRim,
-    Thickness = 1,
-    Transparency = 0.72,
+    Thickness = 1.5,
+    Transparency = 0.15,
 }, PX.Main)
+PX.bindAccent(function()
+    PX.Main.BackgroundColor3 = THEME.Shell
+    PX.MainStroke.Color = THEME.ShellRim
+    PX.MainTopAccent.BackgroundColor3 = THEME.Accent
+end)
 
 PX.baseScale = 1
 PX.scr = PX.mk("UIScale", { Scale = 1 }, PX.Main)
 function PX.fit()
     local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-    PX.baseScale = math.clamp(math.min((vp.X - 24) / 620, (vp.Y - 24) / 410), 0.5, 1.05)
+    PX.baseScale = math.clamp(math.min((vp.X - 24) / 700, (vp.Y - 24) / 460), 0.5, 1.05)
     if PX.Main.Visible then PX.scr.Scale = PX.baseScale end
 end
 PX.fit()
@@ -800,16 +868,16 @@ safe(function()
     workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(PX.fit)
 end)
 
--- [PX-PATCH v6.4] Outer Top Bar (40px): Emblem + Title + Badge (left) | Search + Lang + Close x (right)
+-- [PX-PATCH v6.7] Outer Top Bar (46px): Emblem + Title + Badge (left) | Search + Mode + Lang + Close (right)
 PX.Top = PX.mk("Frame", {
-    BackgroundColor3 = THEME.Panel,
-    BackgroundTransparency = 0.1,
-    Size = UDim2.new(1, 0, 0, 40),
+    BackgroundColor3 = THEME.TopBg,
+    BackgroundTransparency = 0,
+    Size = UDim2.new(1, 0, 0, 46),
     BorderSizePixel = 0,
 }, PX.Main)
-PX.mk("Frame", {
+PX.TopDivider = PX.mk("Frame", {
     BackgroundColor3 = THEME.RowStroke,
-    BackgroundTransparency = 0.15,
+    BackgroundTransparency = 0,
     Position = UDim2.new(0, 0, 1, -1),
     Size = UDim2.new(1, 0, 0, 1),
     BorderSizePixel = 0,
@@ -817,73 +885,69 @@ PX.mk("Frame", {
 
 PX.TopEmblem = PX.mk("Frame", {
     BackgroundColor3 = THEME.Accent,
-    Position = UDim2.new(0, 12, 0.5, -11),
-    Size = UDim2.new(0, 22, 0, 22),
+    Position = UDim2.new(0, 12, 0.5, -13),
+    Size = UDim2.new(0, 26, 0, 26),
     BorderSizePixel = 0,
 }, PX.Top)
-PX.corner(PX.TopEmblem, 11)
-PX.embGlow = PX.mk("UIStroke", { Color = THEME.Accent, Thickness = 1.6, Transparency = 0.55 }, PX.TopEmblem)
-PX.bindAccent(function()
-    PX.TopEmblem.BackgroundColor3 = THEME.Accent
-    PX.embGlow.Color = THEME.Accent
-end)
+PX.corner(PX.TopEmblem, 8)
+PX.embGlow = PX.mk("UIStroke", { Color = THEME.AccentDim, Thickness = 1.2, Transparency = 0.25 }, PX.TopEmblem)
 PX.mk("TextLabel", {
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 1, 0),
     Font = Enum.Font.GothamBlack,
     Text = "PX",
-    TextColor3 = THEME.Panel,
-    TextSize = 10,
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    TextSize = 11.5,
 }, PX.TopEmblem)
 
 PX.TopTitle = PX.mk("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 42, 0, 0),
-    Size = UDim2.new(0, 96, 1, 0),
+    Position = UDim2.new(0, 46, 0, 0),
+    Size = UDim2.new(0, 102, 1, 0),
     Font = Enum.Font.GothamBlack,
     Text = "PulseX Hub",
-    TextColor3 = Color3.fromRGB(248, 250, 255),
-    TextSize = 14,
+    TextColor3 = THEME.Text,
+    TextSize = 15.5,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, PX.Top)
 
 PX.TopBadge = PX.mk("Frame", {
-    BackgroundColor3 = THEME.Row,
-    Position = UDim2.new(0, 134, 0.5, -9),
-    Size = UDim2.new(0, 68, 0, 18),
+    BackgroundColor3 = THEME.BadgeBg,
+    Position = UDim2.new(0, 148, 0.5, -10),
+    Size = UDim2.new(0, 74, 0, 20),
     BorderSizePixel = 0,
 }, PX.Top)
-PX.corner(PX.TopBadge, 9)
-PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, PX.TopBadge)
+PX.corner(PX.TopBadge, 10)
+PX.TopBadgeStroke = PX.mk("UIStroke", { Color = THEME.AccentDim, Thickness = 1, Transparency = 0.35 }, PX.TopBadge)
 PX.TopSub = PX.mk("TextLabel", {
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 1, 0),
-    Font = Enum.Font.GothamMedium,
+    Font = Enum.Font.GothamBold,
     Text = "Blox Fruits",
-    TextColor3 = THEME.Muted,
-    TextSize = 9,
+    TextColor3 = THEME.Accent,
+    TextSize = 10,
 }, PX.TopBadge)
 
--- Search box moved into Top Header Bar (right side, matching reference video)
+-- Search box in Top Header Bar
 PX.SearchBox = PX.mk("Frame", {
-    BackgroundColor3 = THEME.InputDim,
+    BackgroundColor3 = THEME.Input,
     AnchorPoint = Vector2.new(1, 0.5),
-    Position = UDim2.new(1, -68, 0.5, 0),
-    Size = UDim2.new(0, 185, 0, 24),
+    Position = UDim2.new(1, -134, 0.5, 0),
+    Size = UDim2.new(0, 205, 0, 28),
     BorderSizePixel = 0,
 }, PX.Top)
-PX.corner(PX.SearchBox, 6)
-PX.SearchStroke = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, PX.SearchBox)
+PX.corner(PX.SearchBox, 7)
+PX.SearchStroke = PX.mk("UIStroke", { Color = THEME.InputStroke, Thickness = 1 }, PX.SearchBox)
 PX.NavSearch = PX.mk("TextBox", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 9, 0, 0),
-    Size = UDim2.new(1, -16, 1, 0),
+    Position = UDim2.new(0, 10, 0, 0),
+    Size = UDim2.new(1, -18, 1, 0),
     Font = Enum.Font.GothamMedium,
     PlaceholderText = "Search functions...",
     Text = "",
     TextColor3 = THEME.Text,
     PlaceholderColor3 = THEME.Muted,
-    TextSize = 10,
+    TextSize = 11.5,
     TextXAlignment = Enum.TextXAlignment.Left,
     ClearTextOnFocus = false,
 }, PX.SearchBox)
@@ -891,40 +955,88 @@ PX.bindLang(function()
     PX.NavSearch.PlaceholderText = (F.Lang == "en") and "Search functions..." or "Tim chuc nang..."
 end)
 
+-- 1-click Light / Dark mode switcher pill in Top Bar
+PX.ModePill = PX.mk("TextButton", {
+    BackgroundColor3 = THEME.BadgeBg,
+    Position = UDim2.new(1, -128, 0.5, -12),
+    Size = UDim2.new(0, 48, 0, 24),
+    BorderSizePixel = 0,
+    Font = Enum.Font.GothamBold,
+    Text = "SANG",
+    TextColor3 = THEME.Accent,
+    TextSize = 9.5,
+    AutoButtonColor = false,
+}, PX.Top)
+PX.corner(PX.ModePill, 6)
+PX.ModeStroke = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, PX.ModePill)
+local function PX_syncModePill()
+    if F.Lang == "en" then
+        PX.ModePill.Text = THEME.isLight and "LIGHT" or "DARK"
+    else
+        PX.ModePill.Text = THEME.isLight and "SANG" or "TOI"
+    end
+end
+PX.ModePill.MouseButton1Click:Connect(function()
+    local nextTheme = THEME.isLight and "Crystal Night" or "Pearl Light"
+    PX.applyTheme(nextTheme)
+    PX.toast("Theme: " .. nextTheme, "ok")
+end)
+PX.bindLang(PX_syncModePill)
+
 PX.LangPill = PX.mk("TextButton", {
-    BackgroundColor3 = THEME.Row,
-    BackgroundTransparency = 0.1,
-    Position = UDim2.new(1, -62, 0.5, -10),
-    Size = UDim2.new(0, 28, 0, 20),
+    BackgroundColor3 = THEME.BadgeBg,
+    Position = UDim2.new(1, -74, 0.5, -12),
+    Size = UDim2.new(0, 32, 0, 24),
     BorderSizePixel = 0,
     Font = Enum.Font.GothamBold,
     Text = "VI",
     TextColor3 = THEME.Accent,
-    TextSize = 9,
+    TextSize = 10,
     AutoButtonColor = false,
 }, PX.Top)
-PX.corner(PX.LangPill, 5)
+PX.corner(PX.LangPill, 6)
 PX.LangStroke = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, PX.LangPill)
-PX.bindAccent(function()
-    PX.LangPill.TextColor3 = THEME.Accent
-    PX.LangStroke.Color = THEME.RowStroke
-end)
 
 PX.HideBtn = PX.mk("TextButton", {
     BackgroundColor3 = THEME.Row,
-    BackgroundTransparency = 0.1,
-    Position = UDim2.new(1, -30, 0.5, -10),
-    Size = UDim2.new(0, 22, 0, 20),
+    Position = UDim2.new(1, -36, 0.5, -12),
+    Size = UDim2.new(0, 26, 0, 24),
     BorderSizePixel = 0,
     Font = Enum.Font.GothamBold,
     Text = "×",
     TextColor3 = THEME.Muted,
-    TextSize = 14,
+    TextSize = 16,
     AutoButtonColor = false,
 }, PX.Top)
-PX.corner(PX.HideBtn, 4)
-PX.HideBtn.MouseEnter:Connect(function() PX.tw(PX.HideBtn, 0.12, { TextColor3 = THEME.Text }) end)
+PX.corner(PX.HideBtn, 6)
+PX.HideStroke = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, PX.HideBtn)
+PX.HideBtn.MouseEnter:Connect(function() PX.tw(PX.HideBtn, 0.12, { TextColor3 = THEME.Danger }) end)
 PX.HideBtn.MouseLeave:Connect(function() PX.tw(PX.HideBtn, 0.12, { TextColor3 = THEME.Muted }) end)
+
+PX.bindAccent(function()
+    PX.Top.BackgroundColor3 = THEME.TopBg
+    PX.TopDivider.BackgroundColor3 = THEME.RowStroke
+    PX.TopEmblem.BackgroundColor3 = THEME.Accent
+    PX.embGlow.Color = THEME.AccentDim
+    PX.TopTitle.TextColor3 = THEME.Text
+    PX.TopBadge.BackgroundColor3 = THEME.BadgeBg
+    PX.TopBadgeStroke.Color = THEME.AccentDim
+    PX.TopSub.TextColor3 = THEME.Accent
+    PX.SearchBox.BackgroundColor3 = THEME.Input
+    PX.SearchStroke.Color = THEME.InputStroke
+    PX.NavSearch.TextColor3 = THEME.Text
+    PX.NavSearch.PlaceholderColor3 = THEME.Muted
+    PX.ModePill.BackgroundColor3 = THEME.BadgeBg
+    PX.ModePill.TextColor3 = THEME.Accent
+    PX.ModeStroke.Color = THEME.RowStroke
+    PX_syncModePill()
+    PX.LangPill.BackgroundColor3 = THEME.BadgeBg
+    PX.LangPill.TextColor3 = THEME.Accent
+    PX.LangStroke.Color = THEME.RowStroke
+    PX.HideBtn.BackgroundColor3 = THEME.Row
+    PX.HideBtn.TextColor3 = THEME.Muted
+    PX.HideStroke.Color = THEME.RowStroke
+end)
 
 -- Window Dragging
 PX.dragging, PX.dragStart, PX.startPos = false, nil, nil
@@ -947,22 +1059,22 @@ if UIS then
     end)
 end
 
--- [PX-PATCH v6.4] Left Sidebar Panel (Search moved to Top Bar; pinned footer below)
+-- [PX-PATCH v6.7] Left Sidebar Panel (188px wide, crisp active states)
 PX.SidebarWrap = PX.mk("Frame", {
     BackgroundColor3 = THEME.Panel,
-    BackgroundTransparency = 0.08,
-    Position = UDim2.new(0, 7, 0, 46),
-    Size = UDim2.new(0, 168, 1, -54),
+    BackgroundTransparency = 0,
+    Position = UDim2.new(0, 8, 0, 52),
+    Size = UDim2.new(0, 188, 1, -60),
     BorderSizePixel = 0,
     ClipsDescendants = true,
 }, PX.Main)
-PX.corner(PX.SidebarWrap, 6)
-PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1, Transparency = 0.55 }, PX.SidebarWrap)
+PX.corner(PX.SidebarWrap, 8)
+PX.SidebarStroke = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, PX.SidebarWrap)
 
 PX.Sidebar = PX.mk("ScrollingFrame", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 5, 0, 6),
-    Size = UDim2.new(1, -10, 1, -30),
+    Position = UDim2.new(0, 6, 0, 7),
+    Size = UDim2.new(1, -12, 1, -35),
     BorderSizePixel = 0,
     ScrollBarThickness = 3,
     ScrollBarImageColor3 = THEME.Accent,
@@ -970,72 +1082,78 @@ PX.Sidebar = PX.mk("ScrollingFrame", {
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
     ScrollingDirection = Enum.ScrollingDirection.Y,
 }, PX.SidebarWrap)
-PX.mk("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, PX.Sidebar)
+PX.mk("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, PX.Sidebar)
 PX.mk("UIPadding", { PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 4) }, PX.Sidebar)
 
-PX.mk("Frame", {
+PX.SidebarDiv = PX.mk("Frame", {
     BackgroundColor3 = THEME.RowStroke,
-    BackgroundTransparency = 0.35,
-    Position = UDim2.new(0, 6, 1, -22),
-    Size = UDim2.new(1, -12, 0, 1),
+    BackgroundTransparency = 0,
+    Position = UDim2.new(0, 8, 1, -26),
+    Size = UDim2.new(1, -16, 0, 1),
     BorderSizePixel = 0,
 }, PX.SidebarWrap)
 PX.SidebarFooter = PX.mk("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 8, 1, -20),
-    Size = UDim2.new(1, -16, 0, 18),
+    Position = UDim2.new(0, 10, 1, -24),
+    Size = UDim2.new(1, -20, 0, 20),
     Font = Enum.Font.GothamMedium,
     Text = "LeftControl to toggle",
     TextColor3 = THEME.Muted,
-    TextSize = 9,
+    TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, PX.SidebarWrap)
 
--- Right Content Panel (5px gap exposing smoked glass)
+-- Right Content Panel
 PX.RightWrap = PX.mk("Frame", {
     BackgroundColor3 = THEME.Panel,
-    BackgroundTransparency = 0.08,
-    Position = UDim2.new(0, 181, 0, 46),
-    Size = UDim2.new(1, -188, 1, -54),
+    BackgroundTransparency = 0,
+    Position = UDim2.new(0, 204, 0, 52),
+    Size = UDim2.new(1, -212, 1, -60),
     BorderSizePixel = 0,
     ClipsDescendants = true,
 }, PX.Main)
-PX.corner(PX.RightWrap, 6)
-PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1, Transparency = 0.55 }, PX.RightWrap)
+PX.corner(PX.RightWrap, 8)
+PX.RightStroke = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, PX.RightWrap)
 
 PX.SubHeader = PX.mk("Frame", {
-    BackgroundColor3 = THEME.TabActive,
-    BackgroundTransparency = 0.55,
-    Size = UDim2.new(1, 0, 0, 30),
+    BackgroundColor3 = THEME.HeaderBg,
+    BackgroundTransparency = 0,
+    Size = UDim2.new(1, 0, 0, 36),
     BorderSizePixel = 0,
 }, PX.RightWrap)
+PX.SubDivider = PX.mk("Frame", {
+    BackgroundColor3 = THEME.RowStroke,
+    Position = UDim2.new(0, 0, 1, -1),
+    Size = UDim2.new(1, 0, 0, 1),
+    BorderSizePixel = 0,
+}, PX.SubHeader)
 PX.PageBar = PX.mk("Frame", {
     BackgroundColor3 = THEME.Accent,
-    Position = UDim2.new(0, 9, 0.5, -8),
-    Size = UDim2.new(0, 3, 0, 16),
+    Position = UDim2.new(0, 10, 0.5, -9),
+    Size = UDim2.new(0, 4, 0, 18),
     BorderSizePixel = 0,
 }, PX.SubHeader)
 PX.corner(PX.PageBar, 2)
-PX.bindAccent(function() PX.PageBar.BackgroundColor3 = THEME.Accent end)
 PX.PageTitleLbl = PX.mk("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 17, 0, 0),
-    Size = UDim2.new(0, 190, 1, 0),
+    Position = UDim2.new(0, 20, 0, 0),
+    Size = UDim2.new(0, 210, 1, 0),
     Font = Enum.Font.GothamBlack,
-    Text = "Shop",
+    Text = "Overview",
     TextColor3 = THEME.Text,
-    TextSize = 13,
+    TextSize = 14.5,
     TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, PX.SubHeader)
 PX.StatusLbl = PX.mk("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(1, -212, 0, 0),
-    Size = UDim2.new(0, 186, 1, 0),
-    Font = Enum.Font.GothamMedium,
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -30, 0.5, 0),
+    Size = UDim2.new(0, 220, 1, 0),
+    Font = Enum.Font.GothamSemibold,
     Text = "Sea 3  •  0ms  •  0 players",
     TextColor3 = THEME.Muted,
-    TextSize = 9,
+    TextSize = 10.5,
     TextXAlignment = Enum.TextXAlignment.Right,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, PX.SubHeader)
@@ -1044,9 +1162,9 @@ PX.SearchIconBtn = PX.mk("TextButton", {
     Position = UDim2.new(1, -26, 0.5, -10),
     Size = UDim2.new(0, 20, 0, 20),
     Font = Enum.Font.GothamBold,
-    Text = "X",
+    Text = "×",
     TextColor3 = THEME.Muted,
-    TextSize = 10,
+    TextSize = 14,
     Visible = false,
 }, PX.SubHeader)
 PX.SearchIconBtn.MouseButton1Click:Connect(function()
@@ -1055,40 +1173,64 @@ end)
 
 PX.Content = PX.mk("Frame", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 0, 0, 30),
-    Size = UDim2.new(1, 0, 1, -48),
+    Position = UDim2.new(0, 0, 0, 36),
+    Size = UDim2.new(1, 0, 1, -58),
 }, PX.RightWrap)
 
 -- Bottom status strip: live action (left) + version (right)
 PX.BottomBar = PX.mk("Frame", {
-    BackgroundColor3 = THEME.InputDim,
-    BackgroundTransparency = 0.5,
-    Position = UDim2.new(0, 0, 1, -18),
-    Size = UDim2.new(1, 0, 0, 18),
+    BackgroundColor3 = THEME.HeaderBg,
+    BackgroundTransparency = 0,
+    Position = UDim2.new(0, 0, 1, -22),
+    Size = UDim2.new(1, 0, 0, 22),
     BorderSizePixel = 0,
 }, PX.RightWrap)
+PX.BottomDiv = PX.mk("Frame", {
+    BackgroundColor3 = THEME.RowStroke,
+    Size = UDim2.new(1, 0, 0, 1),
+    BorderSizePixel = 0,
+}, PX.BottomBar)
 PX.ActionLbl = PX.mk("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(0, 10, 0, 0),
-    Size = UDim2.new(1, -110, 1, 0),
+    Position = UDim2.new(0, 12, 0, 0),
+    Size = UDim2.new(1, -118, 1, 0),
     Font = Enum.Font.GothamMedium,
     Text = "San sang",
     TextColor3 = THEME.Muted,
-    TextSize = 9,
+    TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }, PX.BottomBar)
 PX.VerLbl = PX.mk("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(1, -96, 0, 0),
-    Size = UDim2.new(0, 88, 1, 0),
+    Position = UDim2.new(1, -104, 0, 0),
+    Size = UDim2.new(0, 94, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "PulseX v6.5",
-    TextColor3 = THEME.AccentDim,
-    TextSize = 9,
+    Text = "PulseX v6.7",
+    TextColor3 = THEME.Accent,
+    TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Right,
 }, PX.BottomBar)
-PX.bindAccent(function() PX.VerLbl.TextColor3 = THEME.AccentDim end)
+
+PX.bindAccent(function()
+    PX.SidebarWrap.BackgroundColor3 = THEME.Panel
+    PX.SidebarStroke.Color = THEME.RowStroke
+    PX.Sidebar.ScrollBarImageColor3 = THEME.Accent
+    PX.SidebarDiv.BackgroundColor3 = THEME.RowStroke
+    PX.SidebarFooter.TextColor3 = THEME.Muted
+    PX.RightWrap.BackgroundColor3 = THEME.Panel
+    PX.RightStroke.Color = THEME.RowStroke
+    PX.SubHeader.BackgroundColor3 = THEME.HeaderBg
+    PX.SubDivider.BackgroundColor3 = THEME.RowStroke
+    PX.PageBar.BackgroundColor3 = THEME.Accent
+    PX.PageTitleLbl.TextColor3 = THEME.Text
+    PX.StatusLbl.TextColor3 = THEME.Muted
+    PX.SearchIconBtn.TextColor3 = THEME.Muted
+    PX.BottomBar.BackgroundColor3 = THEME.HeaderBg
+    PX.BottomDiv.BackgroundColor3 = THEME.RowStroke
+    PX.ActionLbl.TextColor3 = THEME.Muted
+    PX.VerLbl.TextColor3 = THEME.Accent
+end)
 
 function PX.setAction(s)
     F.Action = tostring(s or "")
@@ -1113,37 +1255,37 @@ function PX.toast(msg, kind)
     }, PX.ToastBox)
     local card = PX.mk("Frame", {
         BackgroundColor3 = THEME.Panel,
-        BackgroundTransparency = 0.08,
+        BackgroundTransparency = 0.02,
         Position = UDim2.new(1, 30, 0, 0),
         Size = UDim2.new(1, 0, 1, 0),
         BorderSizePixel = 0,
         ClipsDescendants = true,
     }, holder)
-    PX.corner(card, 6)
-    local st = PX.mk("UIStroke", { Color = ac, Thickness = 1, Transparency = 0.4 }, card)
+    PX.corner(card, 8)
+    local st = PX.mk("UIStroke", { Color = ac, Thickness = 1.2, Transparency = 0.25 }, card)
     PX.mk("Frame", {
         BackgroundColor3 = ac,
-        Size = UDim2.new(0, 3, 1, 0),
+        Size = UDim2.new(0, 4, 1, 0),
         BorderSizePixel = 0,
     }, card)
     PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, 4),
-        Size = UDim2.new(1, -16, 0, 11),
+        Position = UDim2.new(0, 12, 0, 4),
+        Size = UDim2.new(1, -18, 0, 12),
         Font = Enum.Font.GothamBlack,
         Text = "PULSEX HUB",
         TextColor3 = ac,
-        TextSize = 8,
+        TextSize = 8.5,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, card)
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, 16),
-        Size = UDim2.new(1, -16, 0, 18),
-        Font = Enum.Font.GothamMedium,
+        Position = UDim2.new(0, 12, 0, 16),
+        Size = UDim2.new(1, -18, 0, 19),
+        Font = Enum.Font.GothamSemibold,
         Text = tostring(msg),
         TextColor3 = THEME.Text,
-        TextSize = 10,
+        TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, card)
@@ -1176,17 +1318,17 @@ PX.LangPill.MouseButton1Click:Connect(PX.switchLanguage)
 PX.bindLang(function() PX.LangPill.Text = F.Lang:upper() end)
 
 --====================== TABS & SEARCH INDEX ======================
-PX.pages, PX.tabBtns, PX.tabBars, PX.tabTitles, PX.tabOrder = {}, {}, {}, {}, {}
+PX.pages, PX.tabBtns, PX.tabBars, PX.tabStrokes, PX.tabTitles, PX.tabOrder = {}, {}, {}, {}, {}, {}
 PX.tabDots = {}
 PX.tabGroups = {}
 PX.tabOrderNum = {}
 PX.TAB_PALETTE = {
-    Color3.fromRGB(0, 224, 255),
-    Color3.fromRGB(255, 176, 74),
-    Color3.fromRGB(120, 224, 140),
-    Color3.fromRGB(190, 140, 255),
-    Color3.fromRGB(255, 110, 130),
-    Color3.fromRGB(110, 190, 255),
+    Color3.fromRGB(37, 99, 235),
+    Color3.fromRGB(234, 138, 22),
+    Color3.fromRGB(16, 163, 105),
+    Color3.fromRGB(139, 92, 246),
+    Color3.fromRGB(225, 65, 92),
+    Color3.fromRGB(14, 152, 214),
 }
 PX.searchItems = {}
 PX.activeTab = nil
@@ -1220,11 +1362,13 @@ function PX.showPage(name)
     if lblFn then PX.PageTitleLbl.Text = tr(lblFn) end
     for n, b in pairs(PX.tabBtns) do
         local bar = PX.tabBars[n]
+        local tst = PX.tabStrokes[n]
         if n == name then
             b.BackgroundColor3 = THEME.TabActive
             b.BackgroundTransparency = 0
-            b.TextColor3 = Color3.fromRGB(255, 255, 255)
+            b.TextColor3 = THEME.TabActiveText
             b.Font = Enum.Font.GothamBold
+            if tst then tst.Color = THEME.TabActiveStroke; tst.Transparency = 0.25 end
             if bar then
                 bar.BackgroundColor3 = THEME.Accent
                 bar.Visible = true
@@ -1235,14 +1379,16 @@ function PX.showPage(name)
                 dot.Size = UDim2.new(0, 7, 0, 7)
             end
         else
+            b.BackgroundColor3 = THEME.RowHover
             b.BackgroundTransparency = 1
-            b.TextColor3 = Color3.fromRGB(196, 202, 214)
+            b.TextColor3 = THEME.TabIdle
             b.Font = Enum.Font.GothamSemibold
+            if tst then tst.Transparency = 1 end
             if bar then bar.Visible = false end
             local dot = PX.tabDots[n]
             if dot then
-                dot.BackgroundTransparency = 0.55
-                dot.Size = UDim2.new(0, 5, 0, 5)
+                dot.BackgroundTransparency = 0.35
+                dot.Size = UDim2.new(0, 6, 0, 6)
             end
         end
     end
@@ -1306,22 +1452,23 @@ PX.NavSearch:GetPropertyChangedSignal("Text"):Connect(function()
     PX.applySearch(PX.NavSearch.Text)
 end)
 PX.NavSearch.Focused:Connect(function() PX.SearchStroke.Color = THEME.Accent end)
-PX.NavSearch.FocusLost:Connect(function() PX.SearchStroke.Color = THEME.RowStroke end)
+PX.NavSearch.FocusLost:Connect(function() PX.SearchStroke.Color = THEME.InputStroke end)
 
 function PX.tabGroup(title, order)
     local t = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 18),
+        Size = UDim2.new(1, 0, 0, 20),
         Font = Enum.Font.GothamBold,
         Text = tr(title),
         TextColor3 = THEME.Muted,
-        TextSize = 8.5,
+        TextSize = 9.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         LayoutOrder = order * 2 - 1,
     }, PX.Sidebar)
-    PX.mk("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingTop = UDim.new(0, 4) }, t)
+    PX.mk("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingTop = UDim.new(0, 4) }, t)
     PX.bindLang(function() t.Text = tr(title) end)
+    PX.bindAccent(function() t.TextColor3 = THEME.Muted end)
     PX.tabGroups[#PX.tabGroups + 1] = { frame = t, order = order }
     return t
 end
@@ -1331,27 +1478,28 @@ function PX.newTab(name, label, order)
     local b = PX.mk("TextButton", {
         BackgroundColor3 = THEME.TabActive,
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 25),
+        Size = UDim2.new(1, 0, 0, 30),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamSemibold,
         Text = "       " .. tr(label),
-        TextColor3 = Color3.fromRGB(196, 202, 214),
-        TextSize = 10.5,
+        TextColor3 = THEME.TabIdle,
+        TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
         LayoutOrder = order * 2,
         AutoButtonColor = false,
     }, PX.Sidebar)
-    PX.corner(b, 5)
+    PX.corner(b, 7)
+    local tst = PX.mk("UIStroke", { Color = THEME.TabActiveStroke, Thickness = 1, Transparency = 1 }, b)
     PX.bindLang(function() b.Text = "       " .. tr(label) end)
 
     local dot = PX.mk("Frame", {
         BackgroundColor3 = col,
         AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, 9, 0.5, 0),
-        Size = UDim2.new(0, 5, 0, 5),
+        Position = UDim2.new(0, 11, 0.5, 0),
+        Size = UDim2.new(0, 6, 0, 6),
         BorderSizePixel = 0,
-        BackgroundTransparency = 0.55,
+        BackgroundTransparency = 0.35,
     }, b)
     PX.corner(dot, 3)
     PX.tabDots[name] = dot
@@ -1359,8 +1507,8 @@ function PX.newTab(name, label, order)
     local bar = PX.mk("Frame", {
         BackgroundColor3 = THEME.Accent,
         AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, 1, 0.5, 0),
-        Size = UDim2.new(0, 3, 0, 16),
+        Position = UDim2.new(0, 2, 0.5, 0),
+        Size = UDim2.new(0, 4, 0, 18),
         BorderSizePixel = 0,
         Visible = false,
     }, b)
@@ -1368,20 +1516,22 @@ function PX.newTab(name, label, order)
 
     PX.tabBtns[name] = b
     PX.tabBars[name] = bar
+    PX.tabStrokes[name] = tst
     PX.tabTitles[name] = label
     PX.tabOrderNum[name] = order or 0
     PX.tabOrder[#PX.tabOrder + 1] = name
 
     b.MouseEnter:Connect(function()
         if PX.activeTab ~= name then
-            b.BackgroundTransparency = 0.55
-            b.TextColor3 = Color3.fromRGB(240, 244, 250)
+            b.BackgroundColor3 = THEME.RowHover
+            b.BackgroundTransparency = 0
+            b.TextColor3 = THEME.Text
         end
     end)
     b.MouseLeave:Connect(function()
         if PX.activeTab ~= name then
             b.BackgroundTransparency = 1
-            b.TextColor3 = Color3.fromRGB(196, 202, 214)
+            b.TextColor3 = THEME.TabIdle
         end
     end)
     b.MouseButton1Click:Connect(function() PX.showPage(name) end)
@@ -1390,87 +1540,105 @@ function PX.newTab(name, label, order)
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 1, 0),
         BorderSizePixel = 0,
-        ScrollBarThickness = 3,
-        ScrollBarImageColor3 = Color3.fromRGB(200, 204, 212),
+        ScrollBarThickness = 4,
+        ScrollBarImageColor3 = THEME.Accent,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollingDirection = Enum.ScrollingDirection.Y,
         Visible = false,
     }, PX.Content)
     pg:SetAttribute("PXTab", name)
-    PX.mk("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, pg)
-    PX.mk("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 10) }, pg)
+    PX.bindAccent(function() pg.ScrollBarImageColor3 = THEME.Accent end)
+    PX.mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, pg)
+    PX.mk("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, pg)
     PX.pages[name] = pg
     return pg
 end
 
---====================== BANANA-STYLE WIDGETS ======================
--- Centered bold section title + full-width accent underline
+--====================== [PX-PATCH v6.7] HIGH-CONTRAST CARD WIDGETS ======================
+-- Bold accented section header + crisp divider line
 function PX.section(parent, text, order)
     local row = PX.mk("Frame", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 26),
+        Size = UDim2.new(1, 0, 0, 30),
         LayoutOrder = order or 1,
     }, parent)
     local bar = PX.mk("Frame", {
         BackgroundColor3 = THEME.Accent,
-        Position = UDim2.new(0, 0, 0.5, -7),
-        Size = UDim2.new(0, 3, 0, 14),
+        Position = UDim2.new(0, 0, 0.5, -8),
+        Size = UDim2.new(0, 4, 0, 16),
         BorderSizePixel = 0,
     }, row)
     PX.corner(bar, 2)
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 11, 0, 4),
-        Size = UDim2.new(1, -26, 0, 18),
+        Position = UDim2.new(0, 12, 0, 4),
+        Size = UDim2.new(1, -20, 0, 22),
         Font = Enum.Font.GothamBold,
         Text = tr(text),
-        TextColor3 = THEME.Text,
-        TextSize = 11.5,
+        TextColor3 = THEME.SectionText,
+        TextSize = 12.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
-    PX.mk("Frame", {
+    local line = PX.mk("Frame", {
         BackgroundColor3 = THEME.RowStroke,
-        BackgroundTransparency = 0.35,
+        BackgroundTransparency = 0.15,
         AnchorPoint = Vector2.new(0.5, 1),
         Position = UDim2.new(0.5, 0, 1, 0),
         Size = UDim2.new(1, 0, 0, 1),
         BorderSizePixel = 0,
     }, row)
     PX.bindLang(function() lbl.Text = tr(text) end)
-    PX.bindAccent(function() bar.BackgroundColor3 = THEME.Accent end)
+    PX.bindAccent(function()
+        bar.BackgroundColor3 = THEME.Accent
+        lbl.TextColor3 = THEME.SectionText
+        line.BackgroundColor3 = THEME.RowStroke
+    end)
     return row
 end
 
--- Read-only live status row
+-- Read-only live status row with left accent strip
 function PX.infoRow(parent, initText, order)
     local row = PX.mk("Frame", {
-        BackgroundColor3 = THEME.Row,
-        Size = UDim2.new(1, 0, 0, 26),
+        BackgroundColor3 = THEME.InfoBg,
+        Size = UDim2.new(1, 0, 0, 32),
         BorderSizePixel = 0,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 6)
-    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
-    PX.liquid(row)
+    PX.corner(row, 8)
+    local st = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
+    local strip = PX.mk("Frame", {
+        BackgroundColor3 = THEME.AccentDim,
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 0, 0.5, 0),
+        Size = UDim2.new(0, 3, 0, 16),
+        BorderSizePixel = 0,
+    }, row)
+    PX.corner(strip, 2)
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, 0),
-        Size = UDim2.new(1, -18, 1, 0),
-        Font = Enum.Font.GothamMedium,
+        Position = UDim2.new(0, 12, 0, 0),
+        Size = UDim2.new(1, -20, 1, 0),
+        Font = Enum.Font.GothamSemibold,
         Text = tostring(initText or ""),
-        TextColor3 = Color3.fromRGB(216, 222, 232),
-        TextSize = 10.5,
+        TextColor3 = THEME.Text,
+        TextSize = 11.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
+    PX.bindAccent(function()
+        row.BackgroundColor3 = THEME.InfoBg
+        st.Color = THEME.RowStroke
+        strip.BackgroundColor3 = THEME.AccentDim
+        lbl.TextColor3 = THEME.Text
+    end)
     return lbl, row
 end
 
--- Toggle row with right-aligned rounded-square checkbox
+-- Crisp toggle card with pill switch & ON border highlight
 function PX.toggle(parent, label, key, cb, order, desc)
-    local h = desc and 44 or 31
+    local h = desc and 52 or 38
     local row = PX.mk("TextButton", {
         BackgroundColor3 = THEME.Row,
         Size = UDim2.new(1, 0, 0, h),
@@ -1479,71 +1647,76 @@ function PX.toggle(parent, label, key, cb, order, desc)
         AutoButtonColor = false,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 6)
-    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
-    PX.liquid(row)
+    PX.corner(row, 8)
+    local rowSt = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
 
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, desc and 5 or 0),
-        Size = UDim2.new(1, -52, 0, desc and 17 or h),
+        Position = UDim2.new(0, 12, 0, desc and 7 or 0),
+        Size = UDim2.new(1, -64, 0, desc and 20 or h),
         Font = Enum.Font.GothamSemibold,
         Text = tr(label),
         TextColor3 = THEME.Text,
-        TextSize = 11,
+        TextSize = 12.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
     PX.bindLang(function() lbl.Text = tr(label) end)
 
+    local dLbl = nil
     if desc then
-        PX.mk("TextLabel", {
+        dLbl = PX.mk("TextLabel", {
             BackgroundTransparency = 1,
-            Position = UDim2.new(0, 10, 0, 22),
-            Size = UDim2.new(1, -42, 0, 18),
+            Position = UDim2.new(0, 12, 0, 27),
+            Size = UDim2.new(1, -60, 0, 20),
             Font = Enum.Font.Gotham,
             Text = tostring(desc),
             TextColor3 = THEME.Muted,
-            TextSize = 9,
+            TextSize = 10.5,
             TextWrapped = true,
             TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
         }, row)
     end
 
     local track = PX.mk("Frame", {
         BackgroundColor3 = THEME.BoxOff,
         AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, -10, 0.5, 0),
-        Size = UDim2.new(0, 32, 0, 16),
+        Position = UDim2.new(1, -12, 0.5, 0),
+        Size = UDim2.new(0, 38, 0, 20),
         BorderSizePixel = 0,
         ClipsDescendants = true,
     }, row)
-    PX.corner(track, 8)
-    local bst = PX.mk("UIStroke", { Color = THEME.AccentDim, Thickness = 1, Transparency = 0.4 }, track)
+    PX.corner(track, 10)
+    local bst = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1, Transparency = 0.2 }, track)
     local knob = PX.mk("Frame", {
-        BackgroundColor3 = Color3.fromRGB(238, 241, 247),
-        Position = UDim2.new(0, 2, 0.5, -6),
-        Size = UDim2.new(0, 12, 0, 12),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        Position = UDim2.new(0, 2, 0.5, -8),
+        Size = UDim2.new(0, 16, 0, 16),
         BorderSizePixel = 0,
     }, track)
-    PX.corner(knob, 6)
+    PX.corner(knob, 8)
 
     local function paint(anim)
         local on = F[key] == true
         local bgCol = on and THEME.Accent or THEME.BoxOff
-        local sCol  = on and THEME.Accent or THEME.AccentDim
-        local pos   = on and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6)
-        local kCol  = on and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 156, 168)
+        local sCol  = on and THEME.Accent or THEME.RowStroke
+        local rCol  = on and THEME.AccentDim or THEME.RowStroke
+        local pos   = on and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8)
+        row.BackgroundColor3 = THEME.Row
+        lbl.TextColor3 = THEME.Text
+        if dLbl then dLbl.TextColor3 = THEME.Muted end
         if anim then
             PX.tw(track, 0.16, { BackgroundColor3 = bgCol })
-            PX.tw(bst, 0.16, { Color = sCol, Transparency = on and 0.15 or 0.4 })
-            PX.tw(knob, 0.16, { Position = pos, BackgroundColor3 = kCol })
+            PX.tw(bst, 0.16, { Color = sCol, Transparency = on and 0.1 or 0.25 })
+            PX.tw(rowSt, 0.16, { Color = rCol })
+            PX.tw(knob, 0.16, { Position = pos })
         else
             track.BackgroundColor3 = bgCol
             bst.Color = sCol
-            bst.Transparency = on and 0.15 or 0.4
+            bst.Transparency = on and 0.1 or 0.25
+            rowSt.Color = rCol
             knob.Position = pos
-            knob.BackgroundColor3 = kCol
         end
     end
     paint(false)
@@ -1564,9 +1737,10 @@ function PX.toggle(parent, label, key, cb, order, desc)
     return row
 end
 
--- [PX-PATCH v6.4] Full-width card button with optional subtitle and right-aligned ">" chevron
+-- Full-width action card button with right chevron pill
 function PX.button(parent, label, cb, order, customColor, sub)
-    local h = (sub and sub ~= "") and 42 or 32
+    local hasSub = (sub and sub ~= "")
+    local h = hasSub and 50 or 38
     local row = PX.mk("TextButton", {
         BackgroundColor3 = THEME.Row,
         Size = UDim2.new(1, 0, 0, h),
@@ -1575,71 +1749,86 @@ function PX.button(parent, label, cb, order, customColor, sub)
         Text = "",
         AutoButtonColor = false,
     }, parent)
-    PX.corner(row, 6)
+    PX.corner(row, 8)
     local st = PX.mk("UIStroke", {
         Color = customColor or THEME.RowStroke,
         Thickness = 1,
-        Transparency = customColor and 0.45 or 0,
+        Transparency = customColor and 0.2 or 0,
     }, row)
 
+    local accentBar = nil
     if customColor then
-        local accentBar = PX.mk("Frame", {
+        accentBar = PX.mk("Frame", {
             BackgroundColor3 = customColor,
-            Position = UDim2.new(0, 0, 0, 5),
-            Size = UDim2.new(0, 2, 1, -10),
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 0, 0.5, 0),
+            Size = UDim2.new(0, 4, 1, -12),
             BorderSizePixel = 0,
         }, row)
-        PX.corner(accentBar, 1)
+        PX.corner(accentBar, 2)
     end
 
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, (sub and sub ~= "") and 5 or 0),
-        Size = UDim2.new(1, -34, 0, (sub and sub ~= "") and 17 or h),
+        Position = UDim2.new(0, customColor and 14 or 12, 0, hasSub and 6 or 0),
+        Size = UDim2.new(1, -54, 0, hasSub and 20 or h),
         Font = Enum.Font.GothamSemibold,
         Text = tr(label),
-        TextColor3 = customColor and Color3.fromRGB(255, 196, 206) or THEME.Text,
-        TextSize = 11,
+        TextColor3 = customColor or THEME.Text,
+        TextSize = 12.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
     PX.bindLang(function() lbl.Text = tr(label) end)
 
-    if sub and sub ~= "" then
-        PX.mk("TextLabel", {
+    local sLbl = nil
+    if hasSub then
+        sLbl = PX.mk("TextLabel", {
             BackgroundTransparency = 1,
-            Position = UDim2.new(0, 10, 0, 21),
-            Size = UDim2.new(1, -34, 0, 15),
+            Position = UDim2.new(0, customColor and 14 or 12, 0, 26),
+            Size = UDim2.new(1, -54, 0, 17),
             Font = Enum.Font.GothamMedium,
             Text = sub,
             TextColor3 = THEME.Muted,
-            TextSize = 9,
+            TextSize = 10.5,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
         }, row)
     end
 
-    local chev = PX.mk("TextLabel", {
-        BackgroundTransparency = 1,
+    local chevPill = PX.mk("Frame", {
+        BackgroundColor3 = THEME.BadgeBg,
         AnchorPoint = Vector2.new(1, 0.5),
         Position = UDim2.new(1, -10, 0.5, 0),
-        Size = UDim2.new(0, 14, 0, 16),
-        Font = Enum.Font.GothamBold,
-        Text = ">",
-        TextColor3 = customColor or THEME.Muted,
-        TextSize = 13,
-        TextXAlignment = Enum.TextXAlignment.Right,
+        Size = UDim2.new(0, 24, 0, 22),
+        BorderSizePixel = 0,
     }, row)
+    PX.corner(chevPill, 6)
+    local chev = PX.mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 1, 0),
+        Font = Enum.Font.GothamBold,
+        Text = "›",
+        TextColor3 = customColor or THEME.Accent,
+        TextSize = 15,
+    }, chevPill)
+
+    PX.bindAccent(function()
+        row.BackgroundColor3 = THEME.Row
+        st.Color = customColor or THEME.RowStroke
+        lbl.TextColor3 = customColor or THEME.Text
+        if sLbl then sLbl.TextColor3 = THEME.Muted end
+        chevPill.BackgroundColor3 = THEME.BadgeBg
+        chev.TextColor3 = customColor or THEME.Accent
+    end)
 
     row.MouseEnter:Connect(function()
         row.BackgroundColor3 = THEME.RowHover
         if not customColor then st.Color = THEME.AccentDim end
-        chev.TextColor3 = customColor or THEME.Text
     end)
     row.MouseLeave:Connect(function()
         row.BackgroundColor3 = THEME.Row
         st.Color = customColor or THEME.RowStroke
-        chev.TextColor3 = customColor or THEME.Muted
     end)
     row.MouseButton1Click:Connect(function() safe(cb) end)
 
@@ -1647,26 +1836,25 @@ function PX.button(parent, label, cb, order, customColor, sub)
     return row, row
 end
 
--- Recessed numeric input row (Banana style TextBox + subtle -/+ buttons)
+-- Crisp numeric stepper row
 function PX.numbox(parent, label, key, step, minv, maxv, order, cb)
     local row = PX.mk("Frame", {
         BackgroundColor3 = THEME.Row,
-        Size = UDim2.new(1, 0, 0, 31),
+        Size = UDim2.new(1, 0, 0, 38),
         BorderSizePixel = 0,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 6)
-    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
-    PX.liquid(row)
+    PX.corner(row, 8)
+    local rowSt = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
 
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, 0),
-        Size = UDim2.new(1, -124, 1, 0),
+        Position = UDim2.new(0, 12, 0, 0),
+        Size = UDim2.new(1, -138, 1, 0),
         Font = Enum.Font.GothamSemibold,
         Text = tr(label),
         TextColor3 = THEME.Text,
-        TextSize = 11,
+        TextSize = 12.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
@@ -1675,40 +1863,51 @@ function PX.numbox(parent, label, key, step, minv, maxv, order, cb)
     local wrap = PX.mk("Frame", {
         BackgroundColor3 = THEME.Input,
         AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, -8, 0.5, 0),
-        Size = UDim2.new(0, 104, 0, 21),
+        Position = UDim2.new(1, -10, 0.5, 0),
+        Size = UDim2.new(0, 116, 0, 26),
         BorderSizePixel = 0,
     }, row)
-    PX.corner(wrap, 4)
-    local wst = PX.mk("UIStroke", { Color = Color3.fromRGB(50, 55, 66), Thickness = 1 }, wrap)
+    PX.corner(wrap, 6)
+    local wst = PX.mk("UIStroke", { Color = THEME.InputStroke, Thickness = 1 }, wrap)
 
     local minus = PX.mk("TextButton", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(0, 20, 1, 0),
+        Size = UDim2.new(0, 26, 1, 0),
         Font = Enum.Font.GothamBold,
         Text = "-",
-        TextColor3 = THEME.Muted,
-        TextSize = 12,
+        TextColor3 = THEME.Accent,
+        TextSize = 14,
     }, wrap)
     local tb = PX.mk("TextBox", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 20, 0, 0),
-        Size = UDim2.new(1, -40, 1, 0),
+        Position = UDim2.new(0, 26, 0, 0),
+        Size = UDim2.new(1, -52, 1, 0),
         Font = Enum.Font.GothamBold,
         Text = tostring(F[key]),
         TextColor3 = THEME.Text,
-        TextSize = 10.5,
+        TextSize = 12,
         ClearTextOnFocus = false,
     }, wrap)
     local plus = PX.mk("TextButton", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(1, -20, 0, 0),
-        Size = UDim2.new(0, 20, 1, 0),
+        Position = UDim2.new(1, -26, 0, 0),
+        Size = UDim2.new(0, 26, 1, 0),
         Font = Enum.Font.GothamBold,
         Text = "+",
-        TextColor3 = THEME.Muted,
-        TextSize = 12,
+        TextColor3 = THEME.Accent,
+        TextSize = 14,
     }, wrap)
+
+    PX.bindAccent(function()
+        row.BackgroundColor3 = THEME.Row
+        rowSt.Color = THEME.RowStroke
+        lbl.TextColor3 = THEME.Text
+        wrap.BackgroundColor3 = THEME.Input
+        wst.Color = THEME.InputStroke
+        minus.TextColor3 = THEME.Accent
+        plus.TextColor3 = THEME.Accent
+        tb.TextColor3 = THEME.Text
+    end)
 
     local function apply(v)
         local n = math.clamp(tonumber(v) or F[key] or minv, minv, maxv)
@@ -1718,7 +1917,7 @@ function PX.numbox(parent, label, key, step, minv, maxv, order, cb)
     end
     tb.Focused:Connect(function() wst.Color = THEME.Accent end)
     tb.FocusLost:Connect(function()
-        wst.Color = Color3.fromRGB(50, 55, 66)
+        wst.Color = THEME.InputStroke
         apply(tb.Text)
     end)
     minus.MouseButton1Click:Connect(function() apply((F[key] or 0) - (step or 1)) end)
@@ -1729,26 +1928,25 @@ function PX.numbox(parent, label, key, step, minv, maxv, order, cb)
     return row
 end
 
--- Two-line text input row ("Title" + recessed "Type here" TextBox)
+-- Two-line text input card
 function PX.textbox(parent, label, key, order, cb)
     local row = PX.mk("Frame", {
         BackgroundColor3 = THEME.Row,
-        Size = UDim2.new(1, 0, 0, 48),
+        Size = UDim2.new(1, 0, 0, 58),
         BorderSizePixel = 0,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(row, 6)
-    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
-    PX.liquid(row)
+    PX.corner(row, 8)
+    local rowSt = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, row)
 
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, 4),
-        Size = UDim2.new(1, -20, 0, 16),
+        Position = UDim2.new(0, 12, 0, 5),
+        Size = UDim2.new(1, -24, 0, 18),
         Font = Enum.Font.GothamSemibold,
         Text = tr(label),
         TextColor3 = THEME.Text,
-        TextSize = 10.5,
+        TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, row)
@@ -1756,24 +1954,35 @@ function PX.textbox(parent, label, key, order, cb)
 
     local box = PX.mk("TextBox", {
         BackgroundColor3 = THEME.Input,
-        Position = UDim2.new(0, 10, 0, 22),
-        Size = UDim2.new(1, -20, 0, 20),
+        Position = UDim2.new(0, 12, 0, 25),
+        Size = UDim2.new(1, -24, 0, 26),
         BorderSizePixel = 0,
         Font = Enum.Font.GothamMedium,
         PlaceholderText = "Type here",
         Text = tostring(F[key] or ""),
         TextColor3 = THEME.Text,
         PlaceholderColor3 = THEME.Muted,
-        TextSize = 10,
+        TextSize = 11.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         ClearTextOnFocus = false,
     }, row)
-    PX.corner(box, 4)
-    PX.mk("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }, box)
-    local st = PX.mk("UIStroke", { Color = Color3.fromRGB(50, 55, 66), Thickness = 1 }, box)
+    PX.corner(box, 6)
+    PX.mk("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }, box)
+    local st = PX.mk("UIStroke", { Color = THEME.InputStroke, Thickness = 1 }, box)
+
+    PX.bindAccent(function()
+        row.BackgroundColor3 = THEME.Row
+        rowSt.Color = THEME.RowStroke
+        lbl.TextColor3 = THEME.Text
+        box.BackgroundColor3 = THEME.Input
+        box.TextColor3 = THEME.Text
+        box.PlaceholderColor3 = THEME.Muted
+        st.Color = THEME.InputStroke
+    end)
+
     box.Focused:Connect(function() st.Color = THEME.Accent end)
     box.FocusLost:Connect(function()
-        st.Color = Color3.fromRGB(50, 55, 66)
+        st.Color = THEME.InputStroke
         F[key] = box.Text
         if cb then safe(cb, box.Text) end
     end)
@@ -1783,64 +1992,86 @@ function PX.textbox(parent, label, key, order, cb)
     return box, row
 end
 
--- Inline expanding dropdown ("Label: Value  >") -> expands inline downward
+-- Inline expanding dropdown with highlighted value badge
 function PX.dropdown(parent, label, key, optionsOrFn, order, cb)
     local open = false
     local wrap = PX.mk("Frame", {
         BackgroundColor3 = THEME.Row,
-        Size = UDim2.new(1, 0, 0, 31),
+        Size = UDim2.new(1, 0, 0, 38),
         BorderSizePixel = 0,
         ClipsDescendants = true,
         LayoutOrder = order or 1,
     }, parent)
-    PX.corner(wrap, 4)
-    PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, wrap)
+    PX.corner(wrap, 8)
+    local wrapSt = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, wrap)
 
     local head = PX.mk("TextButton", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 31),
+        Size = UDim2.new(1, 0, 0, 38),
         Text = "",
         AutoButtonColor = false,
     }, wrap)
     local lbl = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 10, 0, 0),
-        Size = UDim2.new(1, -34, 1, 0),
+        Position = UDim2.new(0, 12, 0, 0),
+        Size = UDim2.new(0.56, -12, 1, 0),
         Font = Enum.Font.GothamSemibold,
-        Text = "",
+        Text = tr(label),
         TextColor3 = THEME.Text,
-        TextSize = 11,
+        TextSize = 12.5,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, head)
+    local valBadge = PX.mk("Frame", {
+        BackgroundColor3 = THEME.BadgeBg,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -32, 0.5, 0),
+        Size = UDim2.new(0.42, -8, 0, 24),
+        BorderSizePixel = 0,
+    }, head)
+    PX.corner(valBadge, 6)
+    local valBadgeSt = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, valBadge)
+    local valLbl = PX.mk("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 7, 0, 0),
+        Size = UDim2.new(1, -14, 1, 0),
+        Font = Enum.Font.GothamBold,
+        Text = "",
+        TextColor3 = THEME.Accent,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    }, valBadge)
     local chev = PX.mk("TextLabel", {
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 0.5),
         Position = UDim2.new(1, -10, 0.5, 0),
-        Size = UDim2.new(0, 16, 0, 16),
+        Size = UDim2.new(0, 18, 0, 18),
         Font = Enum.Font.GothamBold,
-        Text = ">",
+        Text = "▾",
         TextColor3 = THEME.Muted,
-        TextSize = 12,
+        TextSize = 13,
     }, head)
 
     local list = PX.mk("ScrollingFrame", {
         BackgroundColor3 = THEME.DropBg,
-        Position = UDim2.new(0, 6, 0, 33),
-        Size = UDim2.new(1, -12, 0, 0),
+        Position = UDim2.new(0, 8, 0, 40),
+        Size = UDim2.new(1, -16, 0, 0),
         BorderSizePixel = 0,
-        ScrollBarThickness = 2,
+        ScrollBarThickness = 3,
         ScrollBarImageColor3 = THEME.Accent,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
     }, wrap)
-    PX.corner(list, 4)
-    PX.mk("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
-    PX.mk("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3) }, list)
+    PX.corner(list, 6)
+    local listSt = PX.mk("UIStroke", { Color = THEME.RowStroke, Thickness = 1 }, list)
+    PX.mk("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+    PX.mk("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, list)
 
     local function updateTitle()
+        lbl.Text = tr(label)
         local v = tostring(F[key] or "")
-        lbl.Text = (v ~= "") and (tr(label) .. ": " .. v) or tr(label)
+        valLbl.Text = (v ~= "") and v or "—"
     end
     updateTitle()
     PX.bindLang(updateTitle)
@@ -1858,46 +2089,55 @@ function PX.dropdown(parent, label, key, optionsOrFn, order, cb)
             local sel = (tostring(F[key] or "") == optStr)
             local b = PX.mk("TextButton", {
                 BackgroundColor3 = sel and THEME.AccentSel or THEME.Row,
-                Size = UDim2.new(1, -2, 0, 23),
+                Size = UDim2.new(1, -2, 0, 28),
                 BorderSizePixel = 0,
                 Font = sel and Enum.Font.GothamBold or Enum.Font.GothamMedium,
                 Text = "  " .. optStr,
-                TextColor3 = sel and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(214, 218, 226),
-                TextSize = 10.5,
+                TextColor3 = sel and Color3.fromRGB(255, 255, 255) or THEME.Text,
+                TextSize = 11.5,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 LayoutOrder = i,
                 AutoButtonColor = false,
             }, list)
-            PX.corner(b, 3)
+            PX.corner(b, 5)
             b.MouseButton1Click:Connect(function()
                 F[key] = optStr
                 updateTitle()
                 open = false
-                chev.Text = ">"
-                wrap.Size = UDim2.new(1, 0, 0, 31)
-                list.Size = UDim2.new(1, -12, 0, 0)
+                chev.Text = "▾"
+                wrap.Size = UDim2.new(1, 0, 0, 38)
+                list.Size = UDim2.new(1, -16, 0, 0)
                 if cb then safe(cb, optStr) end
             end)
         end
-        local lh = math.min(math.max(count, 1) * 25 + 6, 134)
-        list.Size = UDim2.new(1, -12, 0, lh)
-        wrap.Size = UDim2.new(1, 0, 0, 38 + lh)
+        local lh = math.min(math.max(count, 1) * 31 + 8, 165)
+        list.Size = UDim2.new(1, -16, 0, lh)
+        wrap.Size = UDim2.new(1, 0, 0, 46 + lh)
     end
 
     head.MouseButton1Click:Connect(function()
         open = not open
         if open then
-            chev.Text = "v"
+            chev.Text = "▴"
             buildOptions()
         else
-            chev.Text = ">"
-            wrap.Size = UDim2.new(1, 0, 0, 31)
-            list.Size = UDim2.new(1, -12, 0, 0)
+            chev.Text = "▾"
+            wrap.Size = UDim2.new(1, 0, 0, 38)
+            list.Size = UDim2.new(1, -16, 0, 0)
         end
     end)
 
     PX.bindAccent(function()
+        wrap.BackgroundColor3 = THEME.Row
+        wrapSt.Color = THEME.RowStroke
+        lbl.TextColor3 = THEME.Text
+        valBadge.BackgroundColor3 = THEME.BadgeBg
+        valBadgeSt.Color = THEME.RowStroke
+        valLbl.TextColor3 = THEME.Accent
+        chev.TextColor3 = THEME.Muted
+        list.BackgroundColor3 = THEME.DropBg
+        listSt.Color = THEME.RowStroke
         list.ScrollBarImageColor3 = THEME.Accent
         if open then buildOptions() end
     end)
@@ -2185,9 +2425,16 @@ end
 
 function PX.panic()
     for k, v in pairs(F) do
-        if type(v) == "boolean" and k ~= "Stop" and k ~= "AntiAFK" and k ~= "AntiStuck" then F[k] = false end
+        if type(v) == "boolean" and k ~= "Stop" and k ~= "AntiAFK" and k ~= "AntiStuck"
+            and k ~= "WalkOnWater" and k ~= "UsePortal" and k ~= "UseSub" then
+            F[k] = false
+        end
     end
     F.AntiStuck = true
+    F.WalkOnWater = true
+    F.UsePortal = true
+    F.UseSub = true
+    PX.autoTravelStarted = false
     PX.safeSkyActive = false
     if PX.cancelSubTrip then PX.cancelSubTrip() end
     PX.clearHold()
@@ -2828,6 +3075,7 @@ function PX.useGate(g)
                 PX.lastPortalT = os.clock()
                 PX.Move.virtualPos = cr.Position
                 PX.Move.lastPos = cr.Position
+                PX.Move.curVel = Vector3.zero
                 PX.Move.t, PX.Move.stuck = 0, 0
                 return true
             end
@@ -2871,6 +3119,7 @@ PX.Move = {
     stuck = 0, active = false, reT = 0, follow = nil,
     yOffset = 0, streamT = 0, climbed = false,
     useCruise = false, virtualPos = nil, look = Vector3.new(0, 0, -1), portaling = false,
+    curVel = Vector3.zero,
 }
 PX.Hold = { part = nil, model = nil, anchor = nil, customY = nil, staticPos = nil, look = Vector3.new(0, 0, -1) }
 
@@ -2879,12 +3128,19 @@ function PX.clearHold()
 end
 
 PX.activeTween  = nil
+PX.flyAtt       = nil
+PX.flyLV        = nil
+PX.flyAO        = nil
+PX.flyBG        = nil
 PX.rbPenalty    = 0
 PX.rbPenaltyT   = 0
 PX.waterPad     = nil
 PX.waterPlane   = nil
 PX.waterPlaneT  = 0
 PX.origWaterSz  = nil
+PX.cachedSeaY   = nil
+PX.cachedSeaT   = 0
+PX.swimDisabledByWaterPad = false
 
 function PX.cancelTween()
     if PX.activeTween then
@@ -2894,18 +3150,12 @@ function PX.cancelTween()
 end
 
 function PX.effectiveFlySpeed(req)
-    if PX.rbPenalty > 0 and (os.clock() - (PX.rbPenaltyT or 0)) > 8 then
-        PX.rbPenalty = math.max(0, PX.rbPenalty - 35)
-        PX.rbPenaltyT = os.clock()
-    end
-    local base = math.clamp(tonumber(req or F.FlySpeed) or 330, 120, 380)
-    return math.clamp(base - (PX.rbPenalty or 0), 150, 380)
+    local base = math.clamp(tonumber(req or F.FlySpeed) or 325, 120, 360)
+    return math.clamp(base, 120, 360)
 end
 
--- [PX-PATCH v6.3o] TU DONG DUNG TREN MAT NUOC (Walk on Water)
--- Ket hop 2 lop: (1) WaterBase-Plane goc cua Blox Fruits, (2) pad vo hinh duoi chan
--- de hoat dong ca ngoai bien xa (Tiki Outpost / Sea Event / Mirage). Tu dong tat khi o
--- Submerged Island (Y < -18) hoac dang bay/hold.
+-- [PX-PATCH v6.7] SOLID PRE-PHYSICS WALK ON WATER (RS.Stepped + padTopY = 1.6)
+-- Wide thick pad (240x14x240, CanQuery = true) positioned before physics solves floor contact
 function PX.cleanupWalkOnWater()
     if PX.waterPlane and PX.waterPlane.Parent and PX.origWaterSz then
         safe(function() PX.waterPlane.Size = PX.origWaterSz end)
@@ -2913,6 +3163,13 @@ function PX.cleanupWalkOnWater()
     if PX.waterPad then
         safe(function() PX.waterPad:Destroy() end)
         PX.waterPad = nil
+    end
+    if PX.swimDisabledByWaterPad then
+        local h = PX.hum()
+        if h then
+            safe(function() h:SetStateEnabled(Enum.HumanoidStateType.Swimming, true) end)
+        end
+        PX.swimDisabledByWaterPad = false
     end
 end
 
@@ -2938,85 +3195,144 @@ function PX.stepWalkOnWater()
         end
         if PX.waterPad and PX.waterPad.Parent then
             if PX.waterPad.CanCollide then PX.waterPad.CanCollide = false end
+            if PX.waterPad.CanQuery then PX.waterPad.CanQuery = false end
+        end
+        if PX.swimDisabledByWaterPad then
+            local h0 = PX.hum()
+            if h0 then safe(function() h0:SetStateEnabled(Enum.HumanoidStateType.Swimming, true) end) end
+            PX.swimDisabledByWaterPad = false
         end
         return
     end
     local r = PX.hrp()
     if not r then return end
+    local h = PX.hum()
     local rp = r.Position
+    local now = os.clock()
     local inSub = (PX.inSubmergedZone and PX.inSubmergedZone()) or rp.Y < -18
     local subBoarding = PX.Sub and PX.Sub.phase == "board"
+    local flying = (PX.Move.target ~= nil) or (PX.Hold.staticPos ~= nil) or (PX.Hold.part ~= nil) or F.Fly or PX.safeSkyActive
+
+    -- Probe Terrain water surface occasionally when near sea level
+    if rp.Y < 40 and (now - (PX.cachedSeaT or 0)) >= 1.5 then
+        PX.cachedSeaT = now
+        local sy = PX.waterSurfaceY(Vector3.new(rp.X, -6, rp.Z))
+        if sy and sy >= 0.2 and sy <= 2.2 then
+            PX.cachedSeaY = sy
+        end
+    end
+
+    -- Target pad top sits at Y = 1.6 (above sea-damage trigger Y <= 0, below docks/boats Y >= 4.5)
+    local padTopY = 1.6
+    if PX.cachedSeaY and PX.cachedSeaY >= 0.2 and PX.cachedSeaY <= 2.2 then
+        padTopY = math.max(1.5, PX.cachedSeaY)
+    end
+
     local wb = PX.getWaterBasePlane()
-    local seaTopY = 0.5
     if wb and PX.origWaterSz then
-        seaTopY = wb.Position.Y + PX.origWaterSz.Y * 0.5
         if inSub or subBoarding then
             if wb.Size ~= PX.origWaterSz then safe(function() wb.Size = PX.origWaterSz end) end
         else
-            local targetH = math.max(PX.origWaterSz.Y + 2.2, 114.2)
-            if math.abs(wb.Size.Y - targetH) > 0.2 then
+            local halfH = math.clamp(padTopY - wb.Position.Y, 50, 80)
+            local targetSize = Vector3.new(2048, halfH * 2, 2048)
+            if math.abs(wb.Size.Y - targetSize.Y) > 0.5 or not wb.CanCollide then
                 safe(function()
-                    wb.Size = Vector3.new(wb.Size.X, targetH, wb.Size.Z)
+                    wb.Size = targetSize
                     wb.CanCollide = true
                 end)
             end
         end
     end
-    -- Lop 2: pad vo hinh duoi chan (phong khi o ngoai pham vi WaterBase-Plane)
-    local flying = (PX.Move.target ~= nil) or (PX.Hold.staticPos ~= nil) or (PX.Hold.part ~= nil) or F.Fly or PX.safeSkyActive
-    if inSub or subBoarding or flying then
-        if PX.waterPad and PX.waterPad.Parent and PX.waterPad.CanCollide then
-            PX.waterPad.CanCollide = false
-        end
-        return
-    end
+
     if not PX.waterPad or not PX.waterPad.Parent then
         PX.waterPad = safe(function()
             local p = Instance.new("Part")
             p.Name = "PulseX_WaterPad"
-            p.Size = Vector3.new(36, 2, 36)
+            p.Size = Vector3.new(240, 14, 240)
             p.Anchored = true
             p.Transparency = 1
             p.CanCollide = true
-            p.CanQuery = false
+            p.CanQuery = true
             p.CanTouch = false
             p.CastShadow = false
             p.Parent = workspace
             return p
         end)
     end
+
+    local activePad = not (inSub or subBoarding or flying)
     if PX.waterPad then
-        -- Top surface cua pad nam o seaTopY + 1.4 (cao hon mat nuoc gay sat thuong)
-        PX.waterPad.CFrame = CFrame.new(rp.X, seaTopY + 0.4, rp.Z)
-        if not PX.waterPad.CanCollide then PX.waterPad.CanCollide = true end
+        -- Top surface rests strictly at padTopY (center = padTopY - 7 for 14-stud thickness)
+        PX.waterPad.CFrame = CFrame.new(rp.X, padTopY - 7, rp.Z)
+        if PX.waterPad.CanCollide ~= activePad then PX.waterPad.CanCollide = activePad end
+        if PX.waterPad.CanQuery ~= activePad then PX.waterPad.CanQuery = activePad end
     end
-    -- Cuu tu dong neu lo roi xuong nuoc (vi du vua tat Farm giua bien): nang nhe len mat pad
-    if rp.Y < seaTopY + 1.8 and rp.Y > -14 then
-        local now = os.clock()
-        if (now - (PX.waterRescueT or 0)) >= 0.25 then
-            PX.waterRescueT = now
-            local h = PX.hum()
-            local swimming = h and safe(function() return h:GetState() == Enum.HumanoidStateType.Swimming end)
-            if swimming or PX.waterSurfaceY(rp) ~= nil then
-                safe(function()
-                    r.CFrame = CFrame.new(rp.X, seaTopY + 4.4, rp.Z) * (r.CFrame - r.CFrame.Position)
-                    r.AssemblyLinearVelocity = Vector3.new(r.AssemblyLinearVelocity.X, 0, r.AssemblyLinearVelocity.Z)
-                    if h then h:ChangeState(Enum.HumanoidStateType.Running) end
-                end)
-            end
+
+    if activePad then
+        if h then
+            safe(function()
+                if not PX.swimDisabledByWaterPad then
+                    h:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+                    PX.swimDisabledByWaterPad = true
+                end
+            end)
         end
+        local swimming = h and safe(function() return h:GetState() == Enum.HumanoidStateType.Swimming end)
+        if swimming or (rp.Y < padTopY + 2.7 and rp.Y > -16) then
+            local rot = r.CFrame - r.CFrame.Position
+            safe(function()
+                r.CFrame = CFrame.new(rp.X, padTopY + 3.1, rp.Z) * rot
+                local vel = r.AssemblyLinearVelocity
+                r.AssemblyLinearVelocity = Vector3.new(vel.X, math.max(0, vel.Y), vel.Z)
+                if h then
+                    h.PlatformStand = false
+                    h:ChangeState(Enum.HumanoidStateType.Running)
+                end
+            end)
+        end
+    elseif PX.swimDisabledByWaterPad and not flying then
+        if h then
+            safe(function() h:SetStateEnabled(Enum.HumanoidStateType.Swimming, true) end)
+        end
+        PX.swimDisabledByWaterPad = false
+    end
+end
+
+-- [PX-PATCH v6.7] SMOOTH PBD FLIGHT (LinearVelocity + AlignOrientation, damped fallback)
+function PX.setRigVelocity(vel)
+    if PX.flyLV and PX.flyLV.Parent then
+        PX.flyLV.VectorVelocity = vel
+    elseif PX.flyBV and PX.flyBV.Parent then
+        PX.flyBV.Velocity = vel
+    end
+end
+
+function PX.setRigLook(lookVec, pos)
+    local flat = Vector3.new(lookVec.X, 0, lookVec.Z)
+    if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) else flat = flat.Unit end
+    if PX.flyAO and PX.flyAO.Parent then
+        PX.flyAO.CFrame = CFrame.lookAt(Vector3.zero, flat)
+    elseif PX.flyBG and PX.flyBG.Parent and pos then
+        PX.flyBG.CFrame = CFrame.lookAt(pos, pos + flat)
     end
 end
 
 function PX.releaseFlightRig()
     PX.cancelTween()
+    PX.Move.curVel = Vector3.zero
+    if PX.flyLV then safe(function() PX.flyLV:Destroy() end); PX.flyLV = nil end
+    if PX.flyAO then safe(function() PX.flyAO:Destroy() end); PX.flyAO = nil end
+    if PX.flyAtt then safe(function() PX.flyAtt:Destroy() end); PX.flyAtt = nil end
     if PX.flyBV then safe(function() PX.flyBV:Destroy() end); PX.flyBV = nil end
+    if PX.flyBG then safe(function() PX.flyBG:Destroy() end); PX.flyBG = nil end
     local h = PX.hum()
     if h then
         safe(function()
             h.PlatformStand = false
             h.AutoRotate = true
-            h:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
+            if not PX.swimDisabledByWaterPad then
+                h:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
+            end
             h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
             h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
             h:SetStateEnabled(Enum.HumanoidStateType.GettingUp, true)
@@ -3027,7 +3343,7 @@ end
 
 function PX.ensureZeroBV()
     local r = PX.hrp()
-    if not r then return nil end
+    if not r then return nil, nil end
     local h = PX.hum()
     if h then
         safe(function()
@@ -3040,28 +3356,85 @@ function PX.ensureZeroBV()
             end
         end)
     end
-    if PX.flyBV and PX.flyBV.Parent == r then return PX.flyBV end
-    if PX.flyBV then safe(function() PX.flyBV:Destroy() end); PX.flyBV = nil end
-    if h then
-        safe(function()
-            h:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
-            h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
-            h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
-            h:SetStateEnabled(Enum.HumanoidStateType.GettingUp, false)
-            h:SetStateEnabled(Enum.HumanoidStateType.Tripping, false)
+    if not (PX.flyAtt and PX.flyAtt.Parent == r) then
+        if PX.flyLV then safe(function() PX.flyLV:Destroy() end); PX.flyLV = nil end
+        if PX.flyAO then safe(function() PX.flyAO:Destroy() end); PX.flyAO = nil end
+        if PX.flyAtt then safe(function() PX.flyAtt:Destroy() end); PX.flyAtt = nil end
+        if h then
+            safe(function()
+                h:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+                h:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+                h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+                h:SetStateEnabled(Enum.HumanoidStateType.GettingUp, false)
+                h:SetStateEnabled(Enum.HumanoidStateType.Tripping, false)
+            end)
+        end
+        PX.flyAtt = safe(function()
+            local att = Instance.new("Attachment")
+            att.Name = "PulseX_FlyAtt"
+            att.Parent = r
+            return att
         end)
     end
-    PX.flyBV = safe(function()
-        local bv = Instance.new("BodyVelocity")
-        bv.Name = "PulseX_ZeroBV"
-        -- [PX-PATCH v6.3o] MaxForce 9e9 (ban cu 60000 bi luc noi cua nuoc thang -> keo chim + giat)
-        bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-        bv.P = 1e5
-        bv.Velocity = Vector3.zero
-        bv.Parent = r
-        return bv
-    end)
-    return PX.flyBV
+
+    if PX.flyAtt and not (PX.flyLV and PX.flyLV.Parent == r) then
+        if PX.flyLV then safe(function() PX.flyLV:Destroy() end); PX.flyLV = nil end
+        PX.flyLV = safe(function()
+            local lv = Instance.new("LinearVelocity")
+            lv.Name = "PulseX_FlyLV"
+            lv.Attachment0 = PX.flyAtt
+            lv.RelativeTo = Enum.ActuatorRelativeTo.World
+            lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+            lv.MaxForce = math.huge
+            lv.VectorVelocity = Vector3.zero
+            lv.Parent = r
+            return lv
+        end)
+    end
+
+    if PX.flyAtt and not (PX.flyAO and PX.flyAO.Parent == r) then
+        if PX.flyAO then safe(function() PX.flyAO:Destroy() end); PX.flyAO = nil end
+        PX.flyAO = safe(function()
+            local ao = Instance.new("AlignOrientation")
+            ao.Name = "PulseX_FlyAO"
+            ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
+            ao.Attachment0 = PX.flyAtt
+            ao.MaxTorque = math.huge
+            ao.Responsiveness = 45
+            local lf = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+            ao.CFrame = CFrame.lookAt(Vector3.zero, (lf.Magnitude > 0.05) and lf.Unit or Vector3.new(0, 0, -1))
+            ao.Parent = r
+            return ao
+        end)
+    end
+
+    -- Damped legacy fallback only if PBD constraint creation fails
+    if not PX.flyLV and not (PX.flyBV and PX.flyBV.Parent == r) then
+        if PX.flyBV then safe(function() PX.flyBV:Destroy() end); PX.flyBV = nil end
+        PX.flyBV = safe(function()
+            local bv = Instance.new("BodyVelocity")
+            bv.Name = "PulseX_FlyBV"
+            bv.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+            bv.P = 4500
+            bv.Velocity = Vector3.zero
+            bv.Parent = r
+            return bv
+        end)
+    end
+    if not PX.flyAO and not (PX.flyBG and PX.flyBG.Parent == r) then
+        if PX.flyBG then safe(function() PX.flyBG:Destroy() end); PX.flyBG = nil end
+        PX.flyBG = safe(function()
+            local bg = Instance.new("BodyGyro")
+            bg.Name = "PulseX_FlyBG"
+            bg.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+            bg.P = 4500
+            bg.D = 500
+            bg.CFrame = r.CFrame
+            bg.Parent = r
+            return bg
+        end)
+    end
+    return (PX.flyLV or PX.flyBV), (PX.flyAO or PX.flyBG)
 end
 
 function PX.refreshNoClipCache()
@@ -3111,13 +3484,12 @@ function PX.stopMove()
     PX.Move.virtualPos = nil
     PX.Move.prevDist = nil
     PX.Move.portaling = false
-    local farmHold = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill
-    -- [PX-PATCH v6.3m] dang farm thi GIU rig bay: truoc day stopMove() go rig -> PlatformStand
-    -- bat/tat lien tuc moi lan toi quai -> nhan vat "tut" 1 frame = giat.
+    PX.Move.curVel = Vector3.zero
+    local farmHold = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss
     if not PX.Hold.part and not PX.Hold.staticPos and not F.Fly and not PX.safeSkyActive and not farmHold then
         PX.releaseFlightRig()
-    elseif PX.flyBV then
-        safe(function() PX.flyBV.Velocity = Vector3.zero end)
+    else
+        PX.setRigVelocity(Vector3.zero)
     end
     local r = PX.hrp()
     if r then
@@ -3126,39 +3498,21 @@ function PX.stopMove()
             r.AssemblyAngularVelocity = Vector3.zero
         end)
     end
+    if not farmHold and not F.NoClip and not F.Fly then
+        PX.restoreNoClip()
+        if F.WalkOnWater and PX.stepWalkOnWater then safe(PX.stepWalkOnWater) end
+    end
 end
 
--- [PX-PATCH v6.3o] Khoi chay 1 chan TweenService C++ muot (khong giat, khong dung virtualPos lech)
+-- Kept for API compatibility; movement is driven by LinearVelocity+AlignOrientation in PX.stepMove
 function PX.startTweenLeg(r, legDest, reqSpeed)
     PX.cancelTween()
     if not r or not legDest then return false end
-    local dist = (legDest - r.Position).Magnitude
-    local spd = PX.effectiveFlySpeed(reqSpeed)
-    PX.Move.tweenDest = legDest
-    PX.Move.prevDist = dist
-    PX.Move.lastPos = r.Position
-    PX.Move.t = 0
-    if dist <= 4 then
-        safe(function()
-            r.CFrame = CFrame.new(legDest, legDest + PX.Move.look * 10)
-            r.AssemblyLinearVelocity = Vector3.zero
-            r.AssemblyAngularVelocity = Vector3.zero
-        end)
-        return true
-    end
-    if TS then
-        local dur = math.max(0.03, dist / spd)
-        local goalCF = CFrame.new(legDest, legDest + PX.Move.look * 10)
-        local tw = safe(function()
-            return TS:Create(r, TweenInfo.new(dur, Enum.EasingStyle.Linear), { CFrame = goalCF })
-        end)
-        if tw then
-            PX.activeTween = tw
-            safe(function() tw:Play() end)
-            return true
-        end
-    end
-    return false
+    PX.Move.target = legDest
+    PX.Move.speed = PX.effectiveFlySpeed(reqSpeed)
+    PX.Move.active = true
+    PX.ensureZeroBV()
+    return true
 end
 
 function PX.moveTo(pos, speed, follow, yOffset)
@@ -3167,37 +3521,24 @@ function PX.moveTo(pos, speed, follow, yOffset)
     if not r then return end
     local oy = yOffset or 0
     local dest = pos + Vector3.new(0, oy, 0)
-    -- Tranh khoi dong lai tween khi dang bay muot toi dung diem nay
-    if PX.Move.active and PX.Move.target and (PX.Move.target - dest).Magnitude < 6 and not follow then
+    if PX.Move.active and PX.Move.target and (PX.Move.target - dest).Magnitude < 4 and not follow then
         return
     end
     local lookFlat = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
     PX.Move.look = (lookFlat.Magnitude > 0.05) and lookFlat.Unit or Vector3.new(0, 0, -1)
-    PX.Move.virtualPos = r.Position
     PX.Move.target = dest
     PX.Move.follow = follow
     PX.Move.yOffset = oy
-    PX.Move.speed = math.clamp(tonumber(speed or F.FlySpeed) or 330, 120, 380)
+    PX.Move.speed = math.clamp(tonumber(speed or F.FlySpeed) or 325, 120, 360)
     PX.Move.t, PX.Move.stuck, PX.Move.reT, PX.Move.streamT = 0, 0, 0, 0
     PX.Move.lastPos = r.Position
     PX.Move.active = true
-    PX.Move.climbed = false
     PX.Move.portaling = PX.portalBusy
+    PX.Move.curVel = r.AssemblyLinearVelocity or Vector3.zero
     PX.applyNoClip()
     PX.ensureZeroBV()
     if (dest - r.Position).Magnitude > 1400 then
         task.spawn(function() safe(function() plr:RequestStreamAroundAsync(dest) end) end)
-    end
-    -- [PX-PATCH v6.3o] Neu dang sat mat nuoc (Y < 20) ma bay xa (> 80 st) len diem tren can:
-    -- nhac thang khoi mat nuoc (~0.15s) truoc roi bay duong thang 1 mach bang TweenService -> nhanh + khong cham nuoc
-    local horiz = Vector3.new(dest.X - r.Position.X, 0, dest.Z - r.Position.Z).Magnitude
-    if r.Position.Y < 20 and horiz > 80 and dest.Y >= -15 then
-        local liftY = math.max(dest.Y + 8, 55)
-        PX.Move.lifting = true
-        PX.startTweenLeg(r, Vector3.new(r.Position.X, liftY, r.Position.Z), PX.Move.speed)
-    else
-        PX.Move.lifting = false
-        PX.startTweenLeg(r, dest, PX.Move.speed)
     end
 end
 
@@ -3208,34 +3549,38 @@ function PX.stepMove(dt)
         return
     end
     if F.Stop then
-        if PX.Move.target or PX.flyBV then PX.stopMove(); PX.releaseFlightRig() end
+        if PX.Move.target or PX.flyLV or PX.flyAO or PX.flyBV or PX.flyBG then PX.stopMove(); PX.releaseFlightRig() end
         return
     end
 
-    -- Pause stepping cleanly while portal requestEntrance executes
-    if PX.Move.portaling then
-        PX.cancelTween()
+    dt = math.clamp(tonumber(dt) or (1 / 60), 1 / 240, 0.1)
+
+    -- Pause velocity cleanly while portal requestEntrance executes
+    if PX.Move.portaling or PX.portalBusy then
         PX.ensureZeroBV()
+        PX.Move.curVel = Vector3.zero
+        PX.setRigVelocity(Vector3.zero)
         return
     end
+
+    local spd = PX.effectiveFlySpeed(PX.Move.speed or F.FlySpeed)
 
     -- Safe Sky Escape when HP is low
     if PX.safeSkyActive then
-        PX.cancelTween()
         PX.ensureZeroBV()
-        local skyY = math.max(r.Position.Y, 450)
-        safe(function()
-            r.CFrame = CFrame.new(r.Position.X, skyY, r.Position.Z)
-            r.AssemblyLinearVelocity = Vector3.zero
-            r.AssemblyAngularVelocity = Vector3.zero
-        end)
+        local dy = 460 - r.Position.Y
+        local vy = (math.abs(dy) < 0.5) and 0 or math.clamp(dy * 4.5, 0, 300)
+        local desired = Vector3.new(0, vy, 0)
+        PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, math.min(1, dt * 15))
+        PX.setRigVelocity(PX.Move.curVel)
+        PX.setRigLook(PX.Move.look, r.Position)
         return
     end
 
-    -- Free Fly (WASD + Space / LeftShift to descend; LeftCtrl reserved for menu toggle)
+    -- Free Fly (WASD + Space / LeftShift)
     if F.Fly and not PX.Move.target then
-        local bv = PX.ensureZeroBV()
-        if bv and UIS then
+        PX.ensureZeroBV()
+        if UIS then
             local cam = workspace.CurrentCamera
             local dir = Vector3.zero
             if cam then
@@ -3245,25 +3590,20 @@ function PX.stepMove(dt)
                 if UIS:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
                 if UIS:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
                 if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then dir = dir - Vector3.new(0, 1, 0) end
+                local cl = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+                if cl.Magnitude > 0.05 then PX.Move.look = cl.Unit end
             end
-            bv.Velocity = Vector3.zero
-            if dir.Magnitude > 0 then
-                local step = PX.effectiveFlySpeed(F.FlySpeed) * math.min(dt, 0.05)
-                local rot = r.CFrame - r.CFrame.Position
-                safe(function()
-                    r.CFrame = CFrame.new(r.Position + dir.Unit * step) * rot
-                    r.AssemblyLinearVelocity = Vector3.zero
-                    r.AssemblyAngularVelocity = Vector3.zero
-                end)
-            end
+            local desired = (dir.Magnitude > 0) and (dir.Unit * spd) or Vector3.zero
+            PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, math.min(1, dt * 16))
+            PX.setRigVelocity(PX.Move.curVel)
+            PX.setRigLook(PX.Move.look, r.Position)
         end
         return
     end
 
-    -- Stationary high-air hold (used by Raid Kill Aura / Farm high hold / smooth hold)
+    -- Stationary high-air hold (smooth continuous proportional damping, zero deadband jump)
     if not PX.Move.target then
-        if PX.activeTween then PX.cancelTween() end
-        if PX.Hold.staticPos and (F.RaidAuto or F.RaidKill or F.Farm or F.FarmSelectedMob or F.BossAuto) then
+        if PX.Hold.staticPos and (F.RaidAuto or F.RaidKill or F.Farm or F.FarmSelectedMob or F.BossAuto or F.AutoTikiBoss) then
             PX.ensureZeroBV()
             local sp = PX.Hold.staticPos
             local wy = PX.waterSurfaceY()
@@ -3273,18 +3613,13 @@ function PX.stepMove(dt)
             end
             local diff = sp - r.Position
             local dHold = diff.Magnitude
-            safe(function()
-                local step = PX.effectiveFlySpeed(F.FlySpeed) * math.min(dt, 0.05)
-                if dHold > 0.2 then
-                    local np = (dHold <= step) and sp or (r.Position + diff.Unit * step)
-                    r.CFrame = CFrame.new(np, sp + PX.Hold.look * 10)
-                end
-                r.AssemblyLinearVelocity = Vector3.zero
-                r.AssemblyAngularVelocity = Vector3.zero
-            end)
+            local desired = (dHold < 0.05) and Vector3.zero or (diff.Unit * math.min(spd, dHold * 6.5))
+            PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, math.min(1, dt * 18))
+            PX.setRigVelocity(PX.Move.curVel)
+            PX.setRigLook(PX.Hold.look, r.Position)
             return
         end
-        local activeHold = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill)
+        local activeHold = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss)
         if activeHold and PX.Hold.part and PX.Hold.part.Parent and PX.isAliveModel(PX.Hold.model) then
             PX.ensureZeroBV()
             local oy = PX.Hold.customY or (F.Height or 12)
@@ -3301,125 +3636,81 @@ function PX.stepMove(dt)
             elseif (targetAbove - PX.Hold.anchor).Magnitude > 5 then
                 PX.Hold.anchor = PX.Hold.anchor:Lerp(targetAbove, math.min(dt * 8, 1))
             end
-            local anchor = PX.Hold.anchor
-            local diff = anchor - r.Position
+            local diff = PX.Hold.anchor - r.Position
             local dHold = diff.Magnitude
-            local lookFlat = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
-            if lookFlat.Magnitude > 0.1 then PX.Hold.look = lookFlat.Unit end
-            safe(function()
-                local step = PX.effectiveFlySpeed(F.FlySpeed) * math.min(dt, 0.05)
-                if dHold > 0.2 then
-                    local np = (dHold <= step) and anchor or (r.Position + diff.Unit * step)
-                    r.CFrame = CFrame.new(np, anchor + PX.Hold.look * 10)
-                end
-                r.AssemblyLinearVelocity = Vector3.zero
-                r.AssemblyAngularVelocity = Vector3.zero
-            end)
+            local desired = (dHold < 0.05) and Vector3.zero or (diff.Unit * math.min(spd, dHold * 6.5))
+            PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, math.min(1, dt * 18))
+            PX.setRigVelocity(PX.Move.curVel)
+            PX.setRigLook(PX.Hold.look, r.Position)
         else
             if PX.Hold.part or PX.Hold.staticPos then PX.clearHold() end
-            local keepRig = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill
-            if PX.flyBV and not keepRig then PX.releaseFlightRig() end
+            local keepRig = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss
+            if (PX.flyLV or PX.flyAO or PX.flyBV or PX.flyBG) and not keepRig then PX.releaseFlightRig() end
         end
         return
     end
 
-    -- [PX-PATCH v6.3o] HEARTBEAT WATCHDOG CHO TWEENSERVICE
-    -- Khong ghi de CFrame khi Tween C++ dang chay -> het giat 100%, chi khoa van toc = 0 + theo doi rubber-band
-    local bv = PX.ensureZeroBV()
-    if bv then bv.Velocity = Vector3.zero end
-    safe(function()
-        r.AssemblyLinearVelocity = Vector3.zero
-        r.AssemblyAngularVelocity = Vector3.zero
-    end)
-
-    local curPos = r.Position
-    local dest = PX.Move.target
-    local legDest = PX.Move.tweenDest or dest
-
-    -- Cap nhat muc tieu di dong (follow) moi 0.35s, chi doi tween neu muc tieu dich > 10 studs
+    -- Follow target refresh (without recreating movers)
     PX.Move.reT = PX.Move.reT + dt
-    if PX.Move.reT > 0.35 and PX.Move.follow and not PX.Move.lifting then
+    if PX.Move.reT > 0.25 and PX.Move.follow then
         PX.Move.reT = 0
         local np = safe(PX.Move.follow)
-        if np then
-            local newDest = np + Vector3.new(0, PX.Move.yOffset or 0, 0)
-            if (newDest - dest).Magnitude > 10 then
-                PX.Move.target = newDest
-                dest = newDest
-                PX.startTweenLeg(r, dest, PX.Move.speed)
-                legDest = dest
-            end
-        end
+        if np then PX.Move.target = np + Vector3.new(0, PX.Move.yOffset or 0, 0) end
     end
 
-    local legDist = (legDest - curPos).Magnitude
-    local realDist = (dest - curPos).Magnitude
+    PX.ensureZeroBV()
+    local rp = r.Position
+    local dest = PX.Move.target
+    local fullDiff = dest - rp
+    local realDist = fullDiff.Magnitude
+    local horizVec = Vector3.new(fullDiff.X, 0, fullDiff.Z)
+    local horizDist = horizVec.Magnitude
 
-    -- Xong chan nhac khoi nuoc -> chuyen thang sang chan bay chinh toi dest
-    if PX.Move.lifting and legDist <= 8 then
-        PX.Move.lifting = false
-        PX.startTweenLeg(r, dest, PX.Move.speed)
-        return
-    end
+    if horizDist > 2 then PX.Move.look = horizVec.Unit end
+    PX.setRigLook(PX.Move.look, rp)
 
-    -- Da toi dich
-    if not PX.Move.lifting and realDist <= 5 then
-        PX.cancelTween()
-        safe(function()
-            r.CFrame = CFrame.new(dest, dest + PX.Move.look * 10)
-            r.AssemblyLinearVelocity = Vector3.zero
-            r.AssemblyAngularVelocity = Vector3.zero
-        end)
+    -- Smooth arrival without CFrame snap
+    if realDist <= 2.2 then
+        PX.Move.curVel = Vector3.zero
+        PX.setRigVelocity(Vector3.zero)
         PX.stopMove()
         return
     end
 
-    -- Phat hien server rubber-band (khoang cach dot ngot tang > 45 studs) -> giam toc nhe tam thoi + bay lai tu vi tri that
-    if PX.Move.prevDist and legDist > PX.Move.prevDist + 45 then
-        PX.rbPenalty = math.min((PX.rbPenalty or 0) + 35, 120)
-        PX.rbPenaltyT = os.clock()
-        PX.startTweenLeg(r, legDest, PX.Move.speed)
-        return
-    end
-    PX.Move.prevDist = legDist
-
-    -- Neu TweenService dung som (hoac khong co TS) -> chay lai tween / fallback step muot tu vi tri that
-    if TS then
-        local playing = PX.activeTween and safe(function() return PX.activeTween.PlaybackState == Enum.PlaybackState.Playing end)
-        if not playing then
-            PX.startTweenLeg(r, legDest, PX.Move.speed)
-        end
+    -- Smooth cruise arc over ocean/islands with damped vertical gain
+    local desiredVel
+    if horizDist > 85 and dest.Y >= -15 then
+        local cruiseY = math.max(F.FlyHeight or 120, dest.Y + 18, 95)
+        local dy = cruiseY - rp.Y
+        local vy = (math.abs(dy) < 0.5) and 0 or math.clamp(dy * 3.0, -spd * 0.65, spd * 0.75)
+        local hSpd = math.sqrt(math.max(400, spd * spd - vy * vy))
+        desiredVel = horizVec.Unit * hSpd + Vector3.new(0, vy, 0)
     else
-        local delta = legDest - curPos
-        local step = PX.effectiveFlySpeed(PX.Move.speed) * math.min(dt, 0.05)
-        local nextPos = (legDist <= step) and legDest or (curPos + delta.Unit * step)
-        safe(function()
-            r.CFrame = CFrame.new(nextPos, nextPos + PX.Move.look * 10)
-            r.AssemblyLinearVelocity = Vector3.zero
-            r.AssemblyAngularVelocity = Vector3.zero
-        end)
+        local vMag = (realDist < 28) and math.clamp(realDist * 7.5, 3, spd) or spd
+        desiredVel = fullDiff.Unit * vMag
     end
+    PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desiredVel, math.min(1, dt * 15))
+    PX.setRigVelocity(PX.Move.curVel)
 
-    -- Stream map truoc mat khi bay xa
+    -- Stream ahead on long trips
     PX.Move.streamT = PX.Move.streamT + dt
     if PX.Move.streamT > 1.5 and realDist > 1200 then
         PX.Move.streamT = 0
-        local ahead = curPos + (dest - curPos).Unit * 900
+        local ahead = rp + fullDiff.Unit * 900
         task.spawn(function() safe(function() plr:RequestStreamAroundAsync(ahead) end) end)
     end
 
-    -- Anti-stuck
+    -- Anti-stuck upward nudge
     PX.Move.t = PX.Move.t + dt
     if PX.Move.t > 2.2 then
-        local moved = PX.Move.lastPos and (curPos - PX.Move.lastPos).Magnitude or 999
-        if moved < 3 then PX.Move.stuck = PX.Move.stuck + 1 else PX.Move.stuck = 0 end
-        PX.Move.lastPos = curPos
+        local moved = PX.Move.lastPos and (rp - PX.Move.lastPos).Magnitude or 999
+        if moved < 2.5 then PX.Move.stuck = PX.Move.stuck + 1 else PX.Move.stuck = 0 end
+        PX.Move.lastPos = rp
         PX.Move.t = 0
         if PX.Move.stuck >= 2 then
             if F.AntiStuck then
                 PX.Move.stuck = 0
-                PX.startTweenLeg(r, curPos + Vector3.new(0, 24, 0), PX.Move.speed)
-                PX.Move.lifting = true
+                safe(function() r.CFrame = r.CFrame + Vector3.new(0, 20, 0) end)
                 PX.setAction("Anti-stuck: nhac len")
             else
                 PX.blacklistAdd(dest, 8)
@@ -4216,12 +4507,20 @@ function PX.submergedAlreadyIn()
     return PX.inSubmergedZone()
 end
 
+-- [PX-PATCH v6.6] Prevent cq (SubmergedQuest3) from overriding above-ground mobs like Skull Slayer
 function PX.questIsSubmerged(want, cq)
     local function isSub(q) return q ~= nil and tostring(q[3] or ""):find("Submerged", 1, true) ~= nil end
-    if isSub(cq) then return true end
-    if want and want ~= "" and isSub(PX.questForMob(want)) then return true end
-    if F.FarmSelectedMob and F.SelectedMob ~= "" and isSub(PX.questForMob(F.SelectedMob)) then return true end
-    return false
+    if F.FarmSelectedMob and F.SelectedMob ~= "" then
+        return isSub(PX.questForMob(F.SelectedMob))
+    end
+    if want and want ~= "" then
+        return isSub(PX.questForMob(want))
+    end
+    local lvl = safe(function() return plr.Data.Level.Value end) or 0
+    if F.FarmMode == "Level" and lvl >= 2750 and tostring(F.QuestOverride or "") == "" then
+        return false
+    end
+    return isSub(cq)
 end
 
 function PX.isUnderwaterDest(dest)
@@ -5486,6 +5785,142 @@ function PX.Yoru.stepV3(r)
     return true
 end
 
+--====================== [PX-PATCH v6.6] TIKI OUTPOST BOSS MODULE (TYRANT OF THE SKIES) ======================
+PX.TikiBoss = {
+    state = { status = "Idle", eyes = 0, lastPotT = 0 },
+}
+
+function PX.TikiBoss.findBoss()
+    local folder = PX.enemiesFolder()
+    if not folder then return nil, nil end
+    for _, m in ipairs(folder:GetChildren()) do
+        if m:IsA("Model") and PX.isAliveModel(m) then
+            local low = string.lower(m.Name)
+            for _, bn in ipairs(PX.CFG.TIKI_BOSS.bossNames) do
+                if low:find(string.lower(bn), 1, true) then
+                    local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                    if p then return p, m end
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
+function PX.TikiBoss.countEyes()
+    local count = 0
+    safe(function()
+        local map = workspace:FindFirstChild("Map")
+        local tiki = map and map:FindFirstChild("TikiOutpost")
+        if not tiki then return end
+        for _, obj in ipairs(tiki:GetDescendants()) do
+            if obj:IsA("BasePart") then
+                local low = string.lower(obj.Name)
+                if low:find("eye", 1, true) then
+                    local col = obj.Color
+                    local isLit = (obj.Material == Enum.Material.Neon) or (col.R > 0.65 and col.G < 0.45)
+                    if isLit then count = count + 1 end
+                end
+            end
+        end
+    end)
+    count = math.clamp(count, 0, 4)
+    PX.TikiBoss.state.eyes = count
+    return count
+end
+
+function PX.TikiBoss.findPot(r)
+    if not r then return nil end
+    local best, bestD = nil, 450
+    safe(function()
+        local map = workspace:FindFirstChild("Map")
+        local tiki = map and map:FindFirstChild("TikiOutpost")
+        if not tiki then return end
+        local kws = PX.CFG.TIKI_BOSS.potKeywords
+        for _, obj in ipairs(tiki:GetDescendants()) do
+            if obj:IsA("BasePart") and (obj.CanCollide or obj.Transparency < 0.8) then
+                local low = string.lower(obj.Name)
+                for _, kw in ipairs(kws) do
+                    if low:find(kw, 1, true) then
+                        local d = (obj.Position - r.Position).Magnitude
+                        if d < bestD then best, bestD = obj, d end
+                        break
+                    end
+                end
+            end
+        end
+    end)
+    return best
+end
+
+function PX.TikiBoss.step(r)
+    if not r then return false end
+    local cfg = PX.CFG.TIKI_BOSS
+    local st = PX.TikiBoss.state
+    if PX.getSea() ~= cfg.requiredSea then
+        st.status = "Can sang Sea 3"
+        PX.setAction("Tiki Boss: Can sang Sea 3")
+        return false
+    end
+
+    -- Priority 1: Fight Tyrant of the Skies if spawned
+    local bp, bm = PX.TikiBoss.findBoss()
+    if bp and bm then
+        st.status = "Fighting " .. tostring(bm.Name)
+        if not PX.farmApproach(r, bp, bm, function()
+            local p2 = PX.TikiBoss.findBoss()
+            return p2 and p2.Position or nil
+        end) then
+            PX.setAction("Tiki Boss: " .. tostring(bm.Name))
+            PX.doAttack(F.Weapon)
+            if F.Skill then PX.doSkill(F.Weapon) end
+        end
+        return true
+    end
+
+    -- Priority 2: Break arena pots when 4 eyes are lit
+    local eyes = PX.TikiBoss.countEyes()
+    if F.AutoBreakTikiPots and eyes >= 4 then
+        local pot = PX.TikiBoss.findPot(r)
+        if pot then
+            st.status = "Breaking pots (4/4 eyes)..."
+            if (pot.Position - r.Position).Magnitude > 18 then
+                if not PX.Move.target then
+                    PX.routeTo(pot.Position, { label = "Tiki Pot", yOff = 8 })
+                end
+            else
+                if PX.Move.target then PX.stopMove() end
+                PX.doAttack(F.Weapon)
+                if F.Skill then PX.doSkill(F.Weapon) end
+            end
+            PX.setAction("Tiki Boss: Pha binh trieu hoi...")
+            return true
+        end
+    end
+
+    -- Priority 3: Farm Tiki mobs to light the 4 statue eyes (300 kills total)
+    local mp, mm = PX.nearestMobAny(4500, cfg.mobs)
+    if not mp then
+        PX.clearHold()
+        if not PX.Move.target then
+            PX.routeTo(cfg.centerPos, { label = "Tiki Outpost", yOff = 22 })
+        end
+        st.status = string.format("Toi Tiki Outpost (%d/4 eyes)", eyes)
+        PX.setAction("Tiki Boss -> Tiki Outpost")
+        return true
+    end
+    st.status = string.format("Farm %s (%d/4 eyes)", tostring(mm and mm.Name or "Tiki Mob"), eyes)
+    if not PX.farmApproach(r, mp, mm, function()
+        local p2 = PX.nearestMobAny(4500, cfg.mobs)
+        return p2 and p2.Position or nil
+    end) then
+        PX.setAction("Tiki Farm: " .. tostring(mm and mm.Name or "Mob"))
+        PX.doAttack(F.Weapon)
+        if F.Skill then PX.doSkill(F.Weapon) end
+    end
+    return true
+end
+
 --====================== SEA EVENT v2 & BOAT AUTO-SAIL ======================
 PX.SEA_NAMES = { "Sea Beast", "Terrorshark", "Piranha", "Shark", "Sea King", "Kraken", "Leviathan", "Ghost Ship", "Pirate Brigade", "Grand Brigade", "Haunted Ship" }
 PX.DANGER_ZONES = {
@@ -5496,6 +5931,7 @@ PX.DANGER_ZONES = {
     ["Zone 6 (Rough Sea)"] = Vector3.new(-36500, 12, 3400),
 }
 PX.ZONE_NAMES = { "Zone 2", "Zone 3", "Zone 4", "Zone 5", "Zone 6 (Rough Sea)" }
+PX.SEA_TARGETS = { "All", "Sea Beast", "Terrorshark", "Shark & Piranha", "Ghost / Pirate Ship" }
 PX.seaWeaponIdx = 0
 
 function PX.isSeaName(n)
@@ -5507,11 +5943,13 @@ function PX.isSeaName(n)
 end
 
 function PX.isSeaEventAllowed(name)
+    local t = tostring(F.SeaTarget or "All")
+    if t == "" or t == "All" then return true end
     local low = string.lower(tostring(name or ""))
-    if low:find("sea beast", 1, true) or low:find("seabeast", 1, true) then return F.SeaHuntSB end
-    if low:find("terrorshark", 1, true) then return F.SeaHuntTS end
-    if low:find("piranha", 1, true) or low:find("shark", 1, true) then return F.SeaHuntMobs end
-    if low:find("ship", 1, true) or low:find("brigade", 1, true) then return F.SeaHuntShip end
+    if t == "Sea Beast" then return low:find("sea beast", 1, true) ~= nil or low:find("seabeast", 1, true) ~= nil end
+    if t == "Terrorshark" then return low:find("terrorshark", 1, true) ~= nil end
+    if t == "Shark & Piranha" then return low:find("piranha", 1, true) ~= nil or low:find("shark", 1, true) ~= nil end
+    if t == "Ghost / Pirate Ship" then return low:find("ship", 1, true) ~= nil or low:find("brigade", 1, true) ~= nil end
     return true
 end
 
@@ -5763,12 +6201,16 @@ function PX.loadConfig()
     for k, v in pairs(t) do
         if F[k] ~= nil and not PX.CFG_SKIP[k] and type(v) == type(F[k]) then F[k] = v end
     end
-    F.FlySpeed = math.clamp(F.FlySpeed or 330, 120, 380)
+    F.FlySpeed = math.clamp(F.FlySpeed or 325, 120, 360)
     F.FlyHeight = math.clamp(F.FlyHeight or 120, 40, 350)
+    -- [PX-PATCH v6.6] Always auto-enable water support, portal routing & submarine on startup
+    F.WalkOnWater = true
+    F.UsePortal = true
+    F.UseSub = true
     F.Height = math.clamp(tonumber(F.Height) or 22, 10, 80)
     if F.Height < 22 then F.Height = 22 end
     F.ChestDelay = math.clamp(F.ChestDelay or 8, 0, 40)
-    F.WindowTrans = math.clamp(tonumber(F.WindowTrans) or 10, 0, 50)
+    F.WindowTrans = math.clamp(tonumber(F.WindowTrans) or 2, 0, 50)
     PX.applyTheme(F.Theme)
     PX.applyWindowTrans(F.WindowTrans)
     PX.setFullbright(F.Fullbright)
@@ -6218,7 +6660,7 @@ function PX.renderQuickTP(host)
     end
 end
 
--- 1. Overview
+-- 1. Overview (QUICK ACTIONS removed per v6.6; Walk on Water lives in Settings only)
 function PX.buildTabOverview()
     local pg = PX.newTab("Overview", "Overview", 1)
     PX.section(pg, "CHECKING FARM", 1)
@@ -6229,18 +6671,8 @@ function PX.buildTabOverview()
     PX.homeSea = PX.infoRow(pg, "Sea ... | Race: ...", 7)
     PX.homeAct = PX.infoRow(pg, "Dang lam: San sang", 8)
 
-    PX.section(pg, "QUICK ACTIONS", 10)
-    PX.toggle(pg, "Auto Farm", "Farm", function(v)
-        if not v then PX.cancelSubTrip(); PX.clearHold(); PX.stopMove(); PX.safeSkyActive = false end
-    end, 11)
-    PX.toggle(pg, "Tu dong dung tren nuoc (Walk on Water)", "WalkOnWater", function(v)
-        if not v then PX.cleanupWalkOnWater() end
-    end, 12, "Tu tao mat do tren bien, khong chim / khong mat mau")
-    PX.toggle(pg, "Auto Raid (co chip la vao)", "RaidAuto", nil, 13)
-    PX.toggle(pg, "Auto nhat Ruong", "Chest", nil, 14)
-    PX.toggle(pg, "Auto nhat Trai", "Fruit", nil, 15)
-    PX.toggle(pg, "Auto san Sea Event", "SeaKill", nil, 16)
-    PX.button(pg, "TAT KHAN CAP (PANIC)", PX.panic, 20, THEME.Danger, "Tat ngay toan bo chuc nang & dung bay")
+    PX.section(pg, "EMERGENCY", 15)
+    PX.button(pg, "TAT KHAN CAP (PANIC)", PX.panic, 16, THEME.Danger, "Tat ngay toan bo chuc nang & dung bay")
 end
 
 -- 2. Server
@@ -6367,6 +6799,15 @@ function PX.buildTabFarm()
         local r = PX.hrp()
         if r then PX.questNPCPos = r.Position; PX.toast("Da luu NPC Quest!", "ok") end
     end, 17)
+
+    -- [PX-PATCH v6.6] Tiki Outpost Boss (Tyrant of the Skies)
+    PX.section(pg, "TIKI BOSS (TYRANT OF THE SKIES)", 20)
+    PX.tyrantStatusLbl = PX.infoRow(pg, "Tyrant of the Skies: Khong co", 21)
+    PX.tyrantEyesLbl = PX.infoRow(pg, "Eyes Tyrant Status: 0/4", 22)
+    PX.toggle(pg, "Farm Tyrant + Tiki Mobs", "AutoTikiBoss", function(v)
+        if not v then PX.clearHold(); PX.stopMove() end
+    end, 23, "Tu farm quai Tiki len 4 mat & danh Tyrant of the Skies")
+    PX.toggle(pg, "Break Pots & Summon Boss", "AutoBreakTikiPots", nil, 24, "Du 4 mat tu pha binh trieu hoi Tyrant")
 
     PX.section(pg, "SELECT MOB", 25)
     PX.mobDrop = PX.dropdown(pg, "Chon Quai", "SelectedMob", PX.listMobNames, 26, function(v)
@@ -6620,54 +7061,53 @@ function PX.buildTabFruitsRaid()
     PX.button(pg, "Roi khoi Raid", function() PX.raidLeave(); PX.toast("Left Raid") end, 30)
 end
 
--- 10. Teleport Island
+-- 10. Teleport Island (streamlined v6.6: portals & submarine run automatically via PX.routeTo)
 function PX.buildTabTeleport()
     local pg = PX.newTab("Teleport", "Teleport Island", 11)
     PX.section(pg, "TRAVEL - ISLAND", 1)
     local isls = PX.islandNamesForSea()
     if F.SelectedIsland == "" and isls[1] then F.SelectedIsland = isls[1] end
-    PX.dropdown(pg, "Select Travelling", "SelectedIsland", PX.islandNamesForSea, 2)
-    PX.button(pg, "Bay toi Dao da chon", function() PX.flyToIsland(F.SelectedIsland) end, 3, nil, "Tu chon cong dich chuyen + bay muot")
-    PX.toggle(pg, "Tu dong qua cong khi di xa (3 cong Sea 3)", "UsePortal", nil, 4, "Mansion / Castle / Hydra (requestEntrance)")
-    PX.toggle(pg, "Dung tau ngam Dao Ca Tiki", "UseSub", nil, 5, "Submerged: bay toi NPC tau ngam, khong bay xuyen nuoc")
-    PX.dropdown(pg, "Chon Cong dich chuyen", "SelectedGate", PX.gateNames, 6)
-    PX.button(pg, "Dich chuyen toi Cong da chon", function()
-        local n = F.SelectedGate
-        if n == "" then n = PX.gateNames()[1] or "" end
-        PX.gotoGate(n)
-    end, 7)
+    PX.dropdown(pg, "Select Travelling", "SelectedIsland", PX.islandNamesForSea, 2, function()
+        if F.AutoTravel then PX.autoTravelStarted = false end
+    end)
+    PX.toggle(pg, "Auto Travel", "AutoTravel", function(v)
+        PX.autoTravelStarted = false
+        if not v then PX.cancelSubTrip(); PX.stopMove() end
+    end, 3, "Tu dong di chuyen den dao da chon (cong dich chuyen tu dong)")
 
-    PX.section(pg, "QUICK TP & SPECIAL ISLANDS", 15)
-    local host = PX.mk("Frame", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 0),
-        AutomaticSize = Enum.AutomaticSize.Y,
-        BorderSizePixel = 0,
-        LayoutOrder = 16,
-    }, pg)
-    PX.mk("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, host)
-    PX.renderQuickTP(host)
-    PX.button(pg, "Lam moi danh sach diem TP", function() PX.renderQuickTP(host); PX.toast("Da lam moi TP", "ok") end, 17)
-    PX.button(pg, "Di toi Mirage Island", function()
+    PX.section(pg, "SPECIAL ISLANDS", 10)
+    PX.button(pg, "Mirage Island", function()
         local p = PX.findSpecialIsland("mirage")
         if p then PX.travelTo(p + Vector3.new(0, 60, 0), "Mirage") else PX.toast("Khong co Mirage", "err") end
-    end, 18)
-    PX.button(pg, "Di toi Kitsune Island", function()
+    end, 11)
+    PX.button(pg, "Kitsune Island", function()
         local p = PX.findSpecialIsland("kitsune")
         if p then PX.travelTo(p + Vector3.new(0, 60, 0), "Kitsune") else PX.toast("Khong co Kitsune", "err") end
-    end, 19)
-    PX.button(pg, "Di toi Prehistoric Island", function()
+    end, 12)
+    PX.button(pg, "Prehistoric Island", function()
         local p = PX.findSpecialIsland("prehistoric")
         if p then PX.travelTo(p + Vector3.new(0, 60, 0), "Prehistoric") else PX.toast("Khong co Prehistoric", "err") end
-    end, 20)
-    PX.button(pg, "Xuong Submerged (Tau ngam NPC)", function()
+    end, 13)
+    PX.button(pg, "Submerged Island (Tau ngam NPC)", function()
         PX.stopMove(); PX.clearHold()
         PX.Sub.phase, PX.Sub.cool, PX.Sub.tries = "idle", 0, 0
         PX.subSkipT = 0
         PX.beginSubTrip(nil, "Xuong Submerged", true)
         PX.driveSubTrip(30)
         PX.toast("Dang bay toi tau ngam NPC...", "ok")
-    end, 21, nil, "Dao Ca Tiki - bat buoc qua Submarine Worker")
+    end, 14, nil, "Dao Ca Tiki - tu dong qua Submarine Worker")
+
+    PX.section(pg, "QUICK TP", 20)
+    local host = PX.mk("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BorderSizePixel = 0,
+        LayoutOrder = 21,
+    }, pg)
+    PX.mk("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, host)
+    PX.renderQuickTP(host)
+    PX.button(pg, "Refresh Quick TP", function() PX.renderQuickTP(host); PX.toast("Da lam moi TP", "ok") end, 22)
 end
 
 -- 11. Stats
@@ -6687,44 +7127,34 @@ function PX.buildTabStats()
     end
 end
 
--- 12. Sea Event
+-- 12. Sea Event (compact RealKid-style layout v6.6)
 function PX.buildTabSea()
     local pg = PX.newTab("Sea", "Sea Event", 13)
-    PX.section(pg, "MOON & SPECIAL STATUS", 1)
-    PX.seaMoonLbl   = PX.infoRow(pg, "Moon Phase: ...", 2)
-    PX.seaMirageLbl = PX.infoRow(pg, "Mirage Island: ❌", 3)
-    PX.seaKitLbl    = PX.infoRow(pg, "Kitsune Island: ❌", 4)
-    PX.seaPreLbl    = PX.infoRow(pg, "Prehistoric Island: ❌", 5)
-    PX.seaFrozenLbl = PX.infoRow(pg, "Frozen Dimension: ❌", 6)
-
-    PX.section(pg, "SEA EVENT / SETTING SAIL", 10)
+    PX.section(pg, "SEA EVENT / SETTING SAIL", 1)
     PX.button(pg, "Remove Sky Fog", function()
         F.NoFog = true; PX.setNoFog(true); PX.syncAll(); PX.toast("Da xoa suong mu!", "ok")
-    end, 11, nil, "Xoa suong mu, hieu ung troi de tang FPS")
-    PX.dropdown(pg, "Chon Vung Bien", "SeaZone", PX.ZONE_NAMES, 12)
-    PX.toggle(pg, "Auto Sail Boat", "AutoSailSea", function(v) if not v then PX.stopMove() end end, 13, "Tu di ra bien bang thuyen")
-    PX.toggle(pg, "Tu quay ve Thuyen khi danh xong", "SeaReturnBoat", nil, 14)
-    PX.button(pg, "Di toi Thuyen cua minh", function()
+    end, 2, nil, "Xoa suong mu, hieu ung troi de tang FPS")
+    PX.dropdown(pg, "Choose Sea Level", "SeaZone", PX.ZONE_NAMES, 3)
+    PX.numbox(pg, "Boat Speed", "BoatSpeed", 20, 100, 500, 4, function() F.BoatSpeedOn = true end)
+    PX.toggle(pg, "Auto Sail Boat", "AutoSailSea", function(v) if not v then PX.stopMove() end end, 5, "Tu di ra bien bang thuyen")
+    PX.toggle(pg, "Auto Return To Boat", "SeaReturnBoat", nil, 6, "Tu quay ve thuyen khi danh xong")
+    PX.button(pg, "Go To My Boat", function()
         local _, seat = PX.findMyBoat()
         if seat then PX.travelTo(seat.Position + Vector3.new(0, 4, 0), "Thuyen") else PX.toast("Khong thay Thuyen!", "err") end
-    end, 15)
+    end, 7)
+    PX.dropdown(pg, "Choose Sea Event", "SeaTarget", PX.SEA_TARGETS, 8)
+    PX.toggle(pg, "Auto Escape Low HP", "SeaDodge", nil, 9, "Auto ne khi yeu mau")
+    PX.numbox(pg, "Escape HP (%)", "SeaHP", 5, 5, 90, 10)
+    PX.toggle(pg, "Cycle Weapons & Skills", "SeaCycleWeapon", nil, 11)
+    PX.numbox(pg, "Hover Height", "SeaHeight", 4, 24, 90, 12)
+    PX.toggle(pg, "Auto Farm Sea Event", "SeaKill", function(v) if not v then PX.clearHold(); PX.stopMove() end end, 13, "Tu dong farm muc tieu da chon")
 
-    PX.section(pg, "AUTO FARM SEA EVENT", 20)
-    PX.toggle(pg, "Auto Farm Sea Event", "SeaKill", function(v) if not v then PX.clearHold(); PX.stopMove() end end, 21)
-    PX.toggle(pg, "Xoay vong full Vu khi & Skill", "SeaCycleWeapon", nil, 22)
-    PX.toggle(pg, "San Sea Beast", "SeaHuntSB", nil, 23)
-    PX.toggle(pg, "San Terrorshark", "SeaHuntTS", nil, 24)
-    PX.toggle(pg, "San Ca Map & Piranha", "SeaHuntMobs", nil, 25)
-    PX.toggle(pg, "San Thuyen Ma / Hai Tac", "SeaHuntShip", nil, 26)
-    PX.toggle(pg, "Auto ne khi yeu mau", "SeaDodge", nil, 27)
-    PX.numbox(pg, "Nguong mau (%)", "SeaHP", 5, 5, 90, 28)
-    PX.numbox(pg, "Do cao lo lung tren bien", "SeaHeight", 4, 24, 90, 29)
-    PX.numbox(pg, "Ban kinh tim Sea Event", "SeaRange", 100, 300, 6000, 30)
-    PX.button(pg, "Bay toi Sea Event gan nhat", function()
-        local b = PX.findSeaEvent()
-        if b then PX.moveTo(b.Position, F.FlySpeed, nil, F.SeaHeight); PX.toast("Bay toi Sea Event!")
-        else PX.toast("Khong thay Sea Event", "err") end
-    end, 31)
+    PX.section(pg, "SPECIAL STATUS", 20)
+    PX.seaMoonLbl   = PX.infoRow(pg, "Moon Phase: ...", 21)
+    PX.seaMirageLbl = PX.infoRow(pg, "Mirage Island: ❌", 22)
+    PX.seaKitLbl    = PX.infoRow(pg, "Kitsune Island: ❌", 23)
+    PX.seaPreLbl    = PX.infoRow(pg, "Prehistoric Island: ❌", 24)
+    PX.seaFrozenLbl = PX.infoRow(pg, "Frozen Dimension: ❌", 25)
 end
 
 -- 13. Settings
@@ -6733,8 +7163,8 @@ function PX.buildTabSettings()
     PX.section(pg, "MOVEMENT & WATER", 1)
     PX.toggle(pg, "Walk on Water (Tu dong dung tren nuoc)", "WalkOnWater", function(v)
         if not v then PX.cleanupWalkOnWater() end
-    end, 2, "Khong chim / khong mat mau khi dung tren bien")
-    PX.numbox(pg, "Toc do bay (120-380)", "FlySpeed", 15, 120, 380, 3)
+    end, 2, "Tu dong bat san - dung/di tren mat bien khong chim, khong mat mau")
+    PX.numbox(pg, "Toc do bay (120-360)", "FlySpeed", 15, 120, 360, 3)
     PX.numbox(pg, "Do cao bay mac dinh", "FlyHeight", 20, 40, 350, 4)
     PX.toggle(pg, "Bay tu do (WASD)", "Fly", function(v) if not v then PX.stopMove() end end, 5)
     PX.toggle(pg, "Tu cuu khi ket (Anti-Stuck)", "AntiStuck", nil, 6)
@@ -6852,20 +7282,21 @@ PX.showPage("Overview")
 PX.uiVisible = false
 PX.FloatBtn = PX.mk("TextButton", {
     BackgroundColor3 = THEME.Panel,
-    BackgroundTransparency = 0.08,
+    BackgroundTransparency = 0.04,
     Position = UDim2.new(0, 14, 1, -64),
-    Size = UDim2.new(0, 42, 0, 42),
+    Size = UDim2.new(0, 44, 0, 44),
     BorderSizePixel = 0,
     Font = Enum.Font.GothamBlack,
     Text = "PX",
     TextColor3 = THEME.Accent,
-    TextSize = 14,
+    TextSize = 14.5,
     AutoButtonColor = false,
     Visible = false,
 }, sg)
 PX.corner(PX.FloatBtn, 22)
-PX.FloatStroke = PX.mk("UIStroke", { Color = THEME.Accent, Thickness = 1.6, Transparency = 0.1 }, PX.FloatBtn)
+PX.FloatStroke = PX.mk("UIStroke", { Color = THEME.Accent, Thickness = 1.8, Transparency = 0.08 }, PX.FloatBtn)
 PX.bindAccent(function()
+    PX.FloatBtn.BackgroundColor3 = THEME.Panel
     PX.FloatBtn.TextColor3 = THEME.Accent
     PX.FloatStroke.Color = THEME.Accent
 end)
@@ -6955,8 +7386,7 @@ if plr then
 end
 
 if RS then
-    -- [PX-PATCH v6.3o] Chuyen tu BindToRenderStep sang Heartbeat (SAU buoc vat ly) de het giat 100%
-    -- khi ket hop voi TweenService C++ + BodyVelocity(9e9), dong thoi chay WalkOnWater moi frame.
+    -- [PX-PATCH v6.7] Step PBD flight in Heartbeat and lock WaterPad + NoClip pre-physics in Stepped
     safe(function() RS:UnbindFromRenderStep("PulseX_Move") end)
     safe(function()
         RS.Heartbeat:Connect(function(dt)
@@ -6969,6 +7399,7 @@ if RS then
     safe(function()
         RS.Stepped:Connect(function()
             if F.Stop then return end
+            safe(PX.stepWalkOnWater)
             local need = F.NoClip or PX.Move.target ~= nil or PX.Hold.part ~= nil or PX.Hold.staticPos ~= nil or F.Fly or PX.safeSkyActive
             if need then PX.applyNoClip() elseif PX.noclipActive then PX.restoreNoClip() end
         end)
@@ -7299,6 +7730,8 @@ function PX.updateStatusUI(r, lastLvl)
         if F.AutoCombatV2 then active[#active + 1] = "Combat V2" end
         if F.AutoYoruV2 then active[#active + 1] = "Yoru V2" end
         if F.AutoYoruV3 then active[#active + 1] = "Yoru V3" end
+        if F.AutoTikiBoss then active[#active + 1] = "Tiki Boss" end
+        if F.AutoTravel then active[#active + 1] = "Auto Travel" end
         if #active > 0 then
             PX.chkFarmLbl.Text = "● Dang chay: " .. table.concat(active, ", ")
             PX.chkFarmLbl.TextColor3 = THEME.Ok
@@ -7350,6 +7783,22 @@ function PX.updateStatusUI(r, lastLvl)
         local hasFist = PX.Yoru.hasFist() ~= nil
         local stTxt = F.AutoYoruV2 and PX.Yoru.v2.status or (F.AutoYoruV3 and PX.Yoru.v3.status or "Idle")
         PX.yoruStatusLbl.Text = string.format("DB: %s | Fist: %s | %s", hasDB and "✅" or "❌", hasFist and "✅" or "❌", tostring(stTxt))
+    end
+    -- [PX-PATCH v6.6] Tiki Boss live status labels
+    if PX.tyrantStatusLbl then
+        local tb, tbm = PX.TikiBoss.findBoss()
+        if tb and tbm then
+            PX.tyrantStatusLbl.Text = "Tyrant of the Skies: SPAWNED! ✅"
+            PX.tyrantStatusLbl.TextColor3 = THEME.Ok
+        else
+            PX.tyrantStatusLbl.Text = "Tyrant of the Skies: " .. tostring(PX.TikiBoss.state.status or "Khong co")
+            PX.tyrantStatusLbl.TextColor3 = F.AutoTikiBoss and THEME.Text or THEME.Muted
+        end
+    end
+    if PX.tyrantEyesLbl then
+        local ec = PX.TikiBoss.countEyes()
+        PX.tyrantEyesLbl.Text = string.format("Eyes Tyrant Status: %d/4", ec)
+        PX.tyrantEyesLbl.TextColor3 = (ec >= 4) and THEME.Ok or THEME.Muted
     end
     return lvl
 end
@@ -7525,6 +7974,20 @@ task.spawn(function()
                 busy = PX.Quest3000.step(r)
             elseif F.AutoCombatV2 and r then
                 busy = PX.Quest3000.stepCombatV2(r)
+            elseif F.AutoTikiBoss and r then
+                busy = PX.TikiBoss.step(r)
+            elseif F.AutoTravel and r then
+                if not PX.autoTravelStarted then
+                    if not PX.Move.active and not PX.portalBusy then
+                        PX.autoTravelStarted = true
+                        PX.flyToIsland(F.SelectedIsland)
+                    end
+                elseif not PX.Move.active and not PX.portalBusy and (not PX.Sub or PX.Sub.phase == "idle") then
+                    PX.autoTravelStarted = false
+                    F.AutoTravel = false
+                    PX.syncAll()
+                end
+                busy = true
             elseif F.AutoElite and r then
                 local ep, em = PX.nearestMobAny(4000, { "Elite Pirate", "Elite", "Elite Hunter" })
                 if ep then
@@ -7693,9 +8156,9 @@ function PX.playIntro()
         Position = UDim2.new(0, 0, 0, 44),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "Blox Fruits  •  v6.5",
+        Text = "Blox Fruits  •  v6.7",
         TextColor3 = THEME.Accent,
-        TextSize = 10,
+        TextSize = 11,
         ZIndex = 51,
     }, card)
     local barBg = PX.mk("Frame", {
@@ -7726,7 +8189,7 @@ function PX.playIntro()
 end
 
 --====================== START ======================
-PX.setAction("PulseX v6.5")
+PX.setAction("PulseX v6.7")
 task.spawn(function()
     safe(PX.playIntro)
     safe(function() if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end end)
@@ -7737,8 +8200,8 @@ task.spawn(function()
         PX.fit()
         PX.scr.Scale = PX.baseScale
     end
-    PX.toast(F.Lang == "en" and "PulseX Hub v6.5 Ready! (LeftCtrl)" or "PulseX Hub v6.5 San sang! (Ctrl Trai)", "ok")
+    PX.toast(F.Lang == "en" and "PulseX Hub v6.7 Ready! (LeftCtrl)" or "PulseX Hub v6.7 San sang! (Ctrl Trai)", "ok")
 end)
 safe(function()
-    print("[PulseX] v6.5 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX] v6.7 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
