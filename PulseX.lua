@@ -67,6 +67,7 @@ local F = {
     SelectedTeam   = "Marines",      -- [PX-PATCH v6.4] team selector for Settings tab
     -- quest / stat
     Quest          = true,
+    AutoAbandonWrongQuest = true,    -- [PX-PATCH v7.1] abandon stale/lower-bracket quest on level up
     StatAuto       = false,
     StatPriority   = "Melee",
     -- moving
@@ -1335,7 +1336,7 @@ PX.VerLbl = PX.mk("TextLabel", {
     Position = UDim2.new(1, -104, 0, 0),
     Size = UDim2.new(0, 94, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "PulseX v7.0",
+    Text = "PulseX v7.1",
     TextColor3 = THEME.Accent,
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Right,
@@ -2712,12 +2713,16 @@ end
 
 function PX.nameMatch(modelName, want, displayName)
     if not want or want == "" then return true end
-    local b = PX.stripLevelTag(want)
+    -- [PX-PATCH v7.1] Normalize Possessed/Posessed spelling variant
+    local function norm(s)
+        return PX.stripLevelTag(s):gsub("possessed", "posessed")
+    end
+    local b = norm(want)
     if b == "" then return false end
-    local a = PX.stripLevelTag(modelName)
+    local a = norm(modelName)
     if a ~= "" and (a:find(b, 1, true) ~= nil or b:find(a, 1, true) ~= nil) then return true end
     if displayName and displayName ~= "" then
-        local d = PX.stripLevelTag(displayName)
+        local d = norm(displayName)
         if d ~= "" and (d:find(b, 1, true) ~= nil or b:find(d, 1, true) ~= nil) then return true end
     end
     return false
@@ -2844,6 +2849,25 @@ function PX.spawnPointFor(name)
         end
     end
     return best
+end
+
+-- [PX-PATCH v7.1] Safe area/camp fallback when EnemySpawns has not streamed yet
+function PX.areaForMob(want, cq)
+    local mob = (want and want ~= "" and want) or (cq and cq[2]) or ""
+    if mob ~= "" and PX.MOB_CAMP_POS then
+        local direct = PX.MOB_CAMP_POS[mob]
+        if direct then return direct end
+        local lm = PX.stripLevelTag(mob):gsub("possessed", "posessed")
+        for k, v in pairs(PX.MOB_CAMP_POS) do
+            if PX.stripLevelTag(k):gsub("possessed", "posessed") == lm then return v end
+        end
+    end
+    local q = (want and want ~= "" and PX.questForMob(want)) or cq
+    if q and q[3] then
+        if PX.QUEST_AREA and PX.QUEST_AREA[q[3]] then return PX.QUEST_AREA[q[3]] end
+        if PX.QUEST_NPC_POS and PX.QUEST_NPC_POS[q[3]] then return PX.QUEST_NPC_POS[q[3]] end
+    end
+    return PX.questNPCPos
 end
 
 -- [PX-PATCH v6.9] Gom quai sat 1 diem duy nhat ngay duoi nhan vat (khong tan ra vong rong)
@@ -4349,99 +4373,102 @@ function PX.getSea()
 end
 
 --====================== QUEST TABLES (SEA 1 / SEA 2 / SEA 3 / SUBMERGED) ======================
+-- [PX-PATCH v7.1] Every quest entry includes exact Quest Giver NPC name (q[5])
+PX.QUEST_MARINE_S1 = { 1, "Trainee", "MarineQuest", 1, "Marine Leader" }
+
 PX.QUESTS_S1 = {
-    { 1,   "Bandit",             "BanditQuest1",      1 },
-    { 10,  "Monkey",             "JungleQuest",       1 },
-    { 15,  "Gorilla",            "JungleQuest",       2 },
-    { 30,  "Pirate",             "BuggyQuest1",       1 },
-    { 40,  "Brute",              "BuggyQuest1",       2 },
-    { 60,  "Desert Bandit",      "DesertQuest",       1 },
-    { 75,  "Desert Officer",     "DesertQuest",       2 },
-    { 90,  "Snow Bandit",        "SnowQuest",         1 },
-    { 100, "Snowman",            "SnowQuest",         2 },
-    { 120, "Chief Petty Officer","MarineQuest2",      1 },
-    { 150, "Sky Bandit",         "SkyQuest",          1 },
-    { 175, "Dark Master",        "SkyQuest",          2 },
-    { 190, "Prisoner",           "PrisonerQuest",     1 },
-    { 210, "Dangerous Prisoner", "PrisonerQuest",     2 },
-    { 250, "Toga Warrior",       "ColosseumQuest",    1 },
-    { 275, "Gladiator",          "ColosseumQuest",    2 },
-    { 300, "Military Soldier",   "MagmaQuest",        1 },
-    { 325, "Military Spy",       "MagmaQuest",        2 },
-    { 375, "Fishman Warrior",    "FishmanQuest",      1 },
-    { 400, "Fishman Commando",   "FishmanQuest",      2 },
-    { 450, "God's Guard",        "SkyExp1Quest",      1 },
-    { 475, "Shanda",             "SkyExp1Quest",      2 },
-    { 525, "Royal Squad",        "SkyExp2Quest",      1 },
-    { 550, "Royal Soldier",      "SkyExp2Quest",      2 },
-    { 625, "Galley Pirate",      "FountainQuest",     1 },
-    { 650, "Galley Captain",     "FountainQuest",     2 },
+    { 1,   "Bandit",             "BanditQuest1",      1, "Bandit Quest Giver" },
+    { 10,  "Monkey",             "JungleQuest",       1, "Adventurer" },
+    { 15,  "Gorilla",            "JungleQuest",       2, "Adventurer" },
+    { 30,  "Pirate",             "BuggyQuest1",       1, "Pirate Adventurer" },
+    { 40,  "Brute",              "BuggyQuest1",       2, "Pirate Adventurer" },
+    { 60,  "Desert Bandit",      "DesertQuest",       1, "Desert Adventurer" },
+    { 75,  "Desert Officer",     "DesertQuest",       2, "Desert Adventurer" },
+    { 90,  "Snow Bandit",        "SnowQuest",         1, "Villager" },
+    { 100, "Snowman",            "SnowQuest",         2, "Villager" },
+    { 120, "Chief Petty Officer","MarineQuest2",      1, "Marine" },
+    { 150, "Sky Bandit",         "SkyQuest",          1, "Sky Adventurer" },
+    { 175, "Dark Master",        "SkyQuest",          2, "Sky Adventurer" },
+    { 190, "Prisoner",           "PrisonerQuest",     1, "Jail Keeper" },
+    { 210, "Dangerous Prisoner", "PrisonerQuest",     2, "Jail Keeper" },
+    { 250, "Toga Warrior",       "ColosseumQuest",    1, "Colosseum Quest Giver" },
+    { 275, "Gladiator",          "ColosseumQuest",    2, "Colosseum Quest Giver" },
+    { 300, "Military Soldier",   "MagmaQuest",        1, "The Mayor" },
+    { 325, "Military Spy",       "MagmaQuest",        2, "The Mayor" },
+    { 375, "Fishman Warrior",    "FishmanQuest",      1, "King Neptune" },
+    { 400, "Fishman Commando",   "FishmanQuest",      2, "King Neptune" },
+    { 450, "God's Guard",        "SkyExp1Quest",      1, "Mole" },
+    { 475, "Shanda",             "SkyExp1Quest",      2, "Mole" },
+    { 525, "Royal Squad",        "SkyExp2Quest",      1, "Sky Quest Giver 2" },
+    { 550, "Royal Soldier",      "SkyExp2Quest",      2, "Sky Quest Giver 2" },
+    { 625, "Galley Pirate",      "FountainQuest",     1, "Freebooter Quest Giver" },
+    { 650, "Galley Captain",     "FountainQuest",     2, "Freebooter Quest Giver" },
 }
 
 PX.QUESTS_S2 = {
-    { 700,  "Raider",                "Area1Quest",        1 },
-    { 725,  "Mercenary",             "Area1Quest",        2 },
-    { 775,  "Swan Pirate",           "Area2Quest",        1 },
-    { 800,  "Factory Staff",         "Area2Quest",        2 },
-    { 875,  "Marine Lieutenant",     "MarineQuest3",      1 },
-    { 900,  "Marine Captain",        "MarineQuest3",      2 },
-    { 950,  "Zombie",                "ZombieQuest",       1 },
-    { 975,  "Vampire",               "ZombieQuest",       2 },
-    { 1000, "Snow Trooper",          "SnowMountainQuest", 1 },
-    { 1050, "Winter Warrior",        "SnowMountainQuest", 2 },
-    { 1100, "Lab Subordinate",       "IceSideQuest",      1 },
-    { 1125, "Horned Warrior",        "IceSideQuest",      2 },
-    { 1175, "Magma Ninja",           "FireSideQuest",     1 },
-    { 1200, "Lava Pirate",           "FireSideQuest",     2 },
-    { 1250, "Ship Deckhand",         "ShipQuest1",        1 },
-    { 1275, "Ship Engineer",         "ShipQuest1",        2 },
-    { 1300, "Ship Steward",          "ShipQuest2",        1 },
-    { 1325, "Ship Officer",          "ShipQuest2",        2 },
-    { 1350, "Arctic Warrior",        "FrostQuest",        1 },
-    { 1375, "Snow Lurker",           "FrostQuest",        2 },
-    { 1425, "Sea Soldier",           "ForgottenQuest",    1 },
-    { 1450, "Water Fighter",         "ForgottenQuest",    2 },
+    { 700,  "Raider",                "Area1Quest",        1, "Area 1 Quest Giver" },
+    { 725,  "Mercenary",             "Area1Quest",        2, "Area 1 Quest Giver" },
+    { 775,  "Swan Pirate",           "Area2Quest",        1, "Area 2 Quest Giver" },
+    { 800,  "Factory Staff",         "Area2Quest",        2, "Area 2 Quest Giver" },
+    { 875,  "Marine Lieutenant",     "MarineQuest3",      1, "Marine Quest Giver" },
+    { 900,  "Marine Captain",        "MarineQuest3",      2, "Marine Quest Giver" },
+    { 950,  "Zombie",                "ZombieQuest",       1, "Graveyard Quest Giver" },
+    { 975,  "Vampire",               "ZombieQuest",       2, "Graveyard Quest Giver" },
+    { 1000, "Snow Trooper",          "SnowMountainQuest", 1, "Snow Mountain Quest Giver" },
+    { 1050, "Winter Warrior",        "SnowMountainQuest", 2, "Snow Mountain Quest Giver" },
+    { 1100, "Lab Subordinate",       "IceSideQuest",      1, "Ice-Fire Quest Giver 1" },
+    { 1125, "Horned Warrior",        "IceSideQuest",      2, "Ice-Fire Quest Giver 1" },
+    { 1175, "Magma Ninja",           "FireSideQuest",     1, "Ice-Fire Quest Giver 2" },
+    { 1200, "Lava Pirate",           "FireSideQuest",     2, "Ice-Fire Quest Giver 2" },
+    { 1250, "Ship Deckhand",         "ShipQuest1",        1, "Rear Crew Quest Giver" },
+    { 1275, "Ship Engineer",         "ShipQuest1",        2, "Rear Crew Quest Giver" },
+    { 1300, "Ship Steward",          "ShipQuest2",        1, "Front Crew Quest Giver" },
+    { 1325, "Ship Officer",          "ShipQuest2",        2, "Front Crew Quest Giver" },
+    { 1350, "Arctic Warrior",        "FrostQuest",        1, "Frost Quest Giver" },
+    { 1375, "Snow Lurker",           "FrostQuest",        2, "Frost Quest Giver" },
+    { 1425, "Sea Soldier",           "ForgottenQuest",    1, "Forgotten Quest Giver" },
+    { 1450, "Water Fighter",         "ForgottenQuest",    2, "Forgotten Quest Giver" },
 }
 
 PX.QUESTS_S3 = {
-    { 1500, "Pirate Millionaire",    "PiratePortQuest",     1 },
-    { 1525, "Pistol Billionaire",    "PiratePortQuest",     2 },
-    { 1575, "Dragon Crew Warrior",   "AmazonQuest",         1 },
-    { 1600, "Dragon Crew Archer",    "AmazonQuest",         2 },
-    { 1625, "Female Islander",       "AmazonQuest2",        1 },
-    { 1650, "Giant Islander",        "AmazonQuest2",        2 },
-    { 1700, "Marine Commodore",      "MarineTreeIsland",    1 },
-    { 1725, "Marine Rear Admiral",   "MarineTreeIsland",    2 },
-    { 1775, "Fishman Raider",        "DeepForestIsland3",   1 },
-    { 1800, "Fishman Captain",       "DeepForestIsland3",   2 },
-    { 1825, "Forest Pirate",         "DeepForestIsland",    1 },
-    { 1850, "Mythological Pirate",   "DeepForestIsland",    2 },
-    { 1900, "Jungle Pirate",         "DeepForestIsland2",   1 },
-    { 1925, "Musketeer Pirate",      "DeepForestIsland2",   2 },
-    { 1975, "Reborn Skeleton",       "HauntedQuest1",       1 },
-    { 2000, "Living Zombie",         "HauntedQuest1",       2 },
-    { 2025, "Demonic Soul",          "HauntedQuest2",       1 },
-    { 2050, "Posessed Mummy",        "HauntedQuest2",       2 },
-    { 2075, "Peanut Scout",          "NutsIslandQuest",     1 },
-    { 2100, "Peanut President",      "NutsIslandQuest",     2 },
-    { 2125, "Ice Cream Chef",        "IceCreamIslandQuest", 1 },
-    { 2150, "Ice Cream Commander",   "IceCreamIslandQuest", 2 },
-    { 2200, "Cookie Crafter",        "CakeQuest1",          1 },
-    { 2225, "Cake Guard",            "CakeQuest1",          2 },
-    { 2250, "Baking Staff",          "CakeQuest2",          1 },
-    { 2275, "Head Baker",            "CakeQuest2",          2 },
-    { 2300, "Cocoa Warrior",         "ChocQuest1",          1 },
-    { 2325, "Chocolate Bar Battler", "ChocQuest1",          2 },
-    { 2350, "Sweet Thief",           "ChocQuest2",          1 },
-    { 2375, "Candy Rebel",           "ChocQuest2",          2 },
-    { 2400, "Candy Pirate",          "CandyQuest1",         1 },
-    { 2425, "Snow Demon",            "CandyQuest1",         2 },
-    { 2450, "Isle Outlaw",           "TikiQuest1",          1 },
-    { 2475, "Island Boy",            "TikiQuest1",          2 },
-    { 2500, "Sun-kissed Warrior",    "TikiQuest2",          1 },
-    { 2525, "Isle Champion",         "TikiQuest2",          2 },
-    { 2550, "Serpent Hunter",        "TikiQuest3",          1 },
-    { 2575, "Skull Slayer",          "TikiQuest3",          2 },
+    { 1500, "Pirate Millionaire",    "PiratePortQuest",     1, "Pirate Port Quest Giver" },
+    { 1525, "Pistol Billionaire",    "PiratePortQuest",     2, "Pirate Port Quest Giver" },
+    { 1575, "Dragon Crew Warrior",   "AmazonQuest",         1, "Dragon Crew Quest Giver" },
+    { 1600, "Dragon Crew Archer",    "AmazonQuest",         2, "Dragon Crew Quest Giver" },
+    { 1625, "Female Islander",       "AmazonQuest2",        1, "Hydra Town Quest Giver" },
+    { 1650, "Giant Islander",        "AmazonQuest2",        2, "Hydra Town Quest Giver" },
+    { 1700, "Marine Commodore",      "MarineTreeIsland",    1, "Marine Tree Quest Giver" },
+    { 1725, "Marine Rear Admiral",   "MarineTreeIsland",    2, "Marine Tree Quest Giver" },
+    { 1775, "Fishman Raider",        "DeepForestIsland3",   1, "Turtle Adventure Quest Giver" },
+    { 1800, "Fishman Captain",       "DeepForestIsland3",   2, "Turtle Adventure Quest Giver" },
+    { 1825, "Forest Pirate",         "DeepForestIsland",    1, "Deep Forest Quest Giver" },
+    { 1850, "Mythological Pirate",   "DeepForestIsland",    2, "Deep Forest Quest Giver" },
+    { 1900, "Jungle Pirate",         "DeepForestIsland2",   1, "Deep Forest Area 2 Quest Giver" },
+    { 1925, "Musketeer Pirate",      "DeepForestIsland2",   2, "Deep Forest Area 2 Quest Giver" },
+    { 1975, "Reborn Skeleton",       "HauntedQuest1",       1, "Haunted Castle Quest Giver 1" },
+    { 2000, "Living Zombie",         "HauntedQuest1",       2, "Haunted Castle Quest Giver 1" },
+    { 2025, "Demonic Soul",          "HauntedQuest2",       1, "Haunted Castle Quest Giver 2" },
+    { 2050, "Posessed Mummy",        "HauntedQuest2",       2, "Haunted Castle Quest Giver 2" },
+    { 2075, "Peanut Scout",          "NutsIslandQuest",     1, "Peanut Quest Giver" },
+    { 2100, "Peanut President",      "NutsIslandQuest",     2, "Peanut Quest Giver" },
+    { 2125, "Ice Cream Chef",        "IceCreamIslandQuest", 1, "Ice Cream Quest Giver" },
+    { 2150, "Ice Cream Commander",   "IceCreamIslandQuest", 2, "Ice Cream Quest Giver" },
+    { 2200, "Cookie Crafter",        "CakeQuest1",          1, "Cake Quest Giver 1" },
+    { 2225, "Cake Guard",            "CakeQuest1",          2, "Cake Quest Giver 1" },
+    { 2250, "Baking Staff",          "CakeQuest2",          1, "Cake Quest Giver 2" },
+    { 2275, "Head Baker",            "CakeQuest2",          2, "Cake Quest Giver 2" },
+    { 2300, "Cocoa Warrior",         "ChocQuest1",          1, "Chocolate Quest Giver 1" },
+    { 2325, "Chocolate Bar Battler", "ChocQuest1",          2, "Chocolate Quest Giver 1" },
+    { 2350, "Sweet Thief",           "ChocQuest2",          1, "Chocolate Quest Giver 2" },
+    { 2375, "Candy Rebel",           "ChocQuest2",          2, "Chocolate Quest Giver 2" },
+    { 2400, "Candy Pirate",          "CandyQuest1",         1, "Candy Quest Giver" },
+    { 2425, "Snow Demon",            "CandyQuest1",         2, "Candy Quest Giver" },
+    { 2450, "Isle Outlaw",           "TikiQuest1",          1, "Tiki Quest Giver 1" },
+    { 2475, "Island Boy",            "TikiQuest1",          2, "Tiki Quest Giver 1" },
+    { 2500, "Sun-kissed Warrior",    "TikiQuest2",          1, "Tiki Quest Giver 2" },
+    { 2525, "Isle Champion",         "TikiQuest2",          2, "Tiki Quest Giver 2" },
+    { 2550, "Serpent Hunter",        "TikiQuest3",          1, "Tiki Quest Giver 3" },
+    { 2575, "Skull Slayer",          "TikiQuest3",          2, "Tiki Quest Giver 3" },
     { 2600, "Reef Bandit",           "SubmergedQuest1",     1, "Submerged Quest Giver 1" },
     { 2625, "Coral Pirate",          "SubmergedQuest1",     2, "Submerged Quest Giver 1" },
     { 2650, "Sea Chanter",           "SubmergedQuest2",     1, "Submerged Quest Giver 2" },
@@ -4453,60 +4480,211 @@ PX.QUESTS_S3 = {
 PX.BONE_MOBS = { "Reborn Skeleton", "Living Zombie", "Demonic Soul", "Posessed Mummy" }
 PX.CAKE_MOBS = { "Cookie Crafter", "Cake Guard", "Baking Staff", "Head Baker" }
 
--- Vi tri du phong theo Quest (dung khi EnemySpawns chua stream / khong tim thay)
+-- [PX-PATCH v7.1] Exact Quest Giver NPC coordinates per quest key (Sea 1 / Sea 2 / Sea 3)
+PX.QUEST_NPC_POS = {
+    -- Sea 1
+    BanditQuest1   = Vector3.new(1059.4, 16.4, 1550.4),
+    MarineQuest    = Vector3.new(-2708.2, 24.5, 2104.2),
+    JungleQuest    = Vector3.new(-1598.1, 36.8, 153.4),
+    BuggyQuest1    = Vector3.new(-1141.1, 4.8, 3831.5),
+    DesertQuest    = Vector3.new(894.5, 6.4, 4392.4),
+    SnowQuest      = Vector3.new(1389.7, 87.3, -1298.9),
+    MarineQuest2   = Vector3.new(-5039.6, 28.6, 4324.7),
+    SkyQuest       = Vector3.new(-4839.5, 717.7, -2619.4),
+    PrisonerQuest  = Vector3.new(5308.9, 1.7, 475.1),
+    ColosseumQuest = Vector3.new(-1580.0, 7.4, -2986.5),
+    MagmaQuest     = Vector3.new(-5313.4, 12.3, 8515.3),
+    FishmanQuest   = Vector3.new(61122.7, 18.5, 1569.4),
+    SkyExp1Quest   = Vector3.new(-4721.9, 845.3, -1953.8),
+    SkyExp2Quest   = Vector3.new(-7859.1, 5545.5, -381.5),
+    FountainQuest  = Vector3.new(5259.8, 38.5, 4050.0),
+    -- Sea 2
+    Area1Quest        = Vector3.new(-429.5, 73.0, 1836.2),
+    Area2Quest        = Vector3.new(638.4, 73.1, 918.2),
+    MarineQuest3      = Vector3.new(-2440.8, 73.0, -3216.5),
+    ZombieQuest       = Vector3.new(-5497.1, 48.5, -795.2),
+    SnowMountainQuest = Vector3.new(609.9, 401.5, -5372.3),
+    IceSideQuest      = Vector3.new(-6064.1, 16.0, -4902.8),
+    FireSideQuest     = Vector3.new(-5428.0, 16.0, -5299.4),
+    ShipQuest1        = Vector3.new(1037.8, 125.1, 32911.6),
+    ShipQuest2        = Vector3.new(968.8, 125.1, 33244.1),
+    FrostQuest        = Vector3.new(5667.7, 28.5, -6486.1),
+    ForgottenQuest    = Vector3.new(-3054.4, 238.9, -10142.8),
+    -- Sea 3
+    PiratePortQuest     = Vector3.new(-290.1, 43.8, 5581.6),
+    AmazonQuest         = Vector3.new(5832.8, 51.6, -1101.5),
+    AmazonQuest2        = Vector3.new(5448.9, 601.5, 751.1),
+    MarineTreeIsland    = Vector3.new(2179.9, 28.7, -6740.1),
+    DeepForestIsland3   = Vector3.new(-10581.7, 332.3, -8761.2),
+    DeepForestIsland    = Vector3.new(-13234.0, 332.5, -7626.5),
+    DeepForestIsland2   = Vector3.new(-12680.4, 389.9, -9902.0),
+    HauntedQuest1       = Vector3.new(-9479.2, 142.1, 5566.1),
+    HauntedQuest2       = Vector3.new(-9516.9, 172.1, 6078.5),
+    NutsIslandQuest     = Vector3.new(-2104.4, 38.1, -10194.2),
+    IceCreamIslandQuest = Vector3.new(-820.6, 65.8, -10965.8),
+    CakeQuest1          = Vector3.new(-2021.3, 37.8, -12028.7),
+    CakeQuest2          = Vector3.new(-1927.9, 37.8, -12842.5),
+    ChocQuest1          = Vector3.new(233.2, 29.9, -12201.2),
+    ChocQuest2          = Vector3.new(150.3, 30.7, -12774.5),
+    CandyQuest1         = Vector3.new(-1150.0, 20.4, -14446.3),
+    TikiQuest1          = Vector3.new(-16547.7, 61.1, -173.4),
+    TikiQuest2          = Vector3.new(-16539.1, 55.7, 1051.6),
+    TikiQuest3          = Vector3.new(-16665.2, 105.4, 1579.7),
+    -- SubmergedQuest1/2/3 omitted intentionally so resolveQuestNPCPos uses live NPC or underwater spawn
+}
+
+-- [PX-PATCH v7.1] Exact mob-cluster camp coordinates for fast landing before EnemySpawns streams
+PX.MOB_CAMP_POS = {
+    -- Sea 1
+    ["Bandit"]              = Vector3.new(1145, 17, 1634),
+    ["Trainee"]             = Vector3.new(-2709, 25, 2104),
+    ["Monkey"]              = Vector3.new(-1619, 21, 142),
+    ["Gorilla"]             = Vector3.new(-1239, 7, -488),
+    ["Pirate"]              = Vector3.new(-1115, 14, 3938),
+    ["Brute"]               = Vector3.new(-1145, 15, 4350),
+    ["Desert Bandit"]       = Vector3.new(932, 7, 4484),
+    ["Desert Officer"]      = Vector3.new(1572, 11, 4373),
+    ["Snow Bandit"]         = Vector3.new(1289, 106, -1442),
+    ["Snowman"]             = Vector3.new(1289, 106, -1442),
+    ["Chief Petty Officer"] = Vector3.new(-4855, 23, 4308),
+    ["Sky Bandit"]          = Vector3.new(-4981, 278, -2830),
+    ["Dark Master"]         = Vector3.new(-5250, 388, -2272),
+    ["Prisoner"]            = Vector3.new(5411, 96, 690),
+    ["Dangerous Prisoner"]  = Vector3.new(5411, 96, 690),
+    ["Toga Warrior"]        = Vector3.new(-1770, 8, -2745),
+    ["Gladiator"]           = Vector3.new(-1274, 58, -3245),
+    ["Military Soldier"]    = Vector3.new(-5363, 41, 8548),
+    ["Military Spy"]        = Vector3.new(-5787, 120, 8762),
+    ["Fishman Warrior"]     = Vector3.new(60859, 19, 1501),
+    ["Fishman Commando"]    = Vector3.new(61891, 19, 1470),
+    ["God's Guard"]         = Vector3.new(-4698, 845, -1912),
+    ["Shanda"]              = Vector3.new(-7685, 5567, -502),
+    ["Royal Squad"]         = Vector3.new(-7654, 5637, -1407),
+    ["Royal Soldier"]       = Vector3.new(-7828, 5607, -1744),
+    ["Galley Pirate"]       = Vector3.new(5589, 45, 3996),
+    ["Galley Captain"]      = Vector3.new(5677, 92, 4966),
+    -- Sea 2
+    ["Raider"]              = Vector3.new(-746, 39, 2390),
+    ["Mercenary"]           = Vector3.new(-972, 73, 1419),
+    ["Swan Pirate"]         = Vector3.new(1057, 138, 1242),
+    ["Factory Staff"]       = Vector3.new(295, 73, -55),
+    ["Marine Lieutenant"]   = Vector3.new(-2806, 73, -3038),
+    ["Marine Captain"]      = Vector3.new(-1868, 73, -3321),
+    ["Zombie"]              = Vector3.new(-5634, 126, -697),
+    ["Vampire"]             = Vector3.new(-6033, 7, -1317),
+    ["Snow Trooper"]        = Vector3.new(535, 402, -5329),
+    ["Winter Warrior"]      = Vector3.new(1223, 454, -5170),
+    ["Lab Subordinate"]     = Vector3.new(-5769, 41, -4468),
+    ["Horned Warrior"]      = Vector3.new(-6400, 25, -5818),
+    ["Magma Ninja"]         = Vector3.new(-5461, 51, -5885),
+    ["Lava Pirate"]         = Vector3.new(-5169, 34, -4669),
+    ["Ship Deckhand"]       = Vector3.new(1185, 126, 32979),
+    ["Ship Engineer"]       = Vector3.new(916, 44, 32970),
+    ["Ship Steward"]        = Vector3.new(919, 129, 33436),
+    ["Ship Officer"]        = Vector3.new(916, 181, 33335),
+    ["Arctic Warrior"]      = Vector3.new(5995, 57, -6183),
+    ["Snow Lurker"]         = Vector3.new(5518, 61, -6828),
+    ["Sea Soldier"]         = Vector3.new(-3028, 65, -9775),
+    ["Water Fighter"]       = Vector3.new(-3262, 299, -10552),
+    -- Sea 3
+    ["Pirate Millionaire"]    = Vector3.new(-245, 47, 5584),
+    ["Pistol Billionaire"]    = Vector3.new(-187, 86, 6013),
+    ["Dragon Crew Warrior"]   = Vector3.new(6341, 56, -1249),
+    ["Dragon Crew Archer"]    = Vector3.new(6625, 378, 244),
+    ["Female Islander"]       = Vector3.new(4685, 735, 815),
+    ["Giant Islander"]        = Vector3.new(4530, 656, -131),
+    ["Marine Commodore"]      = Vector3.new(2401, 123, -7589),
+    ["Marine Rear Admiral"]   = Vector3.new(3588, 229, -7085),
+    ["Fishman Raider"]        = Vector3.new(-10407, 332, -8368),
+    ["Fishman Captain"]       = Vector3.new(-10994, 352, -9002),
+    ["Forest Pirate"]         = Vector3.new(-13479, 332, -7625),
+    ["Mythological Pirate"]   = Vector3.new(-13545, 470, -6917),
+    ["Jungle Pirate"]         = Vector3.new(-12256, 332, -10485),
+    ["Musketeer Pirate"]      = Vector3.new(-13282, 496, -9565),
+    ["Reborn Skeleton"]       = Vector3.new(-8763, 166, 6159),
+    ["Living Zombie"]         = Vector3.new(-10144, 139, 5838),
+    ["Demonic Soul"]          = Vector3.new(-9505, 172, 6158),
+    ["Posessed Mummy"]        = Vector3.new(-9582, 6, 6205),
+    ["Peanut Scout"]          = Vector3.new(-2143, 48, -10029),
+    ["Peanut President"]      = Vector3.new(-1859, 38, -10422),
+    ["Ice Cream Chef"]        = Vector3.new(-872, 66, -10919),
+    ["Ice Cream Commander"]   = Vector3.new(-558, 112, -11290),
+    ["Cookie Crafter"]        = Vector3.new(-2374, 38, -12125),
+    ["Cake Guard"]            = Vector3.new(-1598, 44, -12244),
+    ["Baking Staff"]          = Vector3.new(-1887, 78, -12998),
+    ["Head Baker"]            = Vector3.new(-2216, 83, -12869),
+    ["Cocoa Warrior"]         = Vector3.new(23, 81, -12295),
+    ["Chocolate Bar Battler"] = Vector3.new(647, 42, -12401),
+    ["Sweet Thief"]           = Vector3.new(116, 36, -12478),
+    ["Candy Rebel"]           = Vector3.new(47, 61, -12889),
+    ["Candy Pirate"]          = Vector3.new(-1310, 26, -14562),
+    ["Snow Demon"]            = Vector3.new(-880, 71, -14538),
+    ["Isle Outlaw"]           = Vector3.new(-16442, 116, -264),
+    ["Island Boy"]            = Vector3.new(-16901, 84, -192),
+    ["Sun-kissed Warrior"]    = Vector3.new(-16347, 64, 984),
+    ["Isle Champion"]         = Vector3.new(-16641, 235, 1031),
+    ["Serpent Hunter"]        = Vector3.new(-16521, 106, 1488),
+    ["Skull Slayer"]          = Vector3.new(-16855, 122, 1478),
+}
+
+-- [PX-PATCH v7.1] Corrected fallback area coordinates per Quest (synced with exact NPC positions)
 PX.QUEST_AREA = {
     -- Sea 1
-    BanditQuest1 = Vector3.new(1070, 26, 1450),
-    JungleQuest = Vector3.new(-1612, 50, 150),
-    BuggyQuest1 = Vector3.new(-1181, 20, 3803),
-    DesertQuest = Vector3.new(944, 36, 4373),
-    SnowQuest = Vector3.new(1347, 120, -1319),
-    MarineQuest2 = Vector3.new(-4914, 66, 4281),
-    SkyQuest = Vector3.new(-4607, 884, -1667),
-    PrisonerQuest = Vector3.new(4875, 26, 734),
-    ColosseumQuest = Vector3.new(-1427, 22, -2792),
-    MagmaQuest = Vector3.new(-5247, 32, 8504),
-    FishmanQuest = Vector3.new(61163, 32, 1819),
-    SkyExp1Quest = Vector3.new(-7894, 5556, -380),
-    SkyExp2Quest = Vector3.new(-7894, 5556, -380),
-    FountainQuest = Vector3.new(5127, 74, 4105),
+    BanditQuest1   = Vector3.new(1059, 16, 1550),
+    MarineQuest    = Vector3.new(-2708, 25, 2104),
+    JungleQuest    = Vector3.new(-1598, 37, 153),
+    BuggyQuest1    = Vector3.new(-1141, 5, 3832),
+    DesertQuest    = Vector3.new(895, 6, 4392),
+    SnowQuest      = Vector3.new(1390, 87, -1299),
+    MarineQuest2   = Vector3.new(-5040, 29, 4325),
+    SkyQuest       = Vector3.new(-4840, 718, -2619),
+    PrisonerQuest  = Vector3.new(5309, 2, 475),
+    ColosseumQuest = Vector3.new(-1580, 7, -2987),
+    MagmaQuest     = Vector3.new(-5313, 12, 8515),
+    FishmanQuest   = Vector3.new(61123, 19, 1569),
+    SkyExp1Quest   = Vector3.new(-4722, 845, -1954),
+    SkyExp2Quest   = Vector3.new(-7859, 5546, -382),
+    FountainQuest  = Vector3.new(5260, 39, 4050),
     -- Sea 2
-    Area1Quest = Vector3.new(-387, 90, 297),
-    Area2Quest = Vector3.new(-390, 346, 673),
-    MarineQuest3 = Vector3.new(-2448, 90, -3210),
-    ZombieQuest = Vector3.new(-5411, 64, -721),
-    SnowMountainQuest = Vector3.new(753, 422, -5274),
-    IceSideQuest = Vector3.new(5560, 44, -6225),
-    FireSideQuest = Vector3.new(-5430, 32, -5246),
-    ShipQuest1 = Vector3.new(923, 142, 32852),
-    ShipQuest2 = Vector3.new(923, 142, 32852),
-    FrostQuest = Vector3.new(5560, 44, -6225),
-    ForgottenQuest = Vector3.new(-3050, 256, -10145),
+    Area1Quest        = Vector3.new(-430, 73, 1836),
+    Area2Quest        = Vector3.new(638, 73, 918),
+    MarineQuest3      = Vector3.new(-2441, 73, -3217),
+    ZombieQuest       = Vector3.new(-5497, 49, -795),
+    SnowMountainQuest = Vector3.new(610, 402, -5372),
+    IceSideQuest      = Vector3.new(-6064, 16, -4903),
+    FireSideQuest     = Vector3.new(-5428, 16, -5299),
+    ShipQuest1        = Vector3.new(1038, 125, 32912),
+    ShipQuest2        = Vector3.new(969, 125, 33244),
+    FrostQuest        = Vector3.new(5668, 29, -6486),
+    ForgottenQuest    = Vector3.new(-3054, 239, -10143),
     -- Sea 3
-    PiratePortQuest = Vector3.new(-610, 82, 6436),
-    AmazonQuest = Vector3.new(5298, 622, 344),
-    AmazonQuest2 = Vector3.new(5298, 622, 344),
-    MarineTreeIsland = Vector3.new(-12164, 356, -8454),
-    DeepForestIsland = Vector3.new(-12164, 356, -8454),
-    DeepForestIsland2 = Vector3.new(-12164, 356, -8454),
-    DeepForestIsland3 = Vector3.new(-12164, 356, -8454),
-    HauntedQuest1 = Vector3.new(-9530, 162, 5763),
-    HauntedQuest2 = Vector3.new(-9530, 162, 5763),
-    NutsIslandQuest = Vector3.new(-2128, 72, -10312),
-    IceCreamIslandQuest = Vector3.new(112, 82, -12794),
-    CakeQuest1 = Vector3.new(-2037, 82, -12550),
-    CakeQuest2 = Vector3.new(-2037, 82, -12550),
-    ChocQuest1 = Vector3.new(112, 82, -12794),
-    ChocQuest2 = Vector3.new(112, 82, -12794),
-    CandyQuest1 = Vector3.new(-1141, 82, -14480),
-    TikiQuest1 = Vector3.new(-16641, 232, 435),
-    TikiQuest2 = Vector3.new(-16641, 232, 435),
-    TikiQuest3 = Vector3.new(-16641, 232, 435),
+    PiratePortQuest     = Vector3.new(-290, 44, 5582),
+    AmazonQuest         = Vector3.new(5833, 52, -1102),
+    AmazonQuest2        = Vector3.new(5449, 602, 751),
+    MarineTreeIsland    = Vector3.new(2180, 29, -6740),
+    DeepForestIsland    = Vector3.new(-13234, 333, -7627),
+    DeepForestIsland2   = Vector3.new(-12680, 390, -9902),
+    DeepForestIsland3   = Vector3.new(-10582, 332, -8761),
+    HauntedQuest1       = Vector3.new(-9479, 142, 5566),
+    HauntedQuest2       = Vector3.new(-9517, 172, 6079),
+    NutsIslandQuest     = Vector3.new(-2104, 38, -10194),
+    IceCreamIslandQuest = Vector3.new(-821, 66, -10966),
+    CakeQuest1          = Vector3.new(-2021, 38, -12029),
+    CakeQuest2          = Vector3.new(-1928, 38, -12843),
+    ChocQuest1          = Vector3.new(233, 30, -12201),
+    ChocQuest2          = Vector3.new(150, 31, -12775),
+    CandyQuest1         = Vector3.new(-1150, 20, -14446),
+    TikiQuest1          = Vector3.new(-16548, 61, -173),
+    TikiQuest2          = Vector3.new(-16539, 56, 1052),
+    TikiQuest3          = Vector3.new(-16665, 105, 1580),
     -- (v6.3n) Submerged: KHONG co toa do mat nuoc. NPC va bai quai deu duoi nuoc nen
     -- resolveQuestNPCPos se tra ve spawn point cua quai (de lot xuong dao), khong phai dock tau ngam.
 }
 PX.subTryAt, PX.subSkipT, PX.subTries = 0, 0, 0
-PX.questFailName, PX.questFailT = nil, 0
+PX.questFailName, PX.questFailT, PX.questFailCnt = nil, 0, 0
+PX.npcPosCache, PX.npcPosCacheSea = {}, nil
+PX.campCache, PX.campCacheSea = {}, nil
+PX.abandonTick, PX.remoteQuestTryT, PX.questDoneSince, PX.lastFarmWant = 0, 0, nil, nil
 
 function PX.questTableForSea()
     local s = PX.getSea()
@@ -4545,13 +4723,34 @@ function PX.currentQuest()
             return { 0, (mob ~= "" and mob) or F.MobName or "", qn, tonumber(num) }
         end
     end
-    local tbl = PX.questTableForSea()
+    local sea = PX.getSea()
     local lvl = safe(function() return plr.Data.Level.Value end) or 0
+    -- [PX-PATCH v7.1] Sea 1 Marines starter quest (Lv 1-9)
+    if sea == 1 and lvl < 10 then
+        local teamName = safe(function() return plr and plr.Team and plr.Team.Name end)
+        if teamName == "Marines" and PX.QUEST_MARINE_S1 then
+            return PX.QUEST_MARINE_S1
+        end
+    end
+    local tbl = PX.questTableForSea()
     local pick = tbl[1]
     for _, q in ipairs(tbl) do
         if lvl >= q[1] then pick = q end
     end
     return pick
+end
+
+-- [PX-PATCH v7.1] Next quest threshold level for live status display
+function PX.nextQuestLevel()
+    local sea = PX.getSea()
+    local lvl = safe(function() return plr.Data.Level.Value end) or 0
+    local tbl = PX.questTableForSea()
+    for _, q in ipairs(tbl) do
+        if q[1] > lvl then return q[1] end
+    end
+    if sea == 1 and lvl >= 700 then return 700 end
+    if sea == 2 and lvl >= 1500 then return 1500 end
+    return nil
 end
 
 function PX.questMobFromUI()
@@ -4586,15 +4785,39 @@ function PX.hasQuest()
 end
 
 PX.questNPCPos = nil
+-- [PX-PATCH v7.1] Priority NPC resolver: live exact NPC -> cached NPC -> QUEST_NPC_POS -> Submerged spawn -> QUEST_AREA -> GetBestQuestNPC
 function PX.resolveQuestNPCPos(q)
     if not q then return PX.questNPCPos end
+    local sea = PX.getSea()
+    if PX.npcPosCacheSea ~= sea then
+        PX.npcPosCache, PX.npcPosCacheSea = {}, sea
+    end
+    local qKey = q[3] and tostring(q[3]) or nil
     if q[5] then
         local p = PX.findNPCPos({ q[5] })
-        if p then return p end
+        if p then
+            if qKey then PX.npcPosCache[qKey] = p end
+            return p
+        end
     end
-    if q[3] then
-        local p = PX.findNPCPos({ q[3] })
+    if qKey and PX.npcPosCache[qKey] then
+        return PX.npcPosCache[qKey]
+    end
+    if qKey and PX.QUEST_NPC_POS and PX.QUEST_NPC_POS[qKey] then
+        return PX.QUEST_NPC_POS[qKey]
+    end
+    -- (v6.3n) Quest Submerged: NPC duoi nuoc chua stream -> nhay toi spawn point cua quai truoc
+    if qKey and qKey:find("Submerged", 1, true) then
+        local sp = PX.spawnPointFor(q[2])
+        local p = sp and safe(function() return sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position end)
         if p then return p end
+        return nil
+    end
+    local area = qKey and PX.QUEST_AREA[qKey]
+    if area then return area end
+    if qKey then
+        local p = PX.findNPCPos({ qKey })
+        if p then PX.npcPosCache[qKey] = p; return p end
     end
     if RServ then
         local bestRF = safe(function() return RServ:FindFirstChild("GetBestQuestNPC", true) end)
@@ -4615,15 +4838,6 @@ function PX.resolveQuestNPCPos(q)
             if p and p.Magnitude > 10 then return p end
         end
     end
-    -- (v6.3n) Quest Submerged: NPC duoi nuoc chua stream -> nhay toi spawn point cua quai truoc
-    if tostring(q[3] or ""):find("Submerged", 1, true) then
-        local sp = PX.spawnPointFor(q[2])
-        local p = sp and safe(function() return sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position end)
-        if p then return p end
-        return nil
-    end
-    local area = q[3] and PX.QUEST_AREA[q[3]]
-    if area then return area end
     return PX.questNPCPos
 end
 
@@ -4886,9 +5100,11 @@ function PX.gateHop(dest, g, opts)
         else
             local now = os.clock()
             PX.portalFail[g] = now
-            -- All travel portals in the same Sea share unlock state; lock them for 10m so flight never stalls again
-            for _, other in ipairs(PX.gateList()) do
-                if other.travel then PX.portalFail[other] = now end
+            -- [PX-PATCH v7.1] Only Sea 3 travel portals share rip_indra unlock state
+            if sea == 3 then
+                for _, other in ipairs(PX.gateList()) do
+                    if other.travel then PX.portalFail[other] = now end
+                end
             end
         end
         if F.Stop or PX.portalGen ~= myGen then return end
@@ -4905,6 +5121,55 @@ function PX.gateHop(dest, g, opts)
         end
     end)
     return true
+end
+
+-- [PX-PATCH v7.1] Dedicated Sea 1 / Sea 2 zone transition portals (independent of Sea 3 rip_indra lock)
+PX.zonePortalCool = {}
+function PX.zonePortal(pos, label)
+    if not pos or PX.portalBusy then return false end
+    local now = os.clock()
+    if (now - (PX.zonePortalCool[label] or 0)) < 2.5 then return false end
+    PX.zonePortalCool[label] = now
+    PX.portalBusy = true
+    PX.setAction("Chuyen khu: " .. tostring(label))
+    local ok = PX.useGate({ name = label, pos = { pos } })
+    PX.portalBusy = false
+    if ok then
+        PX.clearHold()
+        if PX.Move.target then PX.stopMove() end
+        task.wait(0.12)
+        return true
+    end
+    return false
+end
+
+function PX.ensureQuestZone(r, dest, cq)
+    if not r or not dest then return false end
+    local sea = PX.getSea()
+    local rp = r.Position
+    local qKey = cq and tostring(cq[3] or "") or ""
+    if sea == 1 then
+        if (dest.X > 40000 or qKey == "FishmanQuest") and rp.X < 40000 then
+            return PX.zonePortal(Vector3.new(61163.8, 11.7, 1819.7), "Underwater City")
+        end
+        if rp.X > 40000 and dest.X < 40000 then
+            return PX.zonePortal(Vector3.new(3864.6, 6.7, -1926.2), "Whirlpool (Ra)")
+        end
+        if (dest.Y > 4000 or qKey == "SkyExp2Quest") and rp.Y < 3500 then
+            return PX.zonePortal(Vector3.new(-7894.6, 5547.1, -380.2), "Sky Island (Tren)")
+        end
+        if rp.Y > 4000 and dest.Y < 2000 then
+            return PX.zonePortal(Vector3.new(-4607.8, 872.5, -1667.5), "Sky Island (Duoi)")
+        end
+    elseif sea == 2 then
+        if (dest.Z > 20000 or qKey == "ShipQuest1" or qKey == "ShipQuest2") and rp.Z < 20000 then
+            return PX.zonePortal(Vector3.new(923.2, 127.0, 32852.8), "Cursed Ship (Trong)")
+        end
+        if rp.Z > 20000 and dest.Z < 20000 then
+            return PX.zonePortal(Vector3.new(-6508.6, 89.0, -132.8), "Cursed Ship (Ngoai)")
+        end
+    end
+    return false
 end
 
 -- ROUTER: tat ca di chuyen dai deu di qua day
@@ -4930,6 +5195,8 @@ function PX.routeTo(dest, opts)
             return true
         end
     end
+    -- [PX-PATCH v7.1] Sea 1 Underwater City / Upper Sky & Sea 2 Cursed Ship zone transitions
+    if PX.ensureQuestZone(r, dest, opts.cq) then return true end
     local d = (dest - r.Position).Magnitude
     -- 2) Gan: bay muot bang TweenService o toc do day du
     if d <= 900 then
@@ -4960,20 +5227,25 @@ function PX.enterSubmergedIfNeeded(r, want)
     return PX.beginSubTrip(spPos)
 end
 
-function PX.startQuest()
-    local q = PX.currentQuest()
+-- [PX-PATCH v7.1] Fast StartQuest with optional quest override and adaptive fail count
+function PX.startQuest(cqOpt)
+    local q = cqOpt or PX.currentQuest()
     if not q then return false end
     PX.invoke("StartQuest", q[3], q[4])
-    task.wait(0.5)
+    task.wait(0.25)
+    if not PX.hasQuest() then task.wait(0.2) end
     if PX.hasQuest() then
         local r = PX.hrp()
         if r then PX.questNPCPos = PX.resolveQuestNPCPos(q) or r.Position end
         PX.questFailName = nil
+        PX.questFailCnt = 0
+        PX.questDoneSince = nil
         PX.setAction("Quest: " .. tostring(q[2]))
         return true
     end
     PX.questFailName = q[3]
     PX.questFailT = os.clock()
+    PX.questFailCnt = (PX.questFailCnt or 0) + 1
     PX.setAction("Quest fail (" .. tostring(q[3]) .. ")")
     return false
 end
@@ -5099,6 +5371,8 @@ PX.ISLANDS_BY_SEA = {
         { "Candy Cane",        Vector3.new(-1141, 65, -14480) },
         { "Port Town",         Vector3.new(-610, 65, 6436) },
         { "Hydra / Waterfall", Vector3.new(5298, 605, 344) },
+        { "Great Tree",        Vector3.new(2179, 28, -6740) },
+        { "Ice Cream Land",    Vector3.new(-820, 66, -10965) },
     },
 }
 
@@ -7948,6 +8222,8 @@ function PX.buildTabFarm()
     PX.numbox(pg, "Do cao Farm", "Height", 2, 10, 80, 3)
 
     PX.section(pg, "AUTO FARM", 10)
+    -- [PX-PATCH v7.1] Live quest status & auto-abandon outdated quest on level up
+    PX.farmQuestLbl = PX.infoRow(pg, "Quest: San sang", 10)
     PX.dropdown(pg, "Che do Farm", "FarmMode", PX.FARM_MODES, 11, function()
         PX.clearHold(); PX.stopMove()
     end)
@@ -7955,15 +8231,16 @@ function PX.buildTabFarm()
         if not v then PX.cancelSubTrip(); PX.clearHold(); PX.stopMove(); PX.safeSkyActive = false end
     end, 12, "Tu dong farm theo che do dang chon")
     PX.toggle(pg, "Auto Accept Quest", "Quest", nil, 13, "Tu dong nhan/tra nhiem vu tu NPC")
-    PX.toggle(pg, "Auto Cake Dimension", "AutoCakeDim", nil, 14, "Tu vao chieu Cake Prince")
+    PX.toggle(pg, "Tu bo Quest cu khi len cap", "AutoAbandonWrongQuest", nil, 14, "Tu dong huy quest cap thap khi len moc lv moi")
+    PX.toggle(pg, "Auto Cake Dimension", "AutoCakeDim", nil, 15, "Tu vao chieu Cake Prince")
     PX.button(pg, "Nhan Quest ngay", function()
         if PX.startQuest() then PX.toast("Da nhan quest!", "ok") else PX.toast("Nhan that bai", "err") end
-    end, 15)
-    PX.textbox(pg, "Quest tuy chinh (Ten,So,Quai)", "QuestOverride", 16)
+    end, 16)
+    PX.textbox(pg, "Quest tuy chinh (Ten,So,Quai)", "QuestOverride", 17)
     PX.button(pg, "Luu vi tri NPC Quest", function()
         local r = PX.hrp()
         if r then PX.questNPCPos = r.Position; PX.toast("Da luu NPC Quest!", "ok") end
-    end, 17)
+    end, 18)
 
     -- [PX-PATCH v6.9] Tiki Outpost Boss (Tyrant of the Skies) + Manual Pot Smasher
     PX.section(pg, "TIKI BOSS (TYRANT OF THE SKIES)", 20)
@@ -8692,10 +8969,19 @@ function PX.farmWant()
     return ""
 end
 
--- [PX-PATCH v6.9] Compute densest fixed camp centroid so player locks at 1 spot per mob camp
+-- [PX-PATCH v7.1] Cached densest camp centroid per sea:mob (30s TTL) to eliminate per-tick scans
 function PX.campCenterForMob(want, cq)
     local target = (want and want ~= "" and want) or (cq and cq[2])
     if target and target ~= "" then
+        local sea = PX.getSea()
+        if PX.campCacheSea ~= sea then
+            PX.campCache, PX.campCacheSea = {}, sea
+        end
+        local cKey = tostring(sea) .. ":" .. target
+        local cached = PX.campCache[cKey]
+        if cached and (os.clock() - cached.t) < 30 then
+            return cached.pos
+        end
         local wo = workspace:FindFirstChild("_WorldOrigin")
         local es = wo and wo:FindFirstChild("EnemySpawns")
         if es then
@@ -8726,18 +9012,45 @@ function PX.campCenterForMob(want, cq)
                         if p.Y > maxY then maxY = p.Y end
                     end
                 end
-                if n > 0 then return Vector3.new(sumX / n, maxY, sumZ / n) end
+                if n > 0 then
+                    local res = Vector3.new(sumX / n, maxY, sumZ / n)
+                    PX.campCache[cKey] = { pos = res, t = os.clock() }
+                    return res
+                end
             end
         end
     end
     return PX.areaForMob(want, cq)
 end
 
+-- [PX-PATCH v7.1] Smart Quest Handler: auto-abandon outdated quest, Sea zone routing, remote-first accept, adaptive backoff
 function PX.handleQuest(r)
-    if PX.hasQuest() then return false end
-    if PX.stepSubTrip() then return true end
-    if os.clock() - PX.questTick < 2.5 then return false end
     local cq = (F.FarmSelectedMob and PX.questForMob(F.SelectedMob)) or PX.currentQuest()
+    if PX.hasQuest() then
+        if F.FarmMode == "Level" and not F.FarmSelectedMob and F.AutoAbandonWrongQuest ~= false and cq then
+            local activeMob = PX.questTargetMob()
+            if activeMob ~= "" and not PX.nameMatch(activeMob, cq[2]) then
+                if (os.clock() - (PX.abandonTick or 0)) >= 3.0 then
+                    PX.abandonTick = os.clock()
+                    PX.invoke("AbandonQuest")
+                    PX.clearHold()
+                    if PX.Move.target then PX.stopMove() end
+                    PX.questFailName = nil
+                    PX.questFailCnt = 0
+                    PX.questDoneSince = nil
+                    PX.setAction("Huy quest cu -> nhan " .. tostring(cq[2]))
+                    task.wait(0.25)
+                end
+                if PX.hasQuest() then return false end
+            else
+                return false
+            end
+        else
+            return false
+        end
+    end
+    if PX.stepSubTrip() then return true end
+    if os.clock() - PX.questTick < 2.0 then return false end
     if not cq then return false end
     local qName = tostring(cq[3] or "")
     if PX.questIsSubmerged(nil, cq) and not PX.inSubmergedZone() then
@@ -8751,38 +9064,53 @@ function PX.handleQuest(r)
             return true
         end
     end
-    if PX.questFailName == qName and (os.clock() - (PX.questFailT or 0) < 25) then return false end
+    local backoff = ((PX.questFailCnt or 0) >= 3) and 15 or 6
+    if PX.questFailName == qName and (os.clock() - (PX.questFailT or 0) < backoff) then return false end
     local npcPos = PX.resolveQuestNPCPos(cq) or PX.questNPCPos
     if not npcPos then return false end
-    if (npcPos - r.Position).Magnitude > 30 then
+    if PX.ensureQuestZone(r, npcPos, cq) then return true end
+    local dist = (npcPos - r.Position).Magnitude
+    -- Remote-first StartQuest when already on the same island (<= 600 studs) to skip unnecessary travel
+    if dist <= 600 and (os.clock() - (PX.remoteQuestTryT or 0)) >= 4.0 then
+        PX.remoteQuestTryT = os.clock()
+        PX.invoke("StartQuest", cq[3], cq[4])
+        task.wait(0.22)
+        if PX.hasQuest() then
+            PX.questNPCPos = npcPos
+            PX.questFailName = nil
+            PX.questFailCnt = 0
+            PX.questTick = 0
+            PX.questDoneSince = nil
+            PX.setAction("Quest (nhanh): " .. tostring(cq[2]))
+            return false
+        end
+    end
+    if dist > 32 then
         PX.clearHold()
         if not PX.Move.target then
-            PX.routeTo(npcPos, { label = "NPC quest", yOff = 6 })
+            PX.routeTo(npcPos, { label = "NPC " .. tostring(cq[5] or cq[3]), yOff = 6, cq = cq })
         end
-        PX.setAction("Bay ve NPC Quest")
+        PX.setAction("Bay ve NPC " .. tostring(cq[5] or "Quest"))
         return true
     end
     PX.questTick = os.clock()
     if PX.Move.target then PX.stopMove() end
-    local ok = false
-    if F.FarmSelectedMob and cq then
-        PX.invoke("StartQuest", cq[3], cq[4])
-        task.wait(0.45)
-        ok = PX.hasQuest()
-        if not ok then PX.questFailName = qName; PX.questFailT = os.clock() end
+    PX.invoke("StartQuest", cq[3], cq[4])
+    task.wait(0.25)
+    if not PX.hasQuest() then task.wait(0.2) end
+    local ok = PX.hasQuest()
+    if ok then
+        PX.questNPCPos = PX.resolveQuestNPCPos(cq) or r.Position
+        PX.questFailName = nil
+        PX.questFailCnt = 0
+        PX.questTick = 0
+        PX.questDoneSince = nil
+        PX.setAction("Quest: " .. tostring(cq[2]))
     else
-        PX.invoke("StartQuest", cq[3], cq[4])
-        task.wait(0.45)
-        ok = PX.hasQuest()
-        if ok then
-            PX.questNPCPos = PX.resolveQuestNPCPos(cq) or r.Position
-            PX.questFailName = nil
-        else
-            PX.questFailName = qName
-            PX.questFailT = os.clock()
-        end
+        PX.questFailName = qName
+        PX.questFailT = os.clock()
+        PX.questFailCnt = (PX.questFailCnt or 0) + 1
     end
-    if ok then PX.questTick = 0 end
     return false
 end
 
@@ -8897,17 +9225,27 @@ function PX.farmStep(r)
         return
     end
 
-    -- [PX-PATCH v6.9] Always take & turn in quests including endgame Submerged Lv 2600..3000
+    -- [PX-PATCH v7.1] Smart turn-in grace (1.2s) + instant camp switch on level up + wide-island relocation
     if PX.stepSubTrip() then return end
     if F.Quest and (m == "Quest" or m == "Level" or (F.FarmSelectedMob and PX.questForMob(F.SelectedMob) ~= nil)) then
         if PX.hasQuest() and PX.questProgress() then
-            if PX.turnInQuest(r) then return end
+            PX.questDoneSince = PX.questDoneSince or os.clock()
+            if (os.clock() - PX.questDoneSince) >= 1.2 then
+                if PX.turnInQuest(r) then return end
+            end
+        else
+            PX.questDoneSince = nil
         end
         if PX.handleQuest(r) then return end
     end
 
     local want = PX.farmWant()
     local cq = (F.FarmSelectedMob and PX.questForMob(F.SelectedMob)) or PX.currentQuest()
+    if want ~= "" and PX.lastFarmWant and PX.lastFarmWant ~= want then
+        PX.clearHold()
+        if PX.Move.target then PX.stopMove() end
+    end
+    PX.lastFarmWant = want
     local rng = (want ~= "") and math.max(F.Range, 3000) or F.Range
     local part, model = PX.nearestMob(rng, want)
 
@@ -8934,7 +9272,7 @@ function PX.farmStep(r)
             local wyD = F.BringMob and not PX.inSubmergedZone() and PX.waterSurfaceY(dest) or nil
             if wyD then dest = Vector3.new(dest.X, wyD + 20, dest.Z) end
             if not PX.Move.target then
-                PX.routeTo(dest, { label = "bai " .. tostring(want), yOff = math.clamp(tonumber(F.Height) or 19, 10, 80) })
+                PX.routeTo(dest, { label = "bai " .. tostring(want), yOff = math.clamp(tonumber(F.Height) or 19, 10, 80), cq = cq })
             end
             PX.setAction("Toi bai: " .. tostring(want))
         end
@@ -8942,6 +9280,9 @@ function PX.farmStep(r)
     end
 
     local campPos = PX.campCenterForMob(want, cq)
+    if campPos and PX.planarDist(part.Position, campPos) > 340 then
+        campPos = part.Position
+    end
     if PX.farmApproach(r, part, model, nil, want, campPos) then return end
 
     if m == "Mastery" then
@@ -9090,6 +9431,30 @@ function PX.updateStatusUI(r, lastLvl)
         local ec = PX.TikiBoss.countEyes()
         PX.tyrantEyesLbl.Text = string.format("Eyes Tyrant Status: %d/4", ec)
         PX.tyrantEyesLbl.TextColor3 = (ec >= 4) and THEME.Ok or THEME.Muted
+    end
+    -- [PX-PATCH v7.1] Live quest progress & next bracket status in Farm tab
+    if PX.farmQuestLbl then
+        local sea = PX.getSea()
+        local lvlNum = tonumber(lvl) or 0
+        local cq = PX.currentQuest()
+        local nextLv = PX.nextQuestLevel and PX.nextQuestLevel() or nil
+        local nxtTxt = ""
+        if sea == 1 and lvlNum >= 700 then
+            nxtTxt = " | Du cap sang Sea 2!"
+        elseif sea == 2 and lvlNum >= 1500 then
+            nxtTxt = " | Du cap sang Sea 3!"
+        elseif nextLv then
+            nxtTxt = " | Next Lv." .. tostring(nextLv)
+        end
+        if PX.hasQuest() then
+            local _, cur, mx = PX.questProgress()
+            local mob = PX.questTargetMob()
+            PX.farmQuestLbl.Text = string.format("Quest: %s (%d/%d) | Sea %d%s", tostring(mob ~= "" and mob or (cq and cq[2] or "?")), cur, mx, sea, nxtTxt)
+            PX.farmQuestLbl.TextColor3 = THEME.Ok
+        else
+            PX.farmQuestLbl.Text = string.format("Quest: %s (Chua nhan) | Sea %d%s", tostring(cq and cq[2] or "San sang"), sea, nxtTxt)
+            PX.farmQuestLbl.TextColor3 = THEME.Muted
+        end
     end
     -- [PX-PATCH v7.0] Christmas & Volcano live status labels
     if PX.xmasStatusLbl then
@@ -9478,7 +9843,7 @@ function PX.playIntro()
         Position = UDim2.new(0, 0, 0, 76),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "Blox Fruits  •  v7.0",
+        Text = "Blox Fruits  •  v7.1",
         TextColor3 = THEME.Accent,
         TextSize = 11,
         ZIndex = 51,
@@ -9511,7 +9876,7 @@ function PX.playIntro()
 end
 
 --====================== START ======================
-PX.setAction("PulseX v7.0")
+PX.setAction("PulseX v7.1")
 task.spawn(function()
     safe(PX.playIntro)
     safe(function() if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end end)
@@ -9522,8 +9887,8 @@ task.spawn(function()
         PX.fit()
         PX.scr.Scale = PX.baseScale
     end
-    PX.toast(F.Lang == "en" and "PulseX Hub v7.0 Ready! (LeftCtrl)" or "PulseX Hub v7.0 San sang! (Ctrl Trai)", "ok")
+    PX.toast(F.Lang == "en" and "PulseX Hub v7.1 Ready! (LeftCtrl)" or "PulseX Hub v7.1 San sang! (Ctrl Trai)", "ok")
 end)
 safe(function()
-    print("[PulseX] v7.0 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX] v7.1 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
