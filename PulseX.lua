@@ -32,13 +32,13 @@ local F = {
     SelectedMob    = "",
     FarmMode       = "Level",        -- Level | Quest | Nearest | Name | Bones | Katakuri | Mastery
     Weapon         = "Melee",        -- Melee | Sword | Gun | Blox Fruit
-    Height         = 22,
+    Height         = 19,
     FastAttack     = true,
     BringMob       = true,
-    BringRange     = 280,
-    -- [PX-PATCH v6.3m] ban kinh vong xep quai + do sau ha quai (chinh 2 so nay neu quai bi xa/gan qua)
-    BringRing      = 9,
-    BringDrop      = 3,
+    BringRange     = 340,
+    -- [PX-PATCH v6.9] Gom quai sat 1 diem ngay duoi nhan vat (ban kinh nho + ha sau 14 studs)
+    BringRing      = 1.2,
+    BringDrop      = 14,
     MasteryHP      = 30,
     MasteryWeapon  = "Blox Fruit",
     SkillKeys      = "ZXCV",
@@ -70,7 +70,7 @@ local F = {
     StatAuto       = false,
     StatPriority   = "Melee",
     -- moving
-    FlySpeed       = 325,             -- [PX-PATCH v6.7] Smooth PBD LinearVelocity+AlignOrientation flight (120..360)
+    FlySpeed       = 295,             -- [PX-PATCH v6.8] Safe anti-rollback PBD flight speed (120..305)
     FlyHeight      = 120,
     UsePortal      = true,
     UseSub         = true,            -- (v6.3n) diem duoi nuoc: di tau ngam NPC, khong bay xuyen nuoc
@@ -231,13 +231,16 @@ PX.CFG = {
         safeHoverPos  = Vector3.new(-5565, 345, -2965),
         arenaAltarPos = Vector3.new(3780, 15, -3498),
     },
-    -- [PX-PATCH v6.6] Tiki Outpost Boss config
+    -- [PX-PATCH v6.9] Tiki Outpost Boss & Pot Smasher config
     TIKI_BOSS = {
-        requiredSea = 3,
-        centerPos   = Vector3.new(-16641, 232, 435),
-        bossNames   = { "Tyrant of the Skies", "Tyrant" },
-        mobs        = { "Isle Outlaw", "Island Boy", "Sun-kissed Warrior", "Isle Champion", "Serpent Hunter", "Skull Slayer" },
-        potKeywords = { "pot", "jar", "vase", "bottle" },
+        requiredSea    = 3,
+        centerPos      = Vector3.new(-16641, 232, 435),
+        arenaPos       = Vector3.new(-16655, 218, 445),
+        potHitDuration = 1.8,
+        potCooldownSec = 18,
+        bossNames      = { "Tyrant of the Skies", "Tyrant" },
+        mobs           = { "Isle Outlaw", "Island Boy", "Sun-kissed Warrior", "Isle Champion", "Serpent Hunter", "Skull Slayer" },
+        potKeywords    = { "pot", "jar", "vase", "urn", "vessel", "claypot", "amphora", "chum", "breakable" },
     },
 }
 
@@ -883,22 +886,107 @@ PX.TopDivider = PX.mk("Frame", {
     BorderSizePixel = 0,
 }, PX.Top)
 
+-- [PX-PATCH v6.9] Custom layered Diamond + Lightning Bolt vector crest icon
+function PX.buildCrestIcon(host, accentMode)
+    if not host then return nil end
+    local white = Color3.fromRGB(255, 255, 255)
+    local isOrb = (accentMode == "orb")
+    local inner = host
+    if isOrb then
+        inner = PX.mk("Frame", {
+            BackgroundColor3 = THEME.Accent,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
+            Size = UDim2.new(0, 32, 0, 32),
+            BorderSizePixel = 0,
+            ZIndex = (host.ZIndex or 1) + 1,
+        }, host)
+        PX.corner(inner, 10)
+        local g = PX.mk("UIGradient", {
+            Rotation = 135,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(210, 224, 255)),
+            }),
+        }, inner)
+        local _ = g
+    end
+
+    local zi = (inner.ZIndex or 1) + 1
+    local diamond = PX.mk("Frame", {
+        BackgroundColor3 = white,
+        BackgroundTransparency = 0.82,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0.58, 0, 0.58, 0),
+        Rotation = 45,
+        BorderSizePixel = 0,
+        ZIndex = zi,
+    }, inner)
+    PX.corner(diamond, 2)
+    PX.mk("UIStroke", { Color = white, Thickness = 1.2, Transparency = 0.12 }, diamond)
+
+    -- 3-piece sharp vector lightning bolt centered inside the diamond
+    local bolt = PX.mk("Frame", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0.56, 0, 0.62, 0),
+        ZIndex = zi + 1,
+    }, inner)
+    PX.mk("Frame", {
+        BackgroundColor3 = white,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.56, 0, 0.27, 0),
+        Size = UDim2.new(0.24, 0, 0.52, 0),
+        Rotation = 22,
+        BorderSizePixel = 0,
+        ZIndex = zi + 1,
+    }, bolt)
+    PX.mk("Frame", {
+        BackgroundColor3 = white,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0.58, 0, 0.18, 0),
+        Rotation = -12,
+        BorderSizePixel = 0,
+        ZIndex = zi + 1,
+    }, bolt)
+    PX.mk("Frame", {
+        BackgroundColor3 = white,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.44, 0, 0.73, 0),
+        Size = UDim2.new(0.24, 0, 0.52, 0),
+        Rotation = 22,
+        BorderSizePixel = 0,
+        ZIndex = zi + 1,
+    }, bolt)
+
+    if isOrb then
+        PX.bindAccent(function()
+            inner.BackgroundColor3 = THEME.Accent
+        end)
+    else
+        PX.mk("UIGradient", {
+            Rotation = 135,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(210, 224, 255)),
+            }),
+        }, host)
+    end
+    return inner
+end
+
 PX.TopEmblem = PX.mk("Frame", {
     BackgroundColor3 = THEME.Accent,
-    Position = UDim2.new(0, 12, 0.5, -13),
-    Size = UDim2.new(0, 26, 0, 26),
+    Position = UDim2.new(0, 12, 0.5, -14),
+    Size = UDim2.new(0, 28, 0, 28),
     BorderSizePixel = 0,
 }, PX.Top)
 PX.corner(PX.TopEmblem, 8)
 PX.embGlow = PX.mk("UIStroke", { Color = THEME.AccentDim, Thickness = 1.2, Transparency = 0.25 }, PX.TopEmblem)
-PX.mk("TextLabel", {
-    BackgroundTransparency = 1,
-    Size = UDim2.new(1, 0, 1, 0),
-    Font = Enum.Font.GothamBlack,
-    Text = "PX",
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    TextSize = 11.5,
-}, PX.TopEmblem)
+PX.buildCrestIcon(PX.TopEmblem, "filled")
 
 PX.TopTitle = PX.mk("TextLabel", {
     BackgroundTransparency = 1,
@@ -1206,7 +1294,7 @@ PX.VerLbl = PX.mk("TextLabel", {
     Position = UDim2.new(1, -104, 0, 0),
     Size = UDim2.new(0, 94, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "PulseX v6.7",
+    Text = "PulseX v6.9",
     TextColor3 = THEME.Accent,
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Right,
@@ -1246,7 +1334,14 @@ PX.ToastBox = PX.mk("Frame", {
 }, sg)
 PX.mk("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, PX.ToastBox)
 
+PX.lastToastMsg = nil
+PX.lastToastT   = 0
 function PX.toast(msg, kind)
+    -- [PX-PATCH v6.8] Deduplicate identical toasts within 4s
+    local sMsg = tostring(msg or "")
+    local nowT = os.clock()
+    if PX.lastToastMsg == sMsg and (nowT - (PX.lastToastT or 0)) < 4.0 then return end
+    PX.lastToastMsg, PX.lastToastT = sMsg, nowT
     local ac = (kind == "err" and THEME.Danger) or (kind == "ok" and THEME.Ok) or THEME.Accent
     local holder = PX.mk("Frame", {
         BackgroundTransparency = 1,
@@ -2365,6 +2460,7 @@ function PX.travelTo(pos, label)
     if typeof(pos) == "CFrame" then pos = pos.Position end
     if typeof(pos) ~= "Vector3" then return false end
     if not PX.hrp() then return false end
+    if PX.cancelPortalHop then PX.cancelPortalHop() end
     PX.clearHold()
     PX.stopMove()
     return PX.routeTo(pos, { label = tostring(label or "diem den") })
@@ -2436,6 +2532,7 @@ function PX.panic()
     F.UseSub = true
     PX.autoTravelStarted = false
     PX.safeSkyActive = false
+    if PX.cancelPortalHop then PX.cancelPortalHop() end
     if PX.cancelSubTrip then PX.cancelSubTrip() end
     PX.clearHold()
     PX.stopMove()
@@ -2497,12 +2594,12 @@ function PX.fastAttack(range)
                         local part = m:FindFirstChild("Head") or p
                         main = main or part
                         hits[#hits + 1] = { m, part }
-                        if #hits >= 8 then break end
+                        if #hits >= 15 then break end
                     end
                 end
             end
         end
-        if #hits >= 8 then break end
+        if #hits >= 15 then break end
     end
     if not main then return false end
     return safe(function()
@@ -2701,7 +2798,7 @@ function PX.spawnPointFor(name)
     return best
 end
 
--- Gom quai ve 1 diem co dinh duoi nhan vat (khong keo nhan vat theo quai)
+-- [PX-PATCH v6.9] Gom quai sat 1 diem duy nhat ngay duoi nhan vat (khong tan ra vong rong)
 function PX.bringMobs(model, clusterPos)
     local folder = PX.enemiesFolder()
     local root = model and model:FindFirstChild("HumanoidRootPart")
@@ -2711,17 +2808,13 @@ function PX.bringMobs(model, clusterPos)
         safe(function() sethiddenproperty(plr, "MaxSimulationRadius", math.huge) end)
     end
     local r = PX.hrp()
-    local center = clusterPos or (PX.Hold.anchor) or (r and r.Position) or (root and root.Position)
+    local center = clusterPos or PX.Hold.staticPos or PX.Hold.anchor or (r and r.Position) or (root and root.Position)
     if not center then return end
     local targetName = model and model.Name
-    local range = tonumber(F.BringRange) or 280
-    -- [PX-PATCH v6.3m] Xep quai thanh VONG tron quanh diem giu, moi con 1 slot co dinh,
-    -- va chi dat lai khi no da troi xa slot (hysteresis). Truoc day moi tick (10Hz)
-    -- dat TAT CA quai ve dung 1 diem = nhieu part chong nhau -> physics solver rung
-    -- -> ca man hinh giat. So lan ghi CFrame gio chi con 1 lan/con.
-    local ring = math.clamp(tonumber(F.BringRing) or 9, 4, 30)
-    local drop = math.clamp(tonumber(F.BringDrop) or 3, 0, 20)
-    local slotY = center.Y - drop
+    local range = math.max(tonumber(F.BringRange) or 340, 320)
+    local ring = math.clamp(tonumber(F.BringRing) or 1.2, 0.5, 6)
+    local drop = math.clamp(tonumber(F.BringDrop) or 14, 8, 24)
+    local stackPos = Vector3.new(center.X, center.Y - drop, center.Z)
     local i = 0
     for _, m in ipairs(folder:GetChildren()) do
         if m:IsA("Model") then
@@ -2729,11 +2822,11 @@ function PX.bringMobs(model, clusterPos)
             local h = m:FindFirstChildOfClass("Humanoid")
             if p and h and h.Health > 0 then
                 local sameName = (not targetName) or (m.Name == targetName)
-                if sameName and (PX.planarDist(p.Position, center) <= range or (p.Position - center).Magnitude <= range) then
+                if sameName and (PX.planarDist(p.Position, stackPos) <= range or (p.Position - stackPos).Magnitude <= range) then
                     i = i + 1
-                    local ang = (i % 8) * (math.pi / 4)
-                    local slot = Vector3.new(center.X + math.cos(ang) * ring, slotY, center.Z + math.sin(ang) * ring)
-                    local drifted = (p.Position - slot).Magnitude > (ring + 8)
+                    local ang = (i % 6) * (math.pi / 3)
+                    local slot = Vector3.new(stackPos.X + math.cos(ang) * ring, stackPos.Y, stackPos.Z + math.sin(ang) * ring)
+                    local drifted = (p.Position - slot).Magnitude > 2.8
                     if drifted then
                         safe(function()
                             p.CFrame = CFrame.new(slot)
@@ -2742,10 +2835,17 @@ function PX.bringMobs(model, clusterPos)
                             p.AssemblyAngularVelocity = Vector3.zero
                             h.WalkSpeed = 0
                             h.JumpPower = 0
+                            h.AutoRotate = false
                         end)
                     else
                         if p.CanCollide then safe(function() p.CanCollide = false end) end
-                        if h.WalkSpeed ~= 0 then safe(function() h.WalkSpeed = 0; h.JumpPower = 0 end) end
+                        if h.WalkSpeed ~= 0 then safe(function() h.WalkSpeed = 0; h.JumpPower = 0; h.AutoRotate = false end) end
+                    end
+                    for _, pn in ipairs({ "UpperTorso", "LowerTorso", "Torso", "Head" }) do
+                        local bp = m:FindFirstChild(pn)
+                        if bp and bp:IsA("BasePart") and bp.CanCollide then
+                            safe(function() bp.CanCollide = false end)
+                        end
                     end
                 end
             end
@@ -3022,8 +3122,16 @@ PX.GATES = {
     },
 }
 PX.portalBusy = false
-PX.portalFail = {}      -- [gate] = os.clock() khi that bai (bo qua 90s)
+PX.portalGen = 0
+PX.portalFail = {}       -- [gate] = os.clock() (skip for 600s when locked/failed)
+PX.portalWarnedSea = {}  -- [sea] = true once a portal-locked notice has been shown
+PX.PORTAL_COOLDOWN = 600
 PX.GATE_COST  = 320     -- chi phi quy doi (studs) cho moi lan dich chuyen
+
+function PX.cancelPortalHop()
+    PX.portalGen = (PX.portalGen or 0) + 1
+    PX.portalBusy = false
+end
 
 function PX.gateList()
     return PX.GATES[(PX.getSea and PX.getSea()) or 3] or PX.GATES[3]
@@ -3044,7 +3152,7 @@ function PX.pickGate(dest, from)
     local best, bestCost = nil, math.min(direct * 0.82, direct - 500)
     for _, g in ipairs(PX.gateList()) do
         local failT = PX.portalFail[g]
-        if not failT or (now - failT) > 90 then
+        if not failT or (now - failT) > (PX.PORTAL_COOLDOWN or 600) then
             local gp = g.pos[1]
             local d = (dest - gp).Magnitude
             if (g.travel or d < 800) and (from - gp).Magnitude > 450 then
@@ -3057,30 +3165,29 @@ function PX.pickGate(dest, from)
 end
 
 -- Dich chuyen qua 1 cong (yield). Tra ve true neu server thuc su dua nhan vat toi cong.
+-- [PX-PATCH v6.8] Fast primary-candidate check (~0.3s max), no RequestStreamAroundAsync stall
 function PX.useGate(g)
-    if not g then return false end
-    for _, cand in ipairs(g.pos) do
-        local r = PX.hrp()
-        if not r then return false end
-        local start = r.Position
-        if (start - cand).Magnitude < 450 then return true end
-        if PX.cancelTween then PX.cancelTween() end
-        safe(function() plr:RequestStreamAroundAsync(cand) end)
-        PX.invoke("requestEntrance", cand)
-        -- Kiem tra ngay sau khi invoke; chi cho vai frame neu server chua kip doi vi tri
-        for i = 1, 18 do
-            local cr = PX.hrp()
-            if not cr then return false end
-            if (cr.Position - start).Magnitude > 300 and (cr.Position - cand).Magnitude < 900 then
-                PX.lastPortalT = os.clock()
-                PX.Move.virtualPos = cr.Position
-                PX.Move.lastPos = cr.Position
-                PX.Move.curVel = Vector3.zero
-                PX.Move.t, PX.Move.stuck = 0, 0
-                return true
-            end
-            if i < 18 then task.wait() end
+    if not g or not g.pos or not g.pos[1] then return false end
+    local cand = g.pos[1]
+    local r = PX.hrp()
+    if not r then return false end
+    local start = r.Position
+    if (start - cand).Magnitude < 450 then return true end
+    if PX.cancelTween then PX.cancelTween() end
+    PX.invoke("requestEntrance", cand)
+    for i = 1, 10 do
+        local cr = PX.hrp()
+        if not cr then return false end
+        if (cr.Position - start).Magnitude > 300 and (cr.Position - cand).Magnitude < 900 then
+            PX.lastPortalT = os.clock()
+            PX.Move.virtualPos = cr.Position
+            PX.Move.lastPos = cr.Position
+            PX.Move.prevFramePos = cr.Position
+            PX.Move.curVel = Vector3.zero
+            PX.Move.t, PX.Move.stuck = 0, 0
+            return true
         end
+        if i < 10 then task.wait(0.03) end
     end
     PX.portalFail[g] = os.clock()
     return false
@@ -3115,16 +3222,17 @@ function PX.gotoGate(name)
 end
 
 PX.Move = {
-    target = nil, speed = 260, t = 0, lastPos = nil,
+    target = nil, speed = 295, t = 0, lastPos = nil,
     stuck = 0, active = false, reT = 0, follow = nil,
     yOffset = 0, streamT = 0, climbed = false,
     useCruise = false, virtualPos = nil, look = Vector3.new(0, 0, -1), portaling = false,
-    curVel = Vector3.zero,
+    curVel = Vector3.zero, prevFramePos = nil, appliedLook = nil, unstuckUntil = 0,
 }
-PX.Hold = { part = nil, model = nil, anchor = nil, customY = nil, staticPos = nil, look = Vector3.new(0, 0, -1) }
+PX.Hold = { part = nil, model = nil, anchor = nil, customY = nil, staticPos = nil, look = Vector3.new(0, 0, -1), mobKey = nil, emptyT = nil, locked = false }
 
 function PX.clearHold()
     PX.Hold.part, PX.Hold.model, PX.Hold.anchor, PX.Hold.customY, PX.Hold.staticPos = nil, nil, nil, nil, nil
+    PX.Hold.mobKey, PX.Hold.emptyT, PX.Hold.locked = nil, nil, false
 end
 
 PX.activeTween  = nil
@@ -3150,8 +3258,14 @@ function PX.cancelTween()
 end
 
 function PX.effectiveFlySpeed(req)
-    local base = math.clamp(tonumber(req or F.FlySpeed) or 325, 120, 360)
-    return math.clamp(base, 120, 360)
+    -- [PX-PATCH v6.8] Anti-rubberband adaptive ceiling (<= 305 studs/s)
+    local now = os.clock()
+    if (PX.rbPenalty or 0) > 0 and (now - (PX.rbPenaltyT or 0)) > 10 then
+        PX.rbPenalty = math.max(0, (PX.rbPenalty or 0) - 12)
+        PX.rbPenaltyT = now
+    end
+    local base = math.clamp(tonumber(req or F.FlySpeed) or 295, 120, 305)
+    return math.clamp(base - (PX.rbPenalty or 0), 120, 305)
 end
 
 -- [PX-PATCH v6.7] SOLID PRE-PHYSICS WALK ON WATER (RS.Stepped + padTopY = 1.6)
@@ -3211,7 +3325,8 @@ function PX.stepWalkOnWater()
     local now = os.clock()
     local inSub = (PX.inSubmergedZone and PX.inSubmergedZone()) or rp.Y < -18
     local subBoarding = PX.Sub and PX.Sub.phase == "board"
-    local flying = (PX.Move.target ~= nil) or (PX.Hold.staticPos ~= nil) or (PX.Hold.part ~= nil) or F.Fly or PX.safeSkyActive
+    local aerialFarm = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss) and rp.Y > 8
+    local flying = PX.Move.active or PX.portalBusy or (PX.Move.target ~= nil) or (PX.Hold.staticPos ~= nil) or (PX.Hold.part ~= nil) or F.Fly or PX.safeSkyActive or aerialFarm
 
     -- Probe Terrain water surface occasionally when near sea level
     if rp.Y < 40 and (now - (PX.cachedSeaT or 0)) >= 1.5 then
@@ -3298,7 +3413,7 @@ function PX.stepWalkOnWater()
     end
 end
 
--- [PX-PATCH v6.7] SMOOTH PBD FLIGHT (LinearVelocity + AlignOrientation, damped fallback)
+-- [PX-PATCH v6.8] ZERO-TORQUE RIGID PBD FLIGHT (Center-of-Mass LV + Rigid AO, no PlatformStand thrashing)
 function PX.setRigVelocity(vel)
     if PX.flyLV and PX.flyLV.Parent then
         PX.flyLV.VectorVelocity = vel
@@ -3311,7 +3426,10 @@ function PX.setRigLook(lookVec, pos)
     local flat = Vector3.new(lookVec.X, 0, lookVec.Z)
     if flat.Magnitude < 0.05 then flat = Vector3.new(0, 0, -1) else flat = flat.Unit end
     if PX.flyAO and PX.flyAO.Parent then
-        PX.flyAO.CFrame = CFrame.lookAt(Vector3.zero, flat)
+        if not PX.Move.appliedLook or (flat - PX.Move.appliedLook).Magnitude > 0.008 then
+            PX.Move.appliedLook = flat
+            PX.flyAO.CFrame = CFrame.lookAt(Vector3.zero, flat)
+        end
     elseif PX.flyBG and PX.flyBG.Parent and pos then
         PX.flyBG.CFrame = CFrame.lookAt(pos, pos + flat)
     end
@@ -3320,6 +3438,7 @@ end
 function PX.releaseFlightRig()
     PX.cancelTween()
     PX.Move.curVel = Vector3.zero
+    PX.Move.appliedLook = nil
     if PX.flyLV then safe(function() PX.flyLV:Destroy() end); PX.flyLV = nil end
     if PX.flyAO then safe(function() PX.flyAO:Destroy() end); PX.flyAO = nil end
     if PX.flyAtt then safe(function() PX.flyAtt:Destroy() end); PX.flyAtt = nil end
@@ -3337,6 +3456,8 @@ function PX.releaseFlightRig()
             h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
             h:SetStateEnabled(Enum.HumanoidStateType.GettingUp, true)
             h:SetStateEnabled(Enum.HumanoidStateType.Tripping, true)
+            h:SetStateEnabled(Enum.HumanoidStateType.Climbing, true)
+            h:SetStateEnabled(Enum.HumanoidStateType.Landed, true)
         end)
     end
 end
@@ -3348,10 +3469,10 @@ function PX.ensureZeroBV()
     if h then
         safe(function()
             if h.Sit then h.Sit = false end
-            if not h.PlatformStand then h.PlatformStand = true end
+            if h.PlatformStand then h.PlatformStand = false end
             if h.AutoRotate then h.AutoRotate = false end
             local st = h:GetState()
-            if st == Enum.HumanoidStateType.Swimming or st == Enum.HumanoidStateType.Seated then
+            if st == Enum.HumanoidStateType.Swimming or st == Enum.HumanoidStateType.Seated or st == Enum.HumanoidStateType.PlatformStanding then
                 h:ChangeState(Enum.HumanoidStateType.Freefall)
             end
         end)
@@ -3360,6 +3481,7 @@ function PX.ensureZeroBV()
         if PX.flyLV then safe(function() PX.flyLV:Destroy() end); PX.flyLV = nil end
         if PX.flyAO then safe(function() PX.flyAO:Destroy() end); PX.flyAO = nil end
         if PX.flyAtt then safe(function() PX.flyAtt:Destroy() end); PX.flyAtt = nil end
+        PX.Move.appliedLook = nil
         if h then
             safe(function()
                 h:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
@@ -3367,6 +3489,8 @@ function PX.ensureZeroBV()
                 h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
                 h:SetStateEnabled(Enum.HumanoidStateType.GettingUp, false)
                 h:SetStateEnabled(Enum.HumanoidStateType.Tripping, false)
+                h:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+                h:SetStateEnabled(Enum.HumanoidStateType.Landed, false)
             end)
         end
         PX.flyAtt = safe(function()
@@ -3377,6 +3501,11 @@ function PX.ensureZeroBV()
         end)
     end
 
+    -- Align attachment to AssemblyCenterOfMass to eliminate rotational torque
+    if PX.flyAtt and PX.flyAtt.Parent == r then
+        safe(function() PX.flyAtt.WorldPosition = r.AssemblyCenterOfMass end)
+    end
+
     if PX.flyAtt and not (PX.flyLV and PX.flyLV.Parent == r) then
         if PX.flyLV then safe(function() PX.flyLV:Destroy() end); PX.flyLV = nil end
         PX.flyLV = safe(function()
@@ -3385,6 +3514,7 @@ function PX.ensureZeroBV()
             lv.Attachment0 = PX.flyAtt
             lv.RelativeTo = Enum.ActuatorRelativeTo.World
             lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+            lv.ForceLimitMode = Enum.ForceLimitMode.Magnitude
             lv.MaxForce = math.huge
             lv.VectorVelocity = Vector3.zero
             lv.Parent = r
@@ -3400,9 +3530,11 @@ function PX.ensureZeroBV()
             ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
             ao.Attachment0 = PX.flyAtt
             ao.MaxTorque = math.huge
-            ao.Responsiveness = 45
+            ao.RigidityEnabled = true
             local lf = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
-            ao.CFrame = CFrame.lookAt(Vector3.zero, (lf.Magnitude > 0.05) and lf.Unit or Vector3.new(0, 0, -1))
+            local initLook = (lf.Magnitude > 0.05) and lf.Unit or Vector3.new(0, 0, -1)
+            ao.CFrame = CFrame.lookAt(Vector3.zero, initLook)
+            PX.Move.appliedLook = initLook
             ao.Parent = r
             return ao
         end)
@@ -3485,6 +3617,8 @@ function PX.stopMove()
     PX.Move.prevDist = nil
     PX.Move.portaling = false
     PX.Move.curVel = Vector3.zero
+    PX.Move.prevFramePos = nil
+    PX.Move.unstuckUntil = 0
     local farmHold = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss
     if not PX.Hold.part and not PX.Hold.staticPos and not F.Fly and not PX.safeSkyActive and not farmHold then
         PX.releaseFlightRig()
@@ -3517,6 +3651,7 @@ end
 
 function PX.moveTo(pos, speed, follow, yOffset)
     if not pos then return end
+    if PX.portalBusy then return end
     local r = PX.hrp()
     if not r then return end
     local oy = yOffset or 0
@@ -3529,17 +3664,16 @@ function PX.moveTo(pos, speed, follow, yOffset)
     PX.Move.target = dest
     PX.Move.follow = follow
     PX.Move.yOffset = oy
-    PX.Move.speed = math.clamp(tonumber(speed or F.FlySpeed) or 325, 120, 360)
+    PX.Move.speed = math.clamp(tonumber(speed or F.FlySpeed) or 295, 120, 305)
     PX.Move.t, PX.Move.stuck, PX.Move.reT, PX.Move.streamT = 0, 0, 0, 0
     PX.Move.lastPos = r.Position
+    PX.Move.prevFramePos = r.Position
+    PX.Move.unstuckUntil = 0
     PX.Move.active = true
     PX.Move.portaling = PX.portalBusy
     PX.Move.curVel = r.AssemblyLinearVelocity or Vector3.zero
     PX.applyNoClip()
     PX.ensureZeroBV()
-    if (dest - r.Position).Magnitude > 1400 then
-        task.spawn(function() safe(function() plr:RequestStreamAroundAsync(dest) end) end)
-    end
 end
 
 function PX.stepMove(dt)
@@ -3554,11 +3688,21 @@ function PX.stepMove(dt)
     end
 
     dt = math.clamp(tonumber(dt) or (1 / 60), 1 / 240, 0.1)
+    local alpha = 1 - math.exp(-22 * dt)
+
+    -- Streaming pause guard: avoid stuck accumulation or rollback penalty during map streaming
+    if plr and safe(function() return plr.GameplayPaused end) == true then
+        PX.Move.t = 0
+        PX.Move.lastPos = r.Position
+        PX.Move.prevFramePos = r.Position
+        return
+    end
 
     -- Pause velocity cleanly while portal requestEntrance executes
     if PX.Move.portaling or PX.portalBusy then
         PX.ensureZeroBV()
         PX.Move.curVel = Vector3.zero
+        PX.Move.prevFramePos = r.Position
         PX.setRigVelocity(Vector3.zero)
         return
     end
@@ -3569,9 +3713,9 @@ function PX.stepMove(dt)
     if PX.safeSkyActive then
         PX.ensureZeroBV()
         local dy = 460 - r.Position.Y
-        local vy = (math.abs(dy) < 0.5) and 0 or math.clamp(dy * 4.5, 0, 300)
+        local vy = (math.abs(dy) < 0.5) and 0 or math.clamp(dy * 4.5, 0, 295)
         local desired = Vector3.new(0, vy, 0)
-        PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, math.min(1, dt * 15))
+        PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, alpha)
         PX.setRigVelocity(PX.Move.curVel)
         PX.setRigLook(PX.Move.look, r.Position)
         return
@@ -3594,29 +3738,46 @@ function PX.stepMove(dt)
                 if cl.Magnitude > 0.05 then PX.Move.look = cl.Unit end
             end
             local desired = (dir.Magnitude > 0) and (dir.Unit * spd) or Vector3.zero
-            PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, math.min(1, dt * 16))
+            PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, alpha)
             PX.setRigVelocity(PX.Move.curVel)
             PX.setRigLook(PX.Move.look, r.Position)
         end
         return
     end
 
-    -- Stationary high-air hold (smooth continuous proportional damping, zero deadband jump)
+    -- [PX-PATCH v6.9] Zero-drift stationary pin (never thrown off-spot by M1/skill lunges)
     if not PX.Move.target then
         if PX.Hold.staticPos and (F.RaidAuto or F.RaidKill or F.Farm or F.FarmSelectedMob or F.BossAuto or F.AutoTikiBoss) then
             PX.ensureZeroBV()
             local sp = PX.Hold.staticPos
-            local wy = PX.waterSurfaceY()
-            if wy and sp.Y < wy + 20 and F.BringMob then
-                sp = Vector3.new(sp.X, wy + 20, sp.Z)
-                PX.Hold.staticPos = sp
+            local inSub = PX.inSubmergedZone and PX.inSubmergedZone()
+            if not inSub then
+                local wy = PX.waterSurfaceY()
+                if wy and sp.Y < wy + 20 and F.BringMob then
+                    sp = Vector3.new(sp.X, wy + 20, sp.Z)
+                    PX.Hold.staticPos = sp
+                end
             end
             local diff = sp - r.Position
             local dHold = diff.Magnitude
-            local desired = (dHold < 0.05) and Vector3.zero or (diff.Unit * math.min(spd, dHold * 6.5))
-            PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, math.min(1, dt * 18))
-            PX.setRigVelocity(PX.Move.curVel)
-            PX.setRigLook(PX.Hold.look, r.Position)
+            if dHold <= 24 or (PX.Hold.locked and dHold <= 65) then
+                PX.Hold.locked = true
+                PX.Move.curVel = Vector3.zero
+                PX.setRigVelocity(Vector3.zero)
+                local aimLook = Vector3.new(PX.Hold.look.X, -0.45, PX.Hold.look.Z).Unit
+                safe(function()
+                    r.CFrame = CFrame.new(sp, sp + aimLook)
+                    r.AssemblyLinearVelocity = Vector3.zero
+                    r.AssemblyAngularVelocity = Vector3.zero
+                end)
+                PX.setRigLook(PX.Hold.look, sp)
+            else
+                PX.Hold.locked = false
+                local desired = diff.Unit * math.min(spd, dHold * 6.5)
+                PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, alpha)
+                PX.setRigVelocity(PX.Move.curVel)
+                PX.setRigLook(PX.Hold.look, r.Position)
+            end
             return
         end
         local activeHold = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss)
@@ -3639,7 +3800,7 @@ function PX.stepMove(dt)
             local diff = PX.Hold.anchor - r.Position
             local dHold = diff.Magnitude
             local desired = (dHold < 0.05) and Vector3.zero or (diff.Unit * math.min(spd, dHold * 6.5))
-            PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, math.min(1, dt * 18))
+            PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desired, alpha)
             PX.setRigVelocity(PX.Move.curVel)
             PX.setRigLook(PX.Hold.look, r.Position)
         else
@@ -3660,6 +3821,19 @@ function PX.stepMove(dt)
 
     PX.ensureZeroBV()
     local rp = r.Position
+
+    -- Server rollback detector: adaptively trim speed if server pulls character backward
+    if PX.Move.prevFramePos and PX.Move.curVel and PX.Move.curVel.Magnitude > 120 then
+        local stepVec = rp - PX.Move.prevFramePos
+        if stepVec.Magnitude > 6 and stepVec.Magnitude < 250 and stepVec:Dot(PX.Move.curVel.Unit) < -6 then
+            PX.rbPenalty = math.min(55, (PX.rbPenalty or 0) + 18)
+            PX.rbPenaltyT = os.clock()
+            spd = PX.effectiveFlySpeed(PX.Move.speed or F.FlySpeed)
+            PX.Move.curVel = PX.Move.curVel.Unit * spd
+        end
+    end
+    PX.Move.prevFramePos = rp
+
     local dest = PX.Move.target
     local fullDiff = dest - rp
     local realDist = fullDiff.Magnitude
@@ -3677,30 +3851,23 @@ function PX.stepMove(dt)
         return
     end
 
-    -- Smooth cruise arc over ocean/islands with damped vertical gain
+    -- Continuous cruise-to-landing glide-slope (no abrupt angle switch)
+    local climbBoost = (os.clock() < (PX.Move.unstuckUntil or 0)) and 35 or 0
+    local vMag = (realDist < 28) and math.clamp(realDist * 7.0, 3, spd) or spd
     local desiredVel
-    if horizDist > 85 and dest.Y >= -15 then
+    if dest.Y >= -15 and (horizDist > 36 or climbBoost > 0) then
         local cruiseY = math.max(F.FlyHeight or 120, dest.Y + 18, 95)
-        local dy = cruiseY - rp.Y
-        local vy = (math.abs(dy) < 0.5) and 0 or math.clamp(dy * 3.0, -spd * 0.65, spd * 0.75)
-        local hSpd = math.sqrt(math.max(400, spd * spd - vy * vy))
-        desiredVel = horizVec.Unit * hSpd + Vector3.new(0, vy, 0)
+        local glideT = math.clamp((horizDist - 36) / 180, 0, 1)
+        local aimY = dest.Y + (cruiseY - dest.Y) * glideT + climbBoost
+        local aimDiff = Vector3.new(fullDiff.X, aimY - rp.Y, fullDiff.Z)
+        desiredVel = (aimDiff.Magnitude > 0.01) and (aimDiff.Unit * vMag) or Vector3.zero
     else
-        local vMag = (realDist < 28) and math.clamp(realDist * 7.5, 3, spd) or spd
         desiredVel = fullDiff.Unit * vMag
     end
-    PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desiredVel, math.min(1, dt * 15))
+    PX.Move.curVel = (PX.Move.curVel or Vector3.zero):Lerp(desiredVel, alpha)
     PX.setRigVelocity(PX.Move.curVel)
 
-    -- Stream ahead on long trips
-    PX.Move.streamT = PX.Move.streamT + dt
-    if PX.Move.streamT > 1.5 and realDist > 1200 then
-        PX.Move.streamT = 0
-        local ahead = rp + fullDiff.Unit * 900
-        task.spawn(function() safe(function() plr:RequestStreamAroundAsync(ahead) end) end)
-    end
-
-    -- Anti-stuck upward nudge
+    -- Anti-stuck smooth velocity climb boost (no CFrame teleport snap)
     PX.Move.t = PX.Move.t + dt
     if PX.Move.t > 2.2 then
         local moved = PX.Move.lastPos and (rp - PX.Move.lastPos).Magnitude or 999
@@ -3710,8 +3877,8 @@ function PX.stepMove(dt)
         if PX.Move.stuck >= 2 then
             if F.AntiStuck then
                 PX.Move.stuck = 0
-                safe(function() r.CFrame = r.CFrame + Vector3.new(0, 20, 0) end)
-                PX.setAction("Anti-stuck: nhac len")
+                PX.Move.unstuckUntil = os.clock() + 1.0
+                PX.setAction("Anti-stuck: nang cao do")
             else
                 PX.blacklistAdd(dest, 8)
                 PX.stopMove()
@@ -4429,8 +4596,12 @@ function PX.tryEnterSubmerged(force)
     PX.subTryAt = now
     PX.subTries = (PX.subTries or 0) + 1
     local rfs = {
+        { PX.netRemote("RF/SubmarineWorkerSpeak"), "TravelToSubmergedIsland" },
+        { PX.netRemote("RF/SubmarineWorkerSpeak"), "Submerged Island" },
         { PX.netRemote("RF/SubmarineWorkerSpeak"), "Submerged" },
         { PX.netRemote("RF/SubmarineWorkerSpeak"), "Travel" },
+        { PX.netRemote("RF/SubmarineTransportation"), "TravelToSubmergedIsland" },
+        { PX.netRemote("RF/SubmarineTransportation"), "Submerged Island" },
         { PX.netRemote("RF/SubmarineTransportation"), "Submerged" },
         { PX.netRemote("RF/SubmarineTransportation"), "Enter" },
         { PX.netRemote("RF/SubmarineTransportation"), nil },
@@ -4442,8 +4613,25 @@ function PX.tryEnterSubmerged(force)
             else safe(function() rf:InvokeServer() end) end
         end
     end
+    PX.invoke("TravelSubmerged")
     local caveRE = PX.netRemote("RE/FishmenCaveEntry")
     if caveRE and caveRE:IsA("RemoteEvent") then safe(function() caveRE:FireServer() end) end
+    if PX.Quest3000 and PX.Quest3000.interactNearby then
+        safe(function() PX.Quest3000.interactNearby(r, 45) end)
+    end
+    -- [PX-PATCH v6.9] Auto-confirm NPC dialogue Option1 when visible
+    safe(function()
+        local pg = plr and plr:FindFirstChild("PlayerGui")
+        local main = pg and pg:FindFirstChild("Main")
+        local dlg = main and main:FindFirstChild("Dialogue")
+        if dlg and dlg.Visible and type(firesignal) == "function" then
+            local opt1 = dlg:FindFirstChild("Option1", true)
+            if opt1 and opt1:IsA("GuiButton") then
+                safe(function() firesignal(opt1.MouseButton1Click) end)
+                safe(function() firesignal(opt1.Activated) end)
+            end
+        end
+    end)
     task.wait(0.25)
     if PX.submergedAlreadyIn() then
         PX.subSkipT, PX.subTries = 0, 0
@@ -4507,7 +4695,7 @@ function PX.submergedAlreadyIn()
     return PX.inSubmergedZone()
 end
 
--- [PX-PATCH v6.6] Prevent cq (SubmergedQuest3) from overriding above-ground mobs like Skull Slayer
+-- [PX-PATCH v6.9] Recognize Submerged quests for all endgame levels (2600..3000)
 function PX.questIsSubmerged(want, cq)
     local function isSub(q) return q ~= nil and tostring(q[3] or ""):find("Submerged", 1, true) ~= nil end
     if F.FarmSelectedMob and F.SelectedMob ~= "" then
@@ -4515,10 +4703,6 @@ function PX.questIsSubmerged(want, cq)
     end
     if want and want ~= "" then
         return isSub(PX.questForMob(want))
-    end
-    local lvl = safe(function() return plr.Data.Level.Value end) or 0
-    if F.FarmMode == "Level" and lvl >= 2750 and tostring(F.QuestOverride or "") == "" then
-        return false
     end
     return isSub(cq)
 end
@@ -4634,31 +4818,43 @@ function PX.driveSubTrip(maxSec)
     end)
 end
 
--- Qua cong (toi da 3 chang) roi bay not doan cuoi
+-- [PX-PATCH v6.8] Single-flight portal attempt (no coroutine spam, 1 warning per Sea)
 function PX.gateHop(dest, g, opts)
     opts = opts or {}
+    if PX.portalBusy then return true end
+    local myGen = (PX.portalGen or 0) + 1
+    PX.portalGen = myGen
     PX.portalBusy = true
+    PX.portalFail[g] = os.clock() -- reserve immediately against re-selection
     task.spawn(function()
-        local ok, used, cur, hops = false, nil, g, 0
-        while cur and hops < 3 do
-            hops = hops + 1
-            used = (used and (used .. " > ") or "") .. cur.name
-            PX.setAction("Cong: " .. cur.name)
-            ok = PX.useGate(cur)
-            task.wait(0.35)
-            local cr = PX.hrp()
-            if not cr then break end
-            if (dest - cr.Position).Magnitude <= 900 then break end
-            local nxt = (F.UsePortal ~= false) and PX.pickGate(dest, cr.Position) or nil
-            if nxt and nxt.name == cur.name then nxt = nil end
-            cur = nxt
+        local sea = (PX.getSea and PX.getSea()) or 3
+        PX.setAction("Cong: " .. tostring(g.name))
+        local ok = PX.useGate(g)
+        if F.Stop or PX.portalGen ~= myGen then return end
+        if ok then
+            PX.portalFail[g] = nil
+            PX.portalWarnedSea[sea] = nil
+            task.wait(0.15)
+        else
+            local now = os.clock()
+            PX.portalFail[g] = now
+            -- All travel portals in the same Sea share unlock state; lock them for 10m so flight never stalls again
+            for _, other in ipairs(PX.gateList()) do
+                if other.travel then PX.portalFail[other] = now end
+            end
         end
+        if F.Stop or PX.portalGen ~= myGen then return end
         PX.portalBusy = false
         local cr = PX.hrp()
-        if cr and (dest - cr.Position).Magnitude > 60 then
-            PX.moveTo(dest, opts.speed or F.FlySpeed or 330, opts.follow, opts.yOff or 6)
+        if cr and (dest - cr.Position).Magnitude > 35 then
+            PX.moveTo(dest, opts.speed or F.FlySpeed, opts.follow, opts.yOff or 6)
         end
-        PX.toast((ok and "Qua cong: " or "Cong loi, bay thang: ") .. tostring(used or (g and g.name) or "?"), ok and "ok" or "err")
+        if ok then
+            PX.setAction("Qua cong: " .. tostring(g.name))
+        elseif not PX.portalWarnedSea[sea] then
+            PX.portalWarnedSea[sea] = true
+            PX.toast("Cong chua mo - tu dong bay thang", "err")
+        end
     end)
     return true
 end
@@ -4668,6 +4864,7 @@ function PX.routeTo(dest, opts)
     opts = opts or {}
     if typeof(dest) == "CFrame" then dest = dest.Position end
     if typeof(dest) ~= "Vector3" then return false end
+    if PX.portalBusy then return true end
     local r = PX.hrp()
     if not r then return false end
     local lbl = tostring(opts.label or "diem den")
@@ -5785,9 +5982,17 @@ function PX.Yoru.stepV3(r)
     return true
 end
 
---====================== [PX-PATCH v6.6] TIKI OUTPOST BOSS MODULE (TYRANT OF THE SKIES) ======================
+--====================== [PX-PATCH v6.9] TIKI OUTPOST POT SMASHER & TYRANT BOSS ======================
 PX.TikiBoss = {
-    state = { status = "Idle", eyes = 0, lastPotT = 0 },
+    state = {
+        status = "Idle",
+        eyes = 0,
+        curPot = nil,
+        curPotStartT = 0,
+        potCooldown = {},
+        forcePots = false,
+        forceStartT = 0,
+    },
 }
 
 function PX.TikiBoss.findBoss()
@@ -5829,28 +6034,84 @@ function PX.TikiBoss.countEyes()
     return count
 end
 
-function PX.TikiBoss.findPot(r)
-    if not r then return nil end
-    local best, bestD = nil, 450
+-- Word-boundary matcher so "Spot" / "Outpost" never false-match as a pot
+function PX.TikiBoss.isPotName(s)
+    local low = string.lower(tostring(s or ""))
+    if low == "" then return false end
+    for _, pat in ipairs({
+        "%f[%a]pots?%f[%A]",
+        "%f[%a]jars?%f[%A]",
+        "%f[%a]vases?%f[%A]",
+        "%f[%a]urns?%f[%A]",
+        "%f[%a]vessels?%f[%A]",
+        "claypot", "amphora", "chum", "breakable",
+    }) do
+        if low:find(pat) then return true end
+    end
+    return false
+end
+
+function PX.TikiBoss.scanPots()
+    local out, seenModel = {}, {}
     safe(function()
         local map = workspace:FindFirstChild("Map")
         local tiki = map and map:FindFirstChild("TikiOutpost")
         if not tiki then return end
-        local kws = PX.CFG.TIKI_BOSS.potKeywords
         for _, obj in ipairs(tiki:GetDescendants()) do
-            if obj:IsA("BasePart") and (obj.CanCollide or obj.Transparency < 0.8) then
-                local low = string.lower(obj.Name)
-                for _, kw in ipairs(kws) do
-                    if low:find(kw, 1, true) then
-                        local d = (obj.Position - r.Position).Magnitude
-                        if d < bestD then best, bestD = obj, d end
-                        break
+            local key = nil
+            local part = nil
+            if obj:IsA("BasePart") then
+                local par = obj.Parent
+                if PX.TikiBoss.isPotName(obj.Name) or (par and PX.TikiBoss.isPotName(par.Name)) then
+                    if obj.Transparency < 0.85 and obj.Size.Magnitude > 0.5 and obj.Size.Magnitude < 32 then
+                        key = (par and par:IsA("Model") and par ~= tiki) and par or obj
+                        part = obj
                     end
                 end
+            elseif obj:IsA("Model") and PX.TikiBoss.isPotName(obj.Name) then
+                local p = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+                if p and p.Transparency < 0.85 and p.Size.Magnitude > 0.5 and p.Size.Magnitude < 32 then
+                    key = obj
+                    part = p
+                end
+            end
+            if key and part and not seenModel[key] then
+                seenModel[key] = true
+                out[#out + 1] = part
             end
         end
     end)
-    return best
+    return out
+end
+
+function PX.TikiBoss.pickNextPot(r)
+    local st = PX.TikiBoss.state
+    local now = os.clock()
+    st.potCooldown = st.potCooldown or {}
+    for p, exp in pairs(st.potCooldown) do
+        if now >= exp or not p or not p.Parent then st.potCooldown[p] = nil end
+    end
+    local pots = PX.TikiBoss.scanPots()
+    if #pots == 0 then return nil, 0 end
+
+    local best, bestD = nil, math.huge
+    for _, p in ipairs(pots) do
+        if not st.potCooldown[p] and p.Parent and p.Transparency < 0.85 then
+            local d = r and (p.Position - r.Position).Magnitude or 0
+            if d < bestD then best, bestD = p, d end
+        end
+    end
+    -- Second/third pass for 3x pot smashing requirement when eyes >= 4 or forcePots is active
+    if not best then
+        st.potCooldown = {}
+        for _, p in ipairs(pots) do
+            if p.Parent and p.Transparency < 0.85 then
+                local d = r and (p.Position - r.Position).Magnitude or 0
+                if d < bestD then best, bestD = p, d end
+            end
+        end
+    end
+    return best, #pots
 end
 
 function PX.TikiBoss.step(r)
@@ -5863,14 +6124,13 @@ function PX.TikiBoss.step(r)
         return false
     end
 
-    -- Priority 1: Fight Tyrant of the Skies if spawned
+    -- Priority 1: Fight Tyrant of the Skies stationary in 1 spot if spawned
     local bp, bm = PX.TikiBoss.findBoss()
     if bp and bm then
+        st.forcePots = false
+        st.curPot = nil
         st.status = "Fighting " .. tostring(bm.Name)
-        if not PX.farmApproach(r, bp, bm, function()
-            local p2 = PX.TikiBoss.findBoss()
-            return p2 and p2.Position or nil
-        end) then
+        if not PX.farmApproach(r, bp, bm, nil, "__TYRANT__", bp.Position) then
             PX.setAction("Tiki Boss: " .. tostring(bm.Name))
             PX.doAttack(F.Weapon)
             if F.Skill then PX.doSkill(F.Weapon) end
@@ -5878,27 +6138,80 @@ function PX.TikiBoss.step(r)
         return true
     end
 
-    -- Priority 2: Break arena pots when 4 eyes are lit
+    -- Priority 2: Smash every arena pot at close range (eyes >= 4 or manual forcePots)
     local eyes = PX.TikiBoss.countEyes()
-    if F.AutoBreakTikiPots and eyes >= 4 then
-        local pot = PX.TikiBoss.findPot(r)
-        if pot then
-            st.status = "Breaking pots (4/4 eyes)..."
-            if (pot.Position - r.Position).Magnitude > 18 then
-                if not PX.Move.target then
-                    PX.routeTo(pot.Position, { label = "Tiki Pot", yOff = 8 })
+    if (F.AutoBreakTikiPots and eyes >= 4) or st.forcePots then
+        if st.forcePots and eyes < 4 and st.forceStartT and (os.clock() - st.forceStartT) >= 25 then
+            st.forcePots = false
+            st.curPot = nil
+        else
+            local pot = st.curPot
+            if not pot or not pot.Parent or pot.Transparency >= 0.85 then
+                local np, total = PX.TikiBoss.pickNextPot(r)
+                st.curPot = np
+                st.curPotStartT = os.clock()
+                pot = np
+                if not pot and (cfg.arenaPos - r.Position).Magnitude > 60 then
+                    PX.clearHold()
+                    if not PX.Move.target then
+                        PX.routeTo(cfg.arenaPos, { label = "Tiki Arena (Chum)", yOff = 6 })
+                    end
+                    st.status = "Bay ve san Tiki quet chum..."
+                    PX.setAction("Tiki Boss: Bay ve san quet chum...")
+                    return true
                 end
-            else
-                if PX.Move.target then PX.stopMove() end
-                PX.doAttack(F.Weapon)
-                if F.Skill then PX.doSkill(F.Weapon) end
+                if not pot and total == 0 and st.forcePots then
+                    st.forcePots = false
+                end
             end
-            PX.setAction("Tiki Boss: Pha binh trieu hoi...")
-            return true
+
+            if pot then
+                local dPot = (pot.Position - r.Position).Magnitude
+                if dPot > 16 then
+                    PX.clearHold()
+                    if not PX.Move.target then
+                        PX.routeTo(pot.Position + Vector3.new(0, 3, 0), { label = "Chum Tiki", yOff = 0 })
+                    end
+                    st.status = string.format("Toi chum Tiki (%dm)", math.floor(dPot))
+                    PX.setAction("Tiki Boss -> Toi chum (" .. math.floor(dPot) .. "m)")
+                    return true
+                end
+
+                if PX.Move.target then PX.stopMove() end
+                PX.clearHold()
+                local stand = pot.Position + Vector3.new(0, 2.6, 2.2)
+                safe(function()
+                    r.CFrame = CFrame.lookAt(stand, pot.Position)
+                    r.AssemblyLinearVelocity = Vector3.zero
+                    r.AssemblyAngularVelocity = Vector3.zero
+                end)
+                PX.equipTool(F.Weapon)
+                local tool = PX.char() and PX.char():FindFirstChildOfClass("Tool")
+                if tool then safe(function() tool:Activate() end) end
+                if VU then
+                    safe(function()
+                        local cam = workspace.CurrentCamera
+                        local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
+                        VU:CaptureController()
+                        VU:ClickButton1(Vector2.new(vp.X / 2, vp.Y / 2))
+                    end)
+                end
+                PX.doAttack(F.Weapon)
+                PX.doSkill(F.Weapon)
+                st.status = "Dang pha chum trieu hoi..."
+                PX.setAction("Tiki Boss: Pha chum trieu hoi...")
+
+                if (not pot.Parent) or pot.Transparency >= 0.85 or (os.clock() - (st.curPotStartT or 0)) >= (cfg.potHitDuration or 1.8) then
+                    st.potCooldown = st.potCooldown or {}
+                    st.potCooldown[pot] = os.clock() + (cfg.potCooldownSec or 18)
+                    st.curPot = nil
+                end
+                return true
+            end
         end
     end
 
-    -- Priority 3: Farm Tiki mobs to light the 4 statue eyes (300 kills total)
+    -- Priority 3: Farm Tiki mobs stationary in 1 spot to reach 4/4 glowing eyes
     local mp, mm = PX.nearestMobAny(4500, cfg.mobs)
     if not mp then
         PX.clearHold()
@@ -5910,10 +6223,8 @@ function PX.TikiBoss.step(r)
         return true
     end
     st.status = string.format("Farm %s (%d/4 eyes)", tostring(mm and mm.Name or "Tiki Mob"), eyes)
-    if not PX.farmApproach(r, mp, mm, function()
-        local p2 = PX.nearestMobAny(4500, cfg.mobs)
-        return p2 and p2.Position or nil
-    end) then
+    local camp = PX.campCenterForMob and PX.campCenterForMob(mm and mm.Name) or mp.Position
+    if not PX.farmApproach(r, mp, mm, nil, "__TIKI_MOBS__", camp) then
         PX.setAction("Tiki Farm: " .. tostring(mm and mm.Name or "Mob"))
         PX.doAttack(F.Weapon)
         if F.Skill then PX.doSkill(F.Weapon) end
@@ -6201,14 +6512,16 @@ function PX.loadConfig()
     for k, v in pairs(t) do
         if F[k] ~= nil and not PX.CFG_SKIP[k] and type(v) == type(F[k]) then F[k] = v end
     end
-    F.FlySpeed = math.clamp(F.FlySpeed or 325, 120, 360)
+    F.FlySpeed = math.clamp(tonumber(F.FlySpeed) or 295, 120, 305)
+    if F.FlySpeed > 305 then F.FlySpeed = 295 end
     F.FlyHeight = math.clamp(F.FlyHeight or 120, 40, 350)
     -- [PX-PATCH v6.6] Always auto-enable water support, portal routing & submarine on startup
     F.WalkOnWater = true
     F.UsePortal = true
     F.UseSub = true
-    F.Height = math.clamp(tonumber(F.Height) or 22, 10, 80)
-    if F.Height < 22 then F.Height = 22 end
+    F.Height = math.clamp(tonumber(F.Height) or 19, 10, 80)
+    if (tonumber(F.BringRing) or 9) == 9 then F.BringRing = 1.2 end
+    if (tonumber(F.BringDrop) or 3) == 3 then F.BringDrop = 14 end
     F.ChestDelay = math.clamp(F.ChestDelay or 8, 0, 40)
     F.WindowTrans = math.clamp(tonumber(F.WindowTrans) or 2, 0, 50)
     PX.applyTheme(F.Theme)
@@ -6800,20 +7113,29 @@ function PX.buildTabFarm()
         if r then PX.questNPCPos = r.Position; PX.toast("Da luu NPC Quest!", "ok") end
     end, 17)
 
-    -- [PX-PATCH v6.6] Tiki Outpost Boss (Tyrant of the Skies)
+    -- [PX-PATCH v6.9] Tiki Outpost Boss (Tyrant of the Skies) + Manual Pot Smasher
     PX.section(pg, "TIKI BOSS (TYRANT OF THE SKIES)", 20)
     PX.tyrantStatusLbl = PX.infoRow(pg, "Tyrant of the Skies: Khong co", 21)
     PX.tyrantEyesLbl = PX.infoRow(pg, "Eyes Tyrant Status: 0/4", 22)
     PX.toggle(pg, "Farm Tyrant + Tiki Mobs", "AutoTikiBoss", function(v)
-        if not v then PX.clearHold(); PX.stopMove() end
+        if not v then PX.TikiBoss.state.forcePots = false; PX.TikiBoss.state.curPot = nil; PX.clearHold(); PX.stopMove() end
     end, 23, "Tu farm quai Tiki len 4 mat & danh Tyrant of the Skies")
-    PX.toggle(pg, "Break Pots & Summon Boss", "AutoBreakTikiPots", nil, 24, "Du 4 mat tu pha binh trieu hoi Tyrant")
+    PX.toggle(pg, "Break Pots & Summon Boss", "AutoBreakTikiPots", nil, 24, "Du 4 mat tu pha chum trieu hoi Tyrant")
+    PX.button(pg, "Pha Chum Trieu Hoi Ngay", function()
+        PX.TikiBoss.state.forcePots = true
+        PX.TikiBoss.state.forceStartT = os.clock()
+        PX.TikiBoss.state.potCooldown = {}
+        PX.TikiBoss.state.curPot = nil
+        F.AutoTikiBoss = true
+        PX.syncAll()
+        PX.toast("Dang quet & pha toan bo Chum Tiki!", "ok")
+    end, 25, nil, "Quet toan bo chum/binh o san Tiki va pha lien tiep de goi Boss")
 
-    PX.section(pg, "SELECT MOB", 25)
-    PX.mobDrop = PX.dropdown(pg, "Chon Quai", "SelectedMob", PX.listMobNames, 26, function(v)
+    PX.section(pg, "SELECT MOB", 27)
+    PX.mobDrop = PX.dropdown(pg, "Chon Quai", "SelectedMob", PX.listMobNames, 28, function(v)
         if v ~= "No mobs found" then F.MobName = v; PX.syncAll() end
     end)
-    PX.button(pg, "Lam moi danh sach Quai", function() if PX.mobDrop then PX.mobDrop.refresh() end; PX.toast("Refreshed Mobs") end, 27)
+    PX.button(pg, "Lam moi danh sach Quai", function() if PX.mobDrop then PX.mobDrop.refresh() end; PX.toast("Refreshed Mobs") end, 29)
     PX.toggle(pg, "Auto Farm Quai da chon", "FarmSelectedMob", function(v)
         if v and (F.SelectedMob == "" or F.SelectedMob == "No mobs found") then
             local all = PX.listMobNames()
@@ -6823,8 +7145,8 @@ function PX.buildTabFarm()
         elseif not v then
             PX.clearHold(); PX.stopMove()
         end
-    end, 28)
-    PX.textbox(pg, "Loc ten quai", "MobName", 29)
+    end, 30)
+    PX.textbox(pg, "Loc ten quai", "MobName", 31)
 
     PX.section(pg, "BOSS FARM", 35)
     PX.bossStatusLbl = PX.infoRow(pg, "Boss Status: Chua chon Boss", 36)
@@ -7164,11 +7486,12 @@ function PX.buildTabSettings()
     PX.toggle(pg, "Walk on Water (Tu dong dung tren nuoc)", "WalkOnWater", function(v)
         if not v then PX.cleanupWalkOnWater() end
     end, 2, "Tu dong bat san - dung/di tren mat bien khong chim, khong mat mau")
-    PX.numbox(pg, "Toc do bay (120-360)", "FlySpeed", 15, 120, 360, 3)
+    PX.numbox(pg, "Toc do bay (120-305)", "FlySpeed", 10, 120, 305, 3)
     PX.numbox(pg, "Do cao bay mac dinh", "FlyHeight", 20, 40, 350, 4)
     PX.toggle(pg, "Bay tu do (WASD)", "Fly", function(v) if not v then PX.stopMove() end end, 5)
     PX.toggle(pg, "Tu cuu khi ket (Anti-Stuck)", "AntiStuck", nil, 6)
     PX.button(pg, "Dung bay ngay lap tuc", function()
+        if PX.cancelPortalHop then PX.cancelPortalHop() end
         PX.cancelSubTrip(); PX.stopMove(); PX.clearHold(); PX.toast("Da dung bay")
     end, 7)
 
@@ -7283,21 +7606,18 @@ PX.uiVisible = false
 PX.FloatBtn = PX.mk("TextButton", {
     BackgroundColor3 = THEME.Panel,
     BackgroundTransparency = 0.04,
-    Position = UDim2.new(0, 14, 1, -64),
-    Size = UDim2.new(0, 44, 0, 44),
+    Position = UDim2.new(0, 14, 1, -68),
+    Size = UDim2.new(0, 48, 0, 48),
     BorderSizePixel = 0,
-    Font = Enum.Font.GothamBlack,
-    Text = "PX",
-    TextColor3 = THEME.Accent,
-    TextSize = 14.5,
+    Text = "",
     AutoButtonColor = false,
     Visible = false,
 }, sg)
-PX.corner(PX.FloatBtn, 22)
-PX.FloatStroke = PX.mk("UIStroke", { Color = THEME.Accent, Thickness = 1.8, Transparency = 0.08 }, PX.FloatBtn)
+PX.corner(PX.FloatBtn, 24)
+PX.FloatStroke = PX.mk("UIStroke", { Color = THEME.Accent, Thickness = 2, Transparency = 0.08 }, PX.FloatBtn)
+PX.buildCrestIcon(PX.FloatBtn, "orb")
 PX.bindAccent(function()
     PX.FloatBtn.BackgroundColor3 = THEME.Panel
-    PX.FloatBtn.TextColor3 = THEME.Accent
     PX.FloatStroke.Color = THEME.Accent
 end)
 
@@ -7344,7 +7664,7 @@ end
 PX.FloatBtn.MouseButton1Click:Connect(function() if not PX.fMoved then PX.setVisible(true) end end)
 PX.HideBtn.MouseButton1Click:Connect(function()
     PX.setVisible(false)
-    PX.toast(F.Lang == "en" and "UI Hidden - LeftCtrl or PX button" or "Da an UI - Ctrl Trai / nut PX")
+    PX.toast(F.Lang == "en" and "UI Hidden - LeftCtrl or floating icon" or "Da an UI - Ctrl Trai / nut icon goc trai")
 end)
 if UIS then
     safe(function()
@@ -7373,6 +7693,7 @@ if plr then
     safe(function()
         plr.CharacterAdded:Connect(function(c)
             task.wait(1)
+            if PX.cancelPortalHop then PX.cancelPortalHop() end
             PX.cancelSubTrip(); PX.stopMove(); PX.clearHold(); PX.safeSkyActive = false
             PX.origCollide, PX.noclipParts, PX.noclipChar = {}, {}, nil
             local h = PX.hum()
@@ -7416,30 +7737,28 @@ function PX.farmWant()
     local m = F.FarmMode
     if m == "Name" or m == "Mastery" then return (F.MobName ~= "" and F.MobName) or F.SelectedMob or "" end
     if m == "Quest" then
-        -- [PX-PATCH v6.3m] dung ten quai chuan tu bang quest (tranh lech so nhieu/ten hien thi)
         local q = PX.questTargetMob()
         if q ~= "" then return q end
         return ""
     end
+    -- [PX-PATCH v6.9] Allow Submerged endgame quests (Lv 2600..3000) via submarine
+    local subUnavailable = (F.UseSub == false) or PX.subCooling()
+        or ((PX.subSkipT or 0) ~= 0 and (os.clock() - PX.subSkipT) < 180)
     if m == "Level" then
-        local lvl = safe(function() return plr.Data.Level.Value end) or 0
         if PX.hasQuest() then
             local q = PX.questTargetMob()
             if q and q ~= "" then
                 local qq = PX.questForMob(q)
                 local isSubQ = qq and tostring(qq[3]):find("Submerged", 1, true) ~= nil
-                if not (isSubQ and (lvl >= 2750 or PX.subCooling())) then
+                if not (isSubQ and subUnavailable and not PX.inSubmergedZone()) then
                     return q
                 end
             end
         end
         local cq = PX.currentQuest()
         local isSub = cq and tostring(cq[3]):find("Submerged", 1, true) ~= nil
-        local subBlocked = isSub and (lvl >= 2750
-            or PX.subCooling()
-            or ((PX.subSkipT or 0) ~= 0 and (os.clock() - PX.subSkipT) < 180))
-        if subBlocked or (lvl >= 2750 and tostring(F.QuestOverride or "") == "") then
-            local hi = PX.bestSpawnMobForLevel(math.max(lvl, 2750))
+        if isSub and subUnavailable and not PX.inSubmergedZone() then
+            local hi = PX.bestSpawnMobForLevel(2749)
             if hi then return hi end
             return "Skull Slayer"
         end
@@ -7448,37 +7767,64 @@ function PX.farmWant()
     return ""
 end
 
-function PX.areaForMob(want, cq)
-    if want and want ~= "" then
-        local qt = safe(PX.questTableForSea)
-        if type(qt) == "table" then
-            for _, q in ipairs(qt) do
-                if PX.nameMatch(q[2], want) and PX.QUEST_AREA[q[3]] then
-                    return PX.QUEST_AREA[q[3]]
+-- [PX-PATCH v6.9] Compute densest fixed camp centroid so player locks at 1 spot per mob camp
+function PX.campCenterForMob(want, cq)
+    local target = (want and want ~= "" and want) or (cq and cq[2])
+    if target and target ~= "" then
+        local wo = workspace:FindFirstChild("_WorldOrigin")
+        local es = wo and wo:FindFirstChild("EnemySpawns")
+        if es then
+            local pts = {}
+            for _, s in ipairs(es:GetChildren()) do
+                if PX.nameMatch(s.Name, target) then
+                    local pos = safe(function()
+                        if s:IsA("BasePart") then return s.Position end
+                        local p = s:FindFirstChild("HumanoidRootPart") or s.PrimaryPart
+                        return p and p.Position or s:GetPivot().Position
+                    end)
+                    if pos then pts[#pts + 1] = pos end
                 end
+            end
+            if #pts > 0 then
+                local bestSeed, bestCnt = pts[1], -1
+                for _, a in ipairs(pts) do
+                    local cnt = 0
+                    for _, b in ipairs(pts) do
+                        if (a - b).Magnitude <= 260 then cnt = cnt + 1 end
+                    end
+                    if cnt > bestCnt then bestSeed, bestCnt = a, cnt end
+                end
+                local sumX, sumZ, maxY, n = 0, 0, -math.huge, 0
+                for _, p in ipairs(pts) do
+                    if (p - bestSeed).Magnitude <= 240 then
+                        sumX, sumZ, n = sumX + p.X, sumZ + p.Z, n + 1
+                        if p.Y > maxY then maxY = p.Y end
+                    end
+                end
+                if n > 0 then return Vector3.new(sumX / n, maxY, sumZ / n) end
             end
         end
     end
-    if cq and cq[3] and PX.QUEST_AREA[cq[3]] then return PX.QUEST_AREA[cq[3]] end
-    return nil
+    return PX.areaForMob(want, cq)
 end
 
 function PX.handleQuest(r)
     if PX.hasQuest() then return false end
-    -- [PX-PATCH v6.3n] dang di tau ngam -> cho, khong bao gio bay xuyen nuoc
     if PX.stepSubTrip() then return true end
     if os.clock() - PX.questTick < 2.5 then return false end
     local cq = (F.FarmSelectedMob and PX.questForMob(F.SelectedMob)) or PX.currentQuest()
     if not cq then return false end
     local qName = tostring(cq[3] or "")
-    -- Quest o Submerged: xuong bang tau ngam truoc da, roi moi noi chuyen NPC
     if PX.questIsSubmerged(nil, cq) and not PX.inSubmergedZone() then
-        if F.UseSub == false or PX.subCooling()
-            or ((PX.subSkipT or 0) ~= 0 and (os.clock() - PX.subSkipT) < 180) then
-            return false
+        local subUnavailable = (F.UseSub == false) or PX.subCooling()
+            or ((PX.subSkipT or 0) ~= 0 and (os.clock() - PX.subSkipT) < 180)
+        if subUnavailable then
+            local fallbackQ = PX.questForMob("Skull Slayer")
+            if fallbackQ then cq = fallbackQ; qName = tostring(cq[3] or "") else return false end
+        else
+            PX.beginSubTrip(nil)
+            return true
         end
-        PX.beginSubTrip(nil)
-        return true
     end
     if PX.questFailName == qName and (os.clock() - (PX.questFailT or 0) < 25) then return false end
     local npcPos = PX.resolveQuestNPCPos(cq) or PX.questNPCPos
@@ -7500,21 +7846,31 @@ function PX.handleQuest(r)
         ok = PX.hasQuest()
         if not ok then PX.questFailName = qName; PX.questFailT = os.clock() end
     else
-        ok = PX.startQuest()
+        PX.invoke("StartQuest", cq[3], cq[4])
+        task.wait(0.45)
+        ok = PX.hasQuest()
+        if ok then
+            PX.questNPCPos = PX.resolveQuestNPCPos(cq) or r.Position
+            PX.questFailName = nil
+        else
+            PX.questFailName = qName
+            PX.questFailT = os.clock()
+        end
     end
     if ok then PX.questTick = 0 end
     return false
 end
 
--- Bay toi quai roi giu 1 vi tri co dinh tren cao, gom quai xuong duoi (khong lock theo quai)
-function PX.farmApproach(r, part, model, followFn)
-    local hgt = math.clamp(tonumber(F.Height) or 22, 10, 80)
-    -- Neu quai o duoi nuoc: moi diem bay/follow deu duoc nang len mat nuoc (khong lan xuong day)
+-- [PX-PATCH v6.9] Lock stationary at 1 fixed camp spot, stack all mobs tightly right beneath player
+function PX.farmApproach(r, part, model, followFn, mobKey, campPos)
+    local hgt = math.clamp(tonumber(F.Height) or 19, 10, 80)
+    local key = tostring(mobKey or (model and model.Name) or "")
+    local inSub = PX.inSubmergedZone and PX.inSubmergedZone()
     local follow = followFn
-    if followFn then
+    if not campPos and followFn then
         follow = function()
             local v = safe(followFn)
-            if typeof(v) == "Vector3" and F.BringMob then
+            if typeof(v) == "Vector3" and F.BringMob and not inSub then
                 local wyf = PX.waterSurfaceY(v)
                 if wyf then return Vector3.new(v.X, wyf + 20, v.Z) end
             end
@@ -7523,39 +7879,39 @@ function PX.farmApproach(r, part, model, followFn)
     end
     local sp = PX.Hold.staticPos
     if sp then
-        local reach = math.max(tonumber(F.BringRange) or 280, hgt + 45)
-        if PX.planarDist(part.Position, sp) > reach then
+        local reach = math.max(tonumber(F.BringRange) or 340, 360)
+        if PX.Hold.mobKey ~= key or PX.planarDist(part.Position, sp) > reach then
             PX.clearHold()
             sp = nil
         end
     end
     if not sp then
-        local flyPos = part.Position
-        local wy0 = (F.BringMob and PX.waterSurfaceY(part.Position)) or nil
-        if wy0 then flyPos = Vector3.new(part.Position.X, wy0 + 20, part.Position.Z) end
-        if (flyPos - r.Position).Magnitude > hgt + 30 then
+        local anchorBase = campPos or part.Position
+        local wy0 = (F.BringMob and not inSub and PX.waterSurfaceY(anchorBase)) or nil
+        if wy0 then anchorBase = Vector3.new(anchorBase.X, wy0 + 20, anchorBase.Z) end
+        local targetSpot = Vector3.new(anchorBase.X, anchorBase.Y + hgt, anchorBase.Z)
+        if (targetSpot - r.Position).Magnitude > 34 then
             PX.clearHold()
             if not PX.Move.target then
-                -- [PX-PATCH v6.3n] quai o khac dao (>900 studs) -> cong dich chuyen truoc, roi bay muot
-                PX.routeTo(flyPos, { label = tostring(model and model.Name or "Quai"), yOff = hgt, follow = follow })
+                PX.routeTo(anchorBase, { label = tostring(model and model.Name or key), yOff = hgt, follow = (campPos and nil or follow) })
             end
             return true
         end
         if PX.Move.target then PX.stopMove() end
-        local sy = part.Position.Y + hgt
-        local wy = F.BringMob and PX.waterSurfaceY(part.Position) or nil
-        if wy and sy < wy + 20 then sy = wy + 20 end
-        sp = Vector3.new(part.Position.X, sy, part.Position.Z)
+        sp = targetSpot
         PX.Hold.staticPos = sp
         PX.Hold.anchor = sp
+        PX.Hold.mobKey = key
+        PX.Hold.emptyT = nil
+        PX.Hold.locked = false
         PX.Hold.part, PX.Hold.model, PX.Hold.customY = nil, model, hgt
     else
         if PX.Move.target then PX.stopMove() end
+        PX.Hold.emptyT = nil
         PX.Hold.part, PX.Hold.model, PX.Hold.customY = nil, model, hgt
     end
     if F.BringMob then
-        local cluster = Vector3.new(PX.Hold.staticPos.X, PX.Hold.staticPos.Y, PX.Hold.staticPos.Z)
-        PX.bringMobs(model, cluster)
+        PX.bringMobs(model, PX.Hold.staticPos)
     end
     return false
 end
@@ -7563,17 +7919,22 @@ end
 function PX.farmStep(r)
     local m = F.FarmSelectedMob and "Name" or F.FarmMode
     if m == "Bones" then
+        local bonesCamp = Vector3.new(-9500, 145, 5780)
         local part, model = PX.nearestMobAny(4000, PX.BONE_MOBS)
         if not part then
+            if PX.Hold.staticPos and PX.Hold.mobKey == "__BONES__" and (PX.Hold.staticPos - r.Position).Magnitude <= 65 then
+                PX.Hold.emptyT = PX.Hold.emptyT or os.clock()
+                if (os.clock() - PX.Hold.emptyT) < 14 then
+                    PX.setAction("Cho quai Bones hoi sinh tai cho...")
+                    return
+                end
+            end
             PX.clearHold()
-            if not PX.Move.target then PX.moveTo(Vector3.new(-9500, 145, 5780), F.FlySpeed, nil, 25) end
+            if not PX.Move.target then PX.routeTo(bonesCamp, { label = "Haunted Castle", yOff = 22 }) end
             PX.setAction("Bones -> Haunted Castle")
             return
         end
-        if PX.farmApproach(r, part, model, function()
-            local p2 = PX.nearestMobAny(4000, PX.BONE_MOBS)
-            return p2 and p2.Position or nil
-        end) then return end
+        if PX.farmApproach(r, part, model, nil, "__BONES__", bonesCamp) then return end
         PX.setAction("Farm Bones: " .. model.Name)
         PX.doAttack(F.Weapon)
         if F.Skill then PX.doSkill(F.Weapon) end
@@ -7581,6 +7942,7 @@ function PX.farmStep(r)
     end
 
     if m == "Katakuri" then
+        local cakeCamp = Vector3.new(-2037, 65, -12550)
         local boss = PX.nearestMobAny(4000, { "Cake Prince", "Dough King", "Katakuri" })
         local part, model
         if boss then
@@ -7590,30 +7952,29 @@ function PX.farmStep(r)
             part, model = PX.nearestMobAny(4000, PX.CAKE_MOBS)
         end
         if not part then
-            PX.clearHold()
             if F.AutoCakeDim then PX.invoke("CakePrinceSpawner") end
-            if not PX.Move.target then PX.moveTo(Vector3.new(-2037, 65, -12550), F.FlySpeed, nil, 25) end
+            if PX.Hold.staticPos and PX.Hold.mobKey == "__CAKE__" and (PX.Hold.staticPos - r.Position).Magnitude <= 65 then
+                PX.Hold.emptyT = PX.Hold.emptyT or os.clock()
+                if (os.clock() - PX.Hold.emptyT) < 14 then
+                    PX.setAction("Cho quai Cake hoi sinh tai cho...")
+                    return
+                end
+            end
+            PX.clearHold()
+            if not PX.Move.target then PX.routeTo(cakeCamp, { label = "Cake Loaf", yOff = 22 }) end
             PX.setAction("Katakuri -> Cake Loaf")
             return
         end
-        if PX.farmApproach(r, part, model, function()
-            local b2 = PX.nearestMobAny(4000, { "Cake Prince", "Dough King", "Katakuri" })
-            if b2 then return b2.Position end
-            local p2 = PX.nearestMobAny(4000, PX.CAKE_MOBS)
-            return p2 and p2.Position or nil
-        end) then return end
+        if PX.farmApproach(r, part, model, nil, "__CAKE__", cakeCamp) then return end
         PX.setAction("Farm Katakuri: " .. model.Name)
         PX.doAttack(F.Weapon)
         if F.Skill then PX.doSkill(F.Weapon) end
         return
     end
 
-    local lvlNow = safe(function() return plr.Data.Level.Value end) or 0
-    -- [PX-PATCH v6.3n] dang di tau ngam -> dung yen cho, khong bay xuyen nuoc
+    -- [PX-PATCH v6.9] Always take & turn in quests including endgame Submerged Lv 2600..3000
     if PX.stepSubTrip() then return end
-    local skipQuest = (m == "Level" and lvlNow >= 2750 and not PX.hasQuest())
-    if F.Quest and not skipQuest and (m == "Quest" or m == "Level" or (F.FarmSelectedMob and PX.questForMob(F.SelectedMob) ~= nil)) then
-        -- [PX-PATCH v6.3m] quest xong -> ve NPC tra -> nhan quest moi, khong farm tiep vo ich
+    if F.Quest and (m == "Quest" or m == "Level" or (F.FarmSelectedMob and PX.questForMob(F.SelectedMob) ~= nil)) then
         if PX.hasQuest() and PX.questProgress() then
             if PX.turnInQuest(r) then return end
         end
@@ -7626,6 +7987,14 @@ function PX.farmStep(r)
     local part, model = PX.nearestMob(rng, want)
 
     if not part then
+        -- Stay completely still at camp anchor for up to 14s waiting for current wave to respawn
+        if PX.Hold.staticPos and PX.Hold.mobKey == tostring(want) and (PX.Hold.staticPos - r.Position).Magnitude <= 65 then
+            PX.Hold.emptyT = PX.Hold.emptyT or os.clock()
+            if (os.clock() - PX.Hold.emptyT) < 14 then
+                PX.setAction("Cho quai hoi sinh tai cho: " .. tostring(want))
+                return
+            end
+        end
         PX.clearHold()
         if PX.enterSubmergedIfNeeded(r, want) then return end
         if PX.stepSubTrip() then return end
@@ -7635,25 +8004,20 @@ function PX.farmStep(r)
             PX.setAction("Cho tau ngam xuong Dao Ca Tiki")
             return
         end
-        local sp = PX.spawnPointFor(want) or (cq and PX.spawnPointFor(cq[2]))
-        local spPos = sp and safe(function() return sp:IsA("BasePart") and sp.Position or sp:GetPivot().Position end)
-        local dest = spPos or PX.areaForMob(want, cq)
+        local dest = PX.campCenterForMob(want, cq)
         if dest then
-            local wyD = F.BringMob and PX.waterSurfaceY(dest) or nil
+            local wyD = F.BringMob and not PX.inSubmergedZone() and PX.waterSurfaceY(dest) or nil
             if wyD then dest = Vector3.new(dest.X, wyD + 20, dest.Z) end
             if not PX.Move.target then
-                -- [PX-PATCH v6.3n] di qua router: xa thi dung cong, gan thi bay muot
-                PX.routeTo(dest, { label = "bai " .. tostring(want), yOff = math.min(tonumber(F.Height) or 22, 35) })
+                PX.routeTo(dest, { label = "bai " .. tostring(want), yOff = math.clamp(tonumber(F.Height) or 19, 10, 80) })
             end
             PX.setAction("Toi bai: " .. tostring(want))
         end
         return
     end
 
-    if PX.farmApproach(r, part, model, function()
-        local p2 = PX.nearestMob(rng, want)
-        return p2 and p2.Position or nil
-    end) then return end
+    local campPos = PX.campCenterForMob(want, cq)
+    if PX.farmApproach(r, part, model, nil, want, campPos) then return end
 
     if m == "Mastery" then
         local mh = model:FindFirstChildOfClass("Humanoid")
@@ -8130,21 +8494,31 @@ end
 function PX.playIntro()
     local card = PX.mk("Frame", {
         BackgroundColor3 = THEME.Panel,
-        BackgroundTransparency = 0.08,
+        BackgroundTransparency = 0.04,
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.new(0.5, 0, 0.5, 0),
-        Size = UDim2.new(0, 240, 0, 96),
+        Size = UDim2.new(0, 260, 0, 128),
         BorderSizePixel = 0,
         ZIndex = 50,
     }, sg)
     PX.introOverlay = card
-    PX.corner(card, 10)
-    PX.mk("UIStroke", { Color = THEME.Accent, Thickness = 1.4, Transparency = 0.2 }, card)
+    PX.corner(card, 12)
+    PX.mk("UIStroke", { Color = THEME.Accent, Thickness = 1.6, Transparency = 0.15 }, card)
     local sc = PX.mk("UIScale", { Scale = 0.8 }, card)
+    local introCrest = PX.mk("Frame", {
+        BackgroundColor3 = THEME.Accent,
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 14),
+        Size = UDim2.new(0, 32, 0, 32),
+        BorderSizePixel = 0,
+        ZIndex = 51,
+    }, card)
+    PX.corner(introCrest, 9)
+    PX.buildCrestIcon(introCrest, "filled")
     PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 0, 0, 18),
-        Size = UDim2.new(1, 0, 0, 26),
+        Position = UDim2.new(0, 0, 0, 52),
+        Size = UDim2.new(1, 0, 0, 24),
         Font = Enum.Font.GothamBlack,
         Text = "PULSEX HUB",
         TextColor3 = THEME.Text,
@@ -8153,10 +8527,10 @@ function PX.playIntro()
     }, card)
     PX.mk("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(0, 0, 0, 44),
+        Position = UDim2.new(0, 0, 0, 76),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "Blox Fruits  •  v6.7",
+        Text = "Blox Fruits  •  v6.9",
         TextColor3 = THEME.Accent,
         TextSize = 11,
         ZIndex = 51,
@@ -8164,8 +8538,8 @@ function PX.playIntro()
     local barBg = PX.mk("Frame", {
         BackgroundColor3 = THEME.Input,
         AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0, 70),
-        Size = UDim2.new(0, 180, 0, 5),
+        Position = UDim2.new(0.5, 0, 0, 102),
+        Size = UDim2.new(0, 190, 0, 5),
         BorderSizePixel = 0,
         ZIndex = 51,
     }, card)
@@ -8189,7 +8563,7 @@ function PX.playIntro()
 end
 
 --====================== START ======================
-PX.setAction("PulseX v6.7")
+PX.setAction("PulseX v6.9")
 task.spawn(function()
     safe(PX.playIntro)
     safe(function() if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end end)
@@ -8200,8 +8574,8 @@ task.spawn(function()
         PX.fit()
         PX.scr.Scale = PX.baseScale
     end
-    PX.toast(F.Lang == "en" and "PulseX Hub v6.7 Ready! (LeftCtrl)" or "PulseX Hub v6.7 San sang! (Ctrl Trai)", "ok")
+    PX.toast(F.Lang == "en" and "PulseX Hub v6.9 Ready! (LeftCtrl)" or "PulseX Hub v6.9 San sang! (Ctrl Trai)", "ok")
 end)
 safe(function()
-    print("[PulseX] v6.7 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX] v6.9 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
