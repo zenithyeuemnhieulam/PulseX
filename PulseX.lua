@@ -151,6 +151,20 @@ local F = {
     -- [PX-PATCH v6.6] Tiki Outpost Boss (Tyrant of the Skies)
     AutoTikiBoss      = false,
     AutoBreakTikiPots = true,
+    -- [PX-PATCH v7.0] Christmas Event & Volcano (Prehistoric Island)
+    AutoChristmas       = false,
+    AutoXmasGifts       = true,
+    AutoXmasChimney     = true,
+    AutoXmasCandy       = true,
+    AutoXmasKrampus     = true,
+    AutoXmasGacha       = false,
+    AutoVolcano         = false,
+    AutoVolcanoSail     = true,
+    AutoVolcanoStart    = true,
+    AutoVolcanoPressure = true,
+    AutoVolcanoGolems   = true,
+    AutoVolcanoLoot     = true,
+    VolcanoWeapon       = "Auto (Skull Guitar)",
     -- webhook
     HookURL        = "",
     DiscordUserId  = "",             -- [PX-PATCH v6.4] optional Discord user ID mention
@@ -241,6 +255,33 @@ PX.CFG = {
         bossNames      = { "Tyrant of the Skies", "Tyrant" },
         mobs           = { "Isle Outlaw", "Island Boy", "Sun-kissed Warrior", "Isle Champion", "Serpent Hunter", "Skull Slayer" },
         potKeywords    = { "pot", "jar", "vase", "urn", "vessel", "claypot", "amphora", "chum", "breakable" },
+    },
+    -- [PX-PATCH v7.0] Christmas Event config (North Pole, Santa Chimneys, Gift Boxes, Krampus, Gacha)
+    CHRISTMAS = {
+        islandKeywords     = { "north pole", "christmas", "winter event", "xmas" },
+        santaNames         = { "Santa", "Santa Claus", "Saint Nick" },
+        treeElfNames       = { "Tree Elf", "Christmas Tree Elf", "Elf" },
+        bossNames          = { "Krampus", "Grinch", "Santa Boss" },
+        mobKeywords        = { "elf", "candy", "grinch", "nutcracker", "gingerbread", "reindeer", "snow demon", "snowman", "frost" },
+        giftKeywords       = { "present", "gift", "christmasgift", "holidaygift", "giftbox" },
+        chimneyKeywords    = { "chimney", "fireplace" },
+        chimneyCooldownSec = 35,
+        boxHitDuration     = 1.6,
+        boxCooldownSec     = 16,
+        gachaInterval      = 8,
+    },
+    -- [PX-PATCH v7.0] Volcano / Prehistoric Island config (Sea Danger 6, Fossil Relic, Pressure Cracks, Lava Golems, Rewards)
+    VOLCANO = {
+        requiredSea      = 3,
+        zone6Pos         = Vector3.new(-36500, 12, 3400),
+        islandKeywords   = { "prehistoric", "volcano" },
+        golemNames       = { "Lava Golem", "Volcanic Golem", "Magma Golem", "Prehistoric" },
+        crackKeywords    = { "crack", "vent", "pressure", "hotspot", "geyser", "fissure", "magmarock" },
+        relicKeywords    = { "relic", "fossil", "skull", "altar", "pedestal" },
+        rewardKeywords   = { "dragonegg", "dragon egg", "dinobone", "dinosaur bone", "fossilbone", "egg", "bone" },
+        crackHitDuration = 1.6,
+        crackCooldownSec = 8,
+        safeRoofOffset   = 88,
     },
 }
 
@@ -1294,7 +1335,7 @@ PX.VerLbl = PX.mk("TextLabel", {
     Position = UDim2.new(1, -104, 0, 0),
     Size = UDim2.new(0, 94, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "PulseX v6.9",
+    Text = "PulseX v7.0",
     TextColor3 = THEME.Accent,
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Right,
@@ -2534,6 +2575,13 @@ function PX.panic()
     PX.safeSkyActive = false
     if PX.cancelPortalHop then PX.cancelPortalHop() end
     if PX.cancelSubTrip then PX.cancelSubTrip() end
+    if PX.Christmas and PX.Christmas.state then
+        PX.Christmas.state.curBox = nil
+        PX.Christmas.state.curChimney = nil
+    end
+    if PX.Volcano and PX.Volcano.state then
+        PX.Volcano.state.curCrack = nil
+    end
     PX.clearHold()
     PX.stopMove()
     PX.releaseFlightRig()
@@ -3325,7 +3373,7 @@ function PX.stepWalkOnWater()
     local now = os.clock()
     local inSub = (PX.inSubmergedZone and PX.inSubmergedZone()) or rp.Y < -18
     local subBoarding = PX.Sub and PX.Sub.phase == "board"
-    local aerialFarm = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss) and rp.Y > 8
+    local aerialFarm = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or F.AutoChristmas or F.AutoVolcano) and rp.Y > 8
     local flying = PX.Move.active or PX.portalBusy or (PX.Move.target ~= nil) or (PX.Hold.staticPos ~= nil) or (PX.Hold.part ~= nil) or F.Fly or PX.safeSkyActive or aerialFarm
 
     -- Probe Terrain water surface occasionally when near sea level
@@ -3619,7 +3667,7 @@ function PX.stopMove()
     PX.Move.curVel = Vector3.zero
     PX.Move.prevFramePos = nil
     PX.Move.unstuckUntil = 0
-    local farmHold = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss
+    local farmHold = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or F.AutoChristmas or F.AutoVolcano
     if not PX.Hold.part and not PX.Hold.staticPos and not F.Fly and not PX.safeSkyActive and not farmHold then
         PX.releaseFlightRig()
     else
@@ -3747,7 +3795,7 @@ function PX.stepMove(dt)
 
     -- [PX-PATCH v6.9] Zero-drift stationary pin (never thrown off-spot by M1/skill lunges)
     if not PX.Move.target then
-        if PX.Hold.staticPos and (F.RaidAuto or F.RaidKill or F.Farm or F.FarmSelectedMob or F.BossAuto or F.AutoTikiBoss) then
+        if PX.Hold.staticPos and (F.RaidAuto or F.RaidKill or F.Farm or F.FarmSelectedMob or F.BossAuto or F.AutoTikiBoss or F.AutoChristmas or F.AutoVolcano) then
             PX.ensureZeroBV()
             local sp = PX.Hold.staticPos
             local inSub = PX.inSubmergedZone and PX.inSubmergedZone()
@@ -3780,7 +3828,7 @@ function PX.stepMove(dt)
             end
             return
         end
-        local activeHold = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss)
+        local activeHold = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or F.AutoChristmas or F.AutoVolcano)
         if activeHold and PX.Hold.part and PX.Hold.part.Parent and PX.isAliveModel(PX.Hold.model) then
             PX.ensureZeroBV()
             local oy = PX.Hold.customY or (F.Height or 12)
@@ -3805,7 +3853,7 @@ function PX.stepMove(dt)
             PX.setRigLook(PX.Hold.look, r.Position)
         else
             if PX.Hold.part or PX.Hold.staticPos then PX.clearHold() end
-            local keepRig = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss
+            local keepRig = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or F.AutoChristmas or F.AutoVolcano
             if (PX.flyLV or PX.flyAO or PX.flyBV or PX.flyBG) and not keepRig then PX.releaseFlightRig() end
         end
         return
@@ -6232,6 +6280,810 @@ function PX.TikiBoss.step(r)
     return true
 end
 
+--====================== [PX-PATCH v7.0] CHRISTMAS EVENT MODULE ======================
+PX.Christmas = {
+    state = {
+        status     = "Idle",
+        curChimney = nil,
+        chimneyCD  = {},
+        curBox     = nil,
+        boxStartT  = 0,
+        boxCD      = {},
+        lastGachaT = 0,
+        lastSantaT = 0,
+        travelT    = 0,
+        giftsFound = 0,
+        boxesFound = 0,
+    },
+}
+
+local function PX_matchAnyKW(text, kws)
+    local low = string.lower(tostring(text or ""))
+    if low == "" then return false end
+    for _, kw in ipairs(kws or {}) do
+        if low:find(string.lower(kw), 1, true) then return true end
+    end
+    return false
+end
+
+local function PX_interactTarget(r, part, prompt, cd)
+    if r and part and part.Parent and type(firetouchinterest) == "function" then
+        safe(function()
+            firetouchinterest(part, r, 0)
+            task.wait(0.04)
+            firetouchinterest(part, r, 1)
+        end)
+    end
+    if prompt and prompt.Enabled then
+        local ok = safe(function() fireproximityprompt(prompt); return true end)
+        if not ok then
+            safe(function()
+                prompt:InputHoldBegin()
+                task.wait(0.1)
+                prompt:InputHoldEnd()
+            end)
+        end
+    end
+    if cd then
+        safe(function()
+            if type(fireclickdetector) == "function" then fireclickdetector(cd) else cd:Fire() end
+        end)
+    end
+end
+
+function PX.Christmas.findIsland()
+    local kws = PX.CFG.CHRISTMAS.islandKeywords
+    local loc = workspace:FindFirstChild("_WorldOrigin")
+    local locs = loc and loc:FindFirstChild("Locations")
+    if locs then
+        for _, v in ipairs(locs:GetChildren()) do
+            if PX_matchAnyKW(v.Name, kws) then
+                local pos = safe(function() return v:IsA("BasePart") and v.Position or v:GetPivot().Position end)
+                if pos then return pos, v end
+            end
+        end
+    end
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        for _, v in ipairs(map:GetChildren()) do
+            if PX_matchAnyKW(v.Name, kws) then
+                local pos = safe(function() return v:IsA("BasePart") and v.Position or v:GetPivot().Position end)
+                if pos then return pos, v end
+            end
+        end
+    end
+    return nil, nil
+end
+
+function PX.Christmas.travelToNorthPole()
+    local now = os.clock()
+    PX.Christmas.state.travelT = now
+    -- 1. Try clicking the Compass Gift / Sleigh button in PlayerGui
+    local clickedGui = false
+    safe(function()
+        local pg = plr and plr:FindFirstChild("PlayerGui")
+        local main = pg and pg:FindFirstChild("Main")
+        if not main then return end
+        for _, d in ipairs(main:GetDescendants()) do
+            if d:IsA("GuiButton") and d.Visible then
+                local label = string.lower(tostring(d.Name))
+                if d:IsA("TextButton") then label = label .. " " .. string.lower(tostring(d.Text or "")) end
+                if label:find("christmas", 1, true) or label:find("northpole", 1, true)
+                    or label:find("sleigh", 1, true) or label:find("gift", 1, true) then
+                    if type(firesignal) == "function" then
+                        safe(function() firesignal(d.MouseButton1Click) end)
+                        safe(function() firesignal(d.Activated) end)
+                        clickedGui = true
+                        break
+                    end
+                end
+            end
+        end
+    end)
+    -- 2. Try holiday travel remotes when available
+    local xmasRF = PX.netRemote("RF/ChristmasTeleport")
+    if xmasRF and xmasRF:IsA("RemoteFunction") then
+        safe(function() xmasRF:InvokeServer() end)
+    end
+    PX.invoke("Christmas", "Teleport")
+    PX.invoke("TravelChristmas")
+
+    -- 3. Fly directly if North Pole island is already loaded in workspace
+    local pos = PX.Christmas.findIsland()
+    if pos then
+        PX.routeTo(pos + Vector3.new(0, 28, 0), { label = "North Pole", yOff = 0 })
+        PX.Christmas.state.status = "Dang di toi North Pole..."
+        return true
+    end
+    if clickedGui then
+        PX.Christmas.state.status = "Da kich hoat xe tuan loc toi North Pole"
+        return true
+    end
+    PX.Christmas.state.status = "Chua thay su kien North Pole trong server"
+    return false
+end
+
+function PX.Christmas.findGifts(r)
+    local out, seen = {}, {}
+    local kws = PX.CFG.CHRISTMAS.giftKeywords
+    local function addObj(obj)
+        if not obj or not obj.Parent then return end
+        local part = obj:IsA("BasePart") and obj
+            or obj:FindFirstChild("Handle")
+            or (obj:IsA("Model") and obj.PrimaryPart)
+            or obj:FindFirstChildWhichIsA("BasePart", true)
+        if not part or seen[part] or part.Transparency >= 0.95 then return end
+        if part.Size.Magnitude >= 26 then return end
+        local hasInteract = obj:IsA("Tool")
+            or obj:FindFirstChildWhichIsA("Highlight", true) ~= nil
+            or part:FindFirstChildOfClass("TouchTransmitter") ~= nil
+            or obj:FindFirstChildWhichIsA("ProximityPrompt", true) ~= nil
+            or obj:FindFirstChildWhichIsA("ClickDetector", true) ~= nil
+        if not hasInteract then return end
+        seen[part] = true
+        out[#out + 1] = {
+            obj    = obj,
+            part   = part,
+            pos    = part.Position,
+            prompt = obj:FindFirstChildWhichIsA("ProximityPrompt", true),
+            cd     = obj:FindFirstChildWhichIsA("ClickDetector", true),
+            hasHL  = obj:FindFirstChildWhichIsA("Highlight", true) ~= nil,
+        }
+    end
+    local roots = { workspace, workspace:FindFirstChild("_WorldOrigin") }
+    local _, isl = PX.Christmas.findIsland()
+    if isl and isl:IsA("Instance") then roots[#roots + 1] = isl end
+    for _, root in ipairs(roots) do
+        if root then
+            local list = (root == workspace) and root:GetChildren() or root:GetDescendants()
+            for _, obj in ipairs(list) do
+                if (obj:IsA("Tool") or obj:IsA("Model") or obj:IsA("BasePart")) and PX_matchAnyKW(obj.Name, kws) then
+                    addObj(obj)
+                end
+            end
+        end
+    end
+    if r then
+        table.sort(out, function(a, b)
+            if a.hasHL ~= b.hasHL then return a.hasHL end
+            return (a.pos - r.Position).Magnitude < (b.pos - r.Position).Magnitude
+        end)
+    end
+    PX.Christmas.state.giftsFound = #out
+    return out
+end
+
+function PX.Christmas.findBreakableBoxes(r)
+    local st = PX.Christmas.state
+    local now = os.clock()
+    st.boxCD = st.boxCD or {}
+    for p, exp in pairs(st.boxCD) do
+        if now >= exp or not p or not p.Parent then st.boxCD[p] = nil end
+    end
+    local _, isl = PX.Christmas.findIsland()
+    if not isl then st.boxesFound = 0; return {} end
+    local kws = PX.CFG.CHRISTMAS.giftKeywords
+    local out, seen = {}, {}
+    safe(function()
+        for _, obj in ipairs(isl:GetDescendants()) do
+            if (obj:IsA("Model") or obj:IsA("BasePart")) and PX_matchAnyKW(obj.Name, kws) then
+                local part = obj:IsA("BasePart") and obj or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+                local key = obj:IsA("Model") and obj or (part and part.Parent:IsA("Model") and part.Parent ~= isl and part.Parent or part)
+                if part and key and not seen[key] and not st.boxCD[part] and part.Transparency < 0.85 and part.Size.Magnitude > 0.6 and part.Size.Magnitude < 28 then
+                    seen[key] = true
+                    out[#out + 1] = part
+                end
+            end
+        end
+    end)
+    if r then
+        table.sort(out, function(a, b) return (a.Position - r.Position).Magnitude < (b.Position - r.Position).Magnitude end)
+    end
+    st.boxesFound = #out
+    return out
+end
+
+function PX.Christmas.findChimneys(r)
+    local st = PX.Christmas.state
+    local now = os.clock()
+    st.chimneyCD = st.chimneyCD or {}
+    for p, exp in pairs(st.chimneyCD) do
+        if now >= exp or not p or not p.Parent then st.chimneyCD[p] = nil end
+    end
+    local _, isl = PX.Christmas.findIsland()
+    if not isl then return {} end
+    local kws = PX.CFG.CHRISTMAS.chimneyKeywords
+    local out, seen = {}, {}
+    safe(function()
+        for _, obj in ipairs(isl:GetDescendants()) do
+            if (obj:IsA("Model") or obj:IsA("BasePart")) and PX_matchAnyKW(obj.Name, kws) then
+                local part = obj:IsA("BasePart") and obj or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+                local key = obj:IsA("Model") and obj or (part and part.Parent:IsA("Model") and part.Parent ~= isl and part.Parent or part)
+                if part and key and not seen[key] and not st.chimneyCD[part] then
+                    seen[key] = true
+                    out[#out + 1] = {
+                        part   = part,
+                        pos    = part.Position + Vector3.new(0, part.Size.Y * 0.5 + 2.5, 0),
+                        prompt = (key ~= part and key:FindFirstChildWhichIsA("ProximityPrompt", true)) or part:FindFirstChildWhichIsA("ProximityPrompt", true),
+                        cd     = (key ~= part and key:FindFirstChildWhichIsA("ClickDetector", true)) or part:FindFirstChildWhichIsA("ClickDetector", true),
+                    }
+                end
+            end
+        end
+    end)
+    if r then
+        table.sort(out, function(a, b) return (a.pos - r.Position).Magnitude < (b.pos - r.Position).Magnitude end)
+    end
+    return out
+end
+
+function PX.Christmas.findBoss()
+    local folder = PX.enemiesFolder()
+    if not folder then return nil, nil end
+    local kws = PX.CFG.CHRISTMAS.bossNames
+    for _, m in ipairs(folder:GetChildren()) do
+        if m:IsA("Model") and PX.isAliveModel(m) and PX_matchAnyKW(m.Name, kws) then
+            local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+            if p then return p, m end
+        end
+    end
+    return nil, nil
+end
+
+function PX.Christmas.findCandyMob(r)
+    local folder = PX.enemiesFolder()
+    if not folder then return nil, nil end
+    local kws = PX.CFG.CHRISTMAS.mobKeywords
+    local bestP, bestM, bestD = nil, nil, math.huge
+    for _, m in ipairs(folder:GetChildren()) do
+        if m:IsA("Model") and PX.isAliveModel(m) then
+            local h = m:FindFirstChildOfClass("Humanoid")
+            local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+            if p and h then
+                local isElfAttr = safe(function() return m:GetAttribute("Elf") == true or m:FindFirstChild("Elf") ~= nil end) == true
+                if isElfAttr or PX_matchAnyKW(m.Name, kws) or PX_matchAnyKW(h.DisplayName, kws) then
+                    local d = r and (p.Position - r.Position).Magnitude or 0
+                    if d < bestD then bestP, bestM, bestD = p, m, d end
+                end
+            end
+        end
+    end
+    return bestP, bestM
+end
+
+function PX.Christmas.summonKrampus()
+    local npcPos = PX.findNPCPos(PX.CFG.CHRISTMAS.treeElfNames)
+    local r = PX.hrp()
+    if npcPos and r and (npcPos - r.Position).Magnitude > 28 then
+        PX.routeTo(npcPos, { label = "Tree Elf (Krampus)", yOff = 4 })
+        PX.Christmas.state.status = "Dang bay toi Tree Elf..."
+        return false
+    end
+    if r and PX.Quest3000 and PX.Quest3000.interactNearby then
+        safe(function() PX.Quest3000.interactNearby(r, 42) end)
+    end
+    safe(function()
+        local pg = plr and plr:FindFirstChild("PlayerGui")
+        local main = pg and pg:FindFirstChild("Main")
+        local dlg = main and main:FindFirstChild("Dialogue")
+        if dlg and dlg.Visible and type(firesignal) == "function" then
+            local opt1 = dlg:FindFirstChild("Option1", true)
+            if opt1 and opt1:IsA("GuiButton") then
+                safe(function() firesignal(opt1.MouseButton1Click) end)
+                safe(function() firesignal(opt1.Activated) end)
+            end
+        end
+    end)
+    PX.invoke("Candies", "Krampus")
+    PX.Christmas.state.status = "Da goi lenh trieu hoi Krampus"
+    return true
+end
+
+function PX.Christmas.rollGacha()
+    PX.invoke("Candies", "Gacha")
+    PX.invoke("ChristmasGacha")
+    PX.invoke("Candies", "Buy", "Gacha")
+    local r = PX.hrp()
+    if r and PX.Quest3000 and PX.Quest3000.interactNearby then
+        safe(function() PX.Quest3000.interactNearby(r, 25) end)
+    end
+    PX.Christmas.state.status = "Da quay Festive Winter Gacha"
+end
+
+function PX.Christmas.step(r)
+    if not r then return false end
+    local cfg = PX.CFG.CHRISTMAS
+    local st = PX.Christmas.state
+    local now = os.clock()
+
+    if F.AutoXmasGacha and (now - (st.lastGachaT or 0)) >= cfg.gachaInterval then
+        st.lastGachaT = now
+        task.spawn(PX.Christmas.rollGacha)
+    end
+
+    -- Priority 1: Collect dropped Gifts / Presents
+    if F.AutoXmasGifts then
+        local gifts = PX.Christmas.findGifts(r)
+        local g = gifts and gifts[1]
+        if g then
+            local dg = (g.pos - r.Position).Magnitude
+            if dg > 12 then
+                PX.clearHold()
+                if not PX.Move.target then
+                    PX.routeTo(g.pos, { label = "Qua Giang Sinh", yOff = 2 })
+                end
+                st.status = string.format("Toi qua Giang Sinh (%dm)", math.floor(dg))
+                PX.setAction("Xmas -> Qua (" .. math.floor(dg) .. "m)")
+                return true
+            end
+            if PX.Move.target then PX.stopMove() end
+            PX_interactTarget(r, g.part, g.prompt, g.cd)
+            if F.AutoStoreFruit then task.delay(0.4, PX.autoStoreFruits) end
+            st.status = "Da nhat qua Giang Sinh!"
+            PX.setAction("Xmas: Nhat qua...")
+            return true
+        end
+    end
+
+    -- Priority 2: Fight Krampus boss stationary in 1 spot
+    if F.AutoXmasKrampus then
+        local bp, bm = PX.Christmas.findBoss()
+        if bp and bm then
+            st.status = "Danh Krampus: " .. tostring(bm.Name)
+            if not PX.farmApproach(r, bp, bm, nil, "__KRAMPUS__", bp.Position) then
+                PX.setAction("Xmas Boss: " .. tostring(bm.Name))
+                PX.doAttack(F.Weapon)
+                if F.Skill then PX.doSkill(F.Weapon) end
+            end
+            return true
+        end
+    end
+
+    local islPos = PX.Christmas.findIsland()
+
+    -- Priority 3: Santa Chimney Gift Deliveries (8 chimneys)
+    if F.AutoXmasChimney and islPos then
+        local chimneys = PX.Christmas.findChimneys(r)
+        if #chimneys > 0 then
+            local santaPos = PX.findNPCPos(cfg.santaNames)
+            if santaPos and (now - (st.lastSantaT or 0)) >= 45 then
+                if (santaPos - r.Position).Magnitude > 22 then
+                    PX.clearHold()
+                    if not PX.Move.target then PX.routeTo(santaPos, { label = "Santa Claus", yOff = 4 }) end
+                    st.status = "Toi gap Santa nhan qua..."
+                    PX.setAction("Xmas -> Santa Claus")
+                    return true
+                end
+                if PX.Move.target then PX.stopMove() end
+                if PX.Quest3000 and PX.Quest3000.interactNearby then
+                    safe(function() PX.Quest3000.interactNearby(r, 32) end)
+                end
+                PX.invoke("Santa", "Quest")
+                st.lastSantaT = now
+                return true
+            end
+            local ch = chimneys[1]
+            if (ch.pos - r.Position).Magnitude > 14 then
+                PX.clearHold()
+                if not PX.Move.target then PX.routeTo(ch.pos, { label = "Ong khoi Giang Sinh", yOff = 2 }) end
+                st.status = "Giao qua ong khoi..."
+                PX.setAction("Xmas -> Ong khoi")
+                return true
+            end
+            if PX.Move.target then PX.stopMove() end
+            safe(function()
+                r.CFrame = CFrame.new(ch.pos)
+                r.AssemblyLinearVelocity = Vector3.zero
+            end)
+            PX_interactTarget(r, ch.part, ch.prompt, ch.cd)
+            st.chimneyCD[ch.part] = now + (cfg.chimneyCooldownSec or 35)
+            st.status = "Da giao qua 1 ong khoi!"
+            PX.setAction("Xmas: Giao qua ong khoi")
+            return true
+        end
+    end
+
+    -- Priority 4: Break Gift Boxes & Farm Elf/Candy mobs stationary in 1 spot
+    if F.AutoXmasCandy then
+        local box = st.curBox
+        if not box or not box.Parent or box.Transparency >= 0.85 then
+            local boxes = PX.Christmas.findBreakableBoxes(r)
+            box = boxes and boxes[1]
+            st.curBox = box
+            st.boxStartT = now
+        end
+        if box then
+            local db = (box.Position - r.Position).Magnitude
+            if db > 16 then
+                PX.clearHold()
+                if not PX.Move.target then PX.routeTo(box.Position + Vector3.new(0, 3, 0), { label = "Hop qua", yOff = 0 }) end
+                st.status = string.format("Toi hop qua (%dm)", math.floor(db))
+                PX.setAction("Xmas -> Hop qua (" .. math.floor(db) .. "m)")
+                return true
+            end
+            if PX.Move.target then PX.stopMove() end
+            PX.clearHold()
+            local stand = box.Position + Vector3.new(0, 2.5, 2.2)
+            safe(function()
+                r.CFrame = CFrame.lookAt(stand, box.Position)
+                r.AssemblyLinearVelocity = Vector3.zero
+                r.AssemblyAngularVelocity = Vector3.zero
+            end)
+            PX.doAttack(F.Weapon)
+            if F.Skill then PX.doSkill(F.Weapon) end
+            st.status = "Dang mo/pha hop qua..."
+            PX.setAction("Xmas: Pha hop qua...")
+            if (not box.Parent) or box.Transparency >= 0.85 or (now - (st.boxStartT or 0)) >= (cfg.boxHitDuration or 1.6) then
+                st.boxCD[box] = now + (cfg.boxCooldownSec or 16)
+                st.curBox = nil
+            end
+            return true
+        end
+
+        local mp, mm = PX.Christmas.findCandyMob(r)
+        if mp and mm then
+            st.status = "Farm kẹo: " .. tostring(mm.Name)
+            if not PX.farmApproach(r, mp, mm, nil, "__XMAS_MOB__", mp.Position) then
+                PX.setAction("Xmas Candy: " .. tostring(mm.Name))
+                PX.doAttack(F.Weapon)
+                if F.Skill then PX.doSkill(F.Weapon) end
+            end
+            return true
+        end
+    end
+
+    -- Fallback: travel to North Pole if event island not loaded / no target nearby
+    if (now - (st.travelT or 0)) >= 8 then
+        PX.Christmas.travelToNorthPole()
+    else
+        st.status = islPos and "Cho qua / quai tai North Pole..." or "Cho su kien Giang Sinh..."
+        PX.setAction("Xmas: " .. st.status)
+    end
+    return true
+end
+
+--====================== [PX-PATCH v7.0] VOLCANO / PREHISTORIC ISLAND MODULE ======================
+PX.VOLCANO_WEAPONS = { "Auto (Skull Guitar)", "Gun", "Blox Fruit", "Sword", "Melee" }
+PX.Volcano = {
+    state = {
+        status      = "Idle",
+        curCrack    = nil,
+        crackStartT = 0,
+        crackCD     = {},
+        startedT    = 0,
+        noBoatWarnT = 0,
+        cracksLeft  = 0,
+        rewardsLeft = 0,
+    },
+}
+
+function PX.Volcano.findIsland()
+    local pos, inst = PX.findSpecialIsland("prehistoric")
+    if pos and inst then return pos, inst end
+    local kws = PX.CFG.VOLCANO.islandKeywords
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        for _, v in ipairs(map:GetChildren()) do
+            if PX_matchAnyKW(v.Name, kws) then
+                local p = safe(function() return v:IsA("BasePart") and v.Position or v:GetPivot().Position end)
+                if p then return p, v end
+            end
+        end
+    end
+    return nil, nil
+end
+
+function PX.Volcano.findRelic(isl)
+    local kws = PX.CFG.VOLCANO.relicKeywords
+    local roots = {}
+    if isl and isl:IsA("Instance") then roots[#roots + 1] = isl end
+    local map = workspace:FindFirstChild("Map")
+    if map then
+        local pre = map:FindFirstChild("PrehistoricIsland") or map:FindFirstChild("Prehistoric Island")
+        if pre and pre ~= isl then roots[#roots + 1] = pre end
+    end
+    local bestPart, bestPrompt, bestCD = nil, nil, nil
+    for _, root in ipairs(roots) do
+        safe(function()
+            for _, obj in ipairs(root:GetDescendants()) do
+                if (obj:IsA("Model") or obj:IsA("BasePart")) and PX_matchAnyKW(obj.Name, kws) then
+                    local p = obj:IsA("BasePart") and obj or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+                    local pr = obj:FindFirstChildWhichIsA("ProximityPrompt", true)
+                    local cd = obj:FindFirstChildWhichIsA("ClickDetector", true)
+                    if p then
+                        if pr or cd then
+                            bestPart, bestPrompt, bestCD = p, pr, cd
+                            return
+                        elseif not bestPart then
+                            bestPart = p
+                        end
+                    end
+                end
+            end
+        end)
+        if bestPrompt or bestCD then break end
+    end
+    return bestPart, bestPrompt, bestCD
+end
+
+function PX.Volcano.findRewards(isl, r)
+    local kws = PX.CFG.VOLCANO.rewardKeywords
+    local out, seen = {}, {}
+    local roots = { workspace }
+    if isl and isl:IsA("Instance") then roots[#roots + 1] = isl end
+    for _, root in ipairs(roots) do
+        if root then
+            local list = (root == workspace) and root:GetChildren() or root:GetDescendants()
+            for _, obj in ipairs(list) do
+                if (obj:IsA("Tool") or obj:IsA("Model") or obj:IsA("BasePart")) and PX_matchAnyKW(obj.Name, kws) then
+                    local part = obj:IsA("BasePart") and obj
+                        or obj:FindFirstChild("Handle")
+                        or (obj:IsA("Model") and obj.PrimaryPart)
+                        or obj:FindFirstChildWhichIsA("BasePart", true)
+                    if part and not seen[part] and part.Transparency < 0.9 and part.Size.Magnitude < 20 then
+                        seen[part] = true
+                        out[#out + 1] = {
+                            part   = part,
+                            pos    = part.Position,
+                            prompt = obj:FindFirstChildWhichIsA("ProximityPrompt", true),
+                            cd     = obj:FindFirstChildWhichIsA("ClickDetector", true),
+                        }
+                    end
+                end
+            end
+        end
+    end
+    if r then
+        table.sort(out, function(a, b) return (a.pos - r.Position).Magnitude < (b.pos - r.Position).Magnitude end)
+    end
+    PX.Volcano.state.rewardsLeft = #out
+    return out
+end
+
+function PX.Volcano.findCracks(isl, r)
+    local st = PX.Volcano.state
+    local now = os.clock()
+    st.crackCD = st.crackCD or {}
+    for p, exp in pairs(st.crackCD) do
+        if now >= exp or not p or not p.Parent then st.crackCD[p] = nil end
+    end
+    if not isl or not isl:IsA("Instance") then st.cracksLeft = 0; return {} end
+    local kws = PX.CFG.VOLCANO.crackKeywords
+    local out, seen = {}, {}
+    safe(function()
+        for _, obj in ipairs(isl:GetDescendants()) do
+            if obj:IsA("BasePart") and not st.crackCD[obj] and obj.Transparency < 0.85 then
+                local named = PX_matchAnyKW(obj.Name, kws) or (obj.Parent and PX_matchAnyKW(obj.Parent.Name, kws))
+                local col = obj.Color
+                local glowingOrange = (obj.Material == Enum.Material.Neon) and (col.R > 0.65 and col.G < 0.55)
+                if (named or glowingOrange) and obj.Size.Magnitude > 0.5 and obj.Size.Magnitude < 35 and not seen[obj] then
+                    seen[obj] = true
+                    out[#out + 1] = obj
+                end
+            end
+        end
+    end)
+    if r then
+        table.sort(out, function(a, b) return (a.Position - r.Position).Magnitude < (b.Position - r.Position).Magnitude end)
+    end
+    st.cracksLeft = #out
+    return out
+end
+
+function PX.Volcano.findGolem(relicPos)
+    local folder = PX.enemiesFolder()
+    if not folder then return nil, nil end
+    local kws = PX.CFG.VOLCANO.golemNames
+    local bestP, bestM, bestD = nil, nil, math.huge
+    for _, m in ipairs(folder:GetChildren()) do
+        if m:IsA("Model") and PX.isAliveModel(m) and PX_matchAnyKW(m.Name, kws) then
+            local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+            if p then
+                local d = relicPos and (p.Position - relicPos).Magnitude or 0
+                if d < bestD then bestP, bestM, bestD = p, m, d end
+            end
+        end
+    end
+    return bestP, bestM
+end
+
+function PX.Volcano.equipCrackWeapon()
+    local choice = tostring(F.VolcanoWeapon or "Auto (Skull Guitar)")
+    if choice == "Auto (Skull Guitar)" then
+        local sgTool = PX.findToolByNames({ "Skull Guitar", "Soul Guitar", "Đàn Đầu Lâu" })
+        if sgTool then
+            local h = PX.hum()
+            if h then safe(function() h:EquipTool(sgTool) end) end
+            return sgTool
+        end
+        return PX.equipTool("Blox Fruit") or PX.equipTool(F.Weapon)
+    end
+    return PX.equipTool(choice)
+end
+
+function PX.Volcano.safeStandPos(targetPos, islPos)
+    local offset = Vector3.new(0, 2.5, 9)
+    local stand = targetPos + offset
+    if islPos then
+        local maxY = islPos.Y + (PX.CFG.VOLCANO.safeRoofOffset or 88)
+        if stand.Y > maxY then stand = Vector3.new(stand.X, maxY, stand.Z) end
+    end
+    return stand
+end
+
+function PX.Volcano.step(r)
+    if not r then return false end
+    local cfg = PX.CFG.VOLCANO
+    local st = PX.Volcano.state
+    if PX.getSea() ~= cfg.requiredSea then
+        st.status = "Can sang Sea 3"
+        PX.setAction("Volcano: Can sang Sea 3")
+        return false
+    end
+
+    local islPos, islInst = PX.Volcano.findIsland()
+
+    -- Step 1: No Prehistoric Island yet -> auto sail boat to Sea Danger Level 6
+    if not islPos then
+        if F.AutoVolcanoSail then
+            local _, seat = PX.findMyBoat()
+            local h = PX.hum()
+            if not seat or not h then
+                st.status = "Can mua thuyen de ra Sea Danger 6"
+                PX.setAction("Volcano: Can mua thuyen!")
+                if (os.clock() - (st.noBoatWarnT or 0)) >= 20 then
+                    st.noBoatWarnT = os.clock()
+                    PX.toast("Hay mua 1 thuyen de tu lai ra Sea Danger 6 tim dao Volcano!", "err")
+                end
+                return true
+            end
+            if h.SeatPart ~= seat then
+                if (seat.Position - r.Position).Magnitude > 14 then
+                    if not PX.Move.target then PX.moveTo(seat.Position + Vector3.new(0, 4, 0), F.FlySpeed, nil, 0) end
+                    st.status = "Dang quay ve thuyen..."
+                    PX.setAction("Volcano -> Thuyen")
+                else
+                    if PX.Move.target then PX.stopMove() end
+                    safe(function() seat:Sit(h) end)
+                end
+                return true
+            end
+            local target = cfg.zone6Pos
+            if (seat.Position - target).Magnitude > 180 then
+                local dir = Vector3.new(target.X - seat.Position.X, 0, target.Z - seat.Position.Z).Unit
+                local spd = math.clamp(F.BoatSpeed or 320, 100, 500)
+                safe(function()
+                    seat.MaxSpeed = spd
+                    seat.CFrame = CFrame.new(seat.Position, seat.Position + dir * 20)
+                    seat.AssemblyLinearVelocity = dir * math.min(spd, 240)
+                end)
+                st.status = "Dang lai thuyen ra Sea Danger 6 tim Volcano..."
+                PX.setAction("Volcano: Lai thuyen ra Zone 6...")
+            else
+                st.status = "Dang cho dao Volcano (Prehistoric) xuat hien..."
+                PX.setAction("Volcano: Cho dao xuat hien tai Zone 6")
+            end
+            return true
+        end
+        st.status = "Chua co dao Prehistoric / Volcano"
+        PX.setAction("Volcano: Chua tim thay dao")
+        return false
+    end
+
+    -- Step 2: Prehistoric Island spawned!
+    -- Priority 1: Collect Dragon Eggs & Dinosaur Bones immediately
+    if F.AutoVolcanoLoot then
+        local rewards = PX.Volcano.findRewards(islInst, r)
+        local rew = rewards and rewards[1]
+        if rew then
+            local dr = (rew.pos - r.Position).Magnitude
+            if dr > 12 then
+                PX.clearHold()
+                if not PX.Move.target then PX.routeTo(rew.pos, { label = "Dragon Egg / Bone", yOff = 2 }) end
+                st.status = string.format("Toi nhat Trung/Xuong (%dm)", math.floor(dr))
+                PX.setAction("Volcano -> Nhat thuong (" .. math.floor(dr) .. "m)")
+                return true
+            end
+            if PX.Move.target then PX.stopMove() end
+            PX_interactTarget(r, rew.part, rew.prompt, rew.cd)
+            st.status = "Dang nhat Dragon Egg / Dino Bone!"
+            PX.setAction("Volcano: Nhat Dragon Egg / Bone")
+            return true
+        end
+    end
+
+    local relicPart, relicPrompt, relicCD = PX.Volcano.findRelic(islInst)
+    local relicPos = (relicPart and relicPart.Position) or islPos
+
+    -- Priority 2: Seal glowing volcanic pressure cracks (stay below lethal roof)
+    if F.AutoVolcanoPressure then
+        local crack = st.curCrack
+        if not crack or not crack.Parent or crack.Transparency >= 0.85 then
+            local cracks = PX.Volcano.findCracks(islInst, r)
+            crack = cracks and cracks[1]
+            st.curCrack = crack
+            st.crackStartT = os.clock()
+        end
+        if crack then
+            local stand = PX.Volcano.safeStandPos(crack.Position, islPos)
+            local dc = (stand - r.Position).Magnitude
+            if dc > 18 then
+                PX.clearHold()
+                if not PX.Move.target then PX.routeTo(stand, { label = "Vết nứt núi lửa", yOff = 0 }) end
+                st.status = string.format("Toi va vet nut (%dm)", math.floor(dc))
+                PX.setAction("Volcano -> Vet nut (" .. math.floor(dc) .. "m)")
+                return true
+            end
+            if PX.Move.target then PX.stopMove() end
+            PX.clearHold()
+            safe(function()
+                r.CFrame = CFrame.lookAt(stand, crack.Position)
+                r.AssemblyLinearVelocity = Vector3.zero
+                r.AssemblyAngularVelocity = Vector3.zero
+            end)
+            local tool = PX.Volcano.equipCrackWeapon()
+            if tool then safe(function() tool:Activate() end) end
+            if VU then
+                safe(function()
+                    local cam = workspace.CurrentCamera
+                    local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
+                    VU:CaptureController()
+                    VU:ClickButton1(Vector2.new(vp.X / 2, vp.Y / 2))
+                end)
+            end
+            PX.pressKey(Enum.KeyCode.Z)
+            PX.pressKey(Enum.KeyCode.X)
+            PX.pressKey(Enum.KeyCode.C)
+            st.status = "Dang han ap suat nui lua..."
+            PX.setAction("Volcano: Han vet nut ap suat...")
+            if (not crack.Parent) or crack.Transparency >= 0.85 or (os.clock() - (st.crackStartT or 0)) >= (cfg.crackHitDuration or 1.6) then
+                st.crackCD[crack] = os.clock() + (cfg.crackCooldownSec or 8)
+                st.curCrack = nil
+            end
+            return true
+        end
+    end
+
+    -- Priority 3: Defend Relic from Lava Golems stationary in 1 spot
+    if F.AutoVolcanoGolems then
+        local gp, gm = PX.Volcano.findGolem(relicPos)
+        if gp and gm then
+            st.status = "Diet Lava Golem bao ve Relic"
+            if not PX.farmApproach(r, gp, gm, nil, "__VOLCANO_GOLEM__", gp.Position) then
+                PX.setAction("Volcano Golem: " .. tostring(gm.Name))
+                PX.doAttack(F.Weapon)
+                if F.Skill then PX.doSkill(F.Weapon) end
+            end
+            return true
+        end
+    end
+
+    -- Priority 4: Start the 5-minute event at the Fossil Relic & guard above it
+    if F.AutoVolcanoStart then
+        local dRel = (relicPos - r.Position).Magnitude
+        if dRel > 18 then
+            PX.clearHold()
+            if not PX.Move.target then PX.routeTo(relicPos + Vector3.new(0, 6, 0), { label = "Fossil Relic", yOff = 0 }) end
+            st.status = string.format("Toi Fossil Relic (%dm)", math.floor(dRel))
+            PX.setAction("Volcano -> Fossil Relic")
+            return true
+        end
+        if PX.Move.target then PX.stopMove() end
+        if (os.clock() - (st.startedT or 0)) >= 3 then
+            st.startedT = os.clock()
+            PX_interactTarget(r, relicPart, relicPrompt, relicCD)
+            PX.pressKey(Enum.KeyCode.E)
+        end
+        st.status = "Dang gac tai Fossil Relic..."
+        PX.setAction("Volcano: Gac tai Relic...")
+        return true
+    end
+
+    st.status = "Da toi dao Prehistoric / Volcano"
+    PX.setAction("Volcano: Idle tren dao")
+    return true
+end
+
 --====================== SEA EVENT v2 & BOAT AUTO-SAIL ======================
 PX.SEA_NAMES = { "Sea Beast", "Terrorshark", "Piranha", "Shark", "Sea King", "Kraken", "Leviathan", "Ghost Ship", "Pirate Brigade", "Grand Brigade", "Haunted Ship" }
 PX.DANGER_ZONES = {
@@ -7214,9 +8066,42 @@ function PX.buildTabQuest3000()
     end, 17, "Tu san Awakened Boss Sea 1 + Full Moon Fountain City")
 end
 
--- 6. Quest & Item
+-- 6. Christmas Event (North Pole, Presents, Santa Chimneys, Candy, Krampus, Gacha)
+-- [PX-PATCH v7.0]
+function PX.buildTabChristmas()
+    local pg = PX.newTab("Christmas", "Christmas Event", 6)
+    PX.section(pg, "TRANG THAI GIANG SINH", 1)
+    PX.xmasStatusLbl = PX.infoRow(pg, "Christmas: San sang", 2)
+    PX.xmasDetailLbl = PX.infoRow(pg, "Gifts: 0 | Boxes: 0", 3)
+
+    PX.section(pg, "TU DONG SU KIEN GIANG SINH", 10)
+    PX.toggle(pg, "Auto Christmas Event (All-in-One)", "AutoChristmas", function(v)
+        if not v then PX.Christmas.state.curBox = nil; PX.Christmas.state.curChimney = nil; PX.clearHold(); PX.stopMove() end
+    end, 11, "Tu di North Pole, nhat qua, giao ong khoi, farm keo & san Krampus")
+    PX.toggle(pg, "Auto Collect Gifts / Presents", "AutoXmasGifts", nil, 12, "Tu bay nhat hop qua / trai roi moi gio")
+    PX.toggle(pg, "Auto Santa Chimney Deliveries", "AutoXmasChimney", nil, 13, "Tu nhan qua Santa & giao du 8 ong khoi")
+    PX.toggle(pg, "Auto Candy & Gift Boxes", "AutoXmasCandy", nil, 14, "Tu pha hop qua & farm quai Elf/Candy 1 cho")
+    PX.toggle(pg, "Auto Kill Krampus Boss", "AutoXmasKrampus", nil, 15, "Tu khoa 1 cho danh ha Krampus")
+    PX.toggle(pg, "Auto Festive Winter Gacha", "AutoXmasGacha", nil, 16, "Tu quay gacha Giang Sinh bang Candy")
+
+    PX.section(pg, "HANH DONG NHANH", 25)
+    PX.button(pg, "Di toi North Pole (Xe tuan loc)", function()
+        PX.Christmas.travelToNorthPole()
+        PX.toast("Dang di toi North Pole...", "ok")
+    end, 26, nil, "Bam nut qua tren la ban hoac bay toi dao Giang Sinh")
+    PX.button(pg, "Trieu hoi Krampus (Tree Elf)", function()
+        task.spawn(PX.Christmas.summonKrampus)
+        PX.toast("Dang toi Tree Elf goi Krampus!", "ok")
+    end, 27, nil, "Can 10 Christmas Stockings & 30 Ornaments")
+    PX.button(pg, "Quay Festive Gacha (1x)", function()
+        task.spawn(PX.Christmas.rollGacha)
+        PX.toast("Da gui lenh quay Festive Gacha!", "ok")
+    end, 28)
+end
+
+-- 7. Quest & Item
 function PX.buildTabQuestItem()
-    local pg = PX.newTab("QuestItem", "Quest & Item", 6)
+    local pg = PX.newTab("QuestItem", "Quest & Item", 7)
     PX.section(pg, "BONES & GRAVESTONE", 1)
     PX.button(pg, "Auto Farm Bones", function()
         F.FarmMode = "Bones"; F.Farm = true
@@ -7274,7 +8159,7 @@ end
 
 -- 6. Combat Settings
 function PX.buildTabCombat()
-    local pg = PX.newTab("Combat", "Combat Settings", 7)
+    local pg = PX.newTab("Combat", "Combat Settings", 8)
     PX.section(pg, "ATTACK & BRING MOB", 1)
     PX.toggle(pg, "Fast Attack (RegisterHit)", "FastAttack", nil, 2)
     PX.toggle(pg, "Kill Aura (Quet quai quanh minh)", "KillAura", nil, 3)
@@ -7305,7 +8190,7 @@ end
 
 -- 7. PVP
 function PX.buildTabPvP()
-    local pg = PX.newTab("PvP", "PVP", 8)
+    local pg = PX.newTab("PvP", "PVP", 9)
     PX.section(pg, "COMBAT / TARGET", 1)
     PX.pvpCountLbl = PX.infoRow(pg, "All Players : 0 / 12", 2)
     PX.plrDrop = PX.dropdown(pg, "Choose Players", "SelectedPlayer", PX.listPlayerNames, 3)
@@ -7328,7 +8213,7 @@ end
 
 -- 8. Esp
 function PX.buildTabESP()
-    local pg = PX.newTab("ESP", "Esp", 9)
+    local pg = PX.newTab("ESP", "Esp", 10)
     PX.section(pg, "ESP / DINH VI", 1)
     PX.toggle(pg, "Esp Players", "ESPPlayer", PX.forceESP, 2, "Hien thi vi tri nguoi choi")
     PX.toggle(pg, "Esp Mobs", "ESPMob", PX.forceESP, 3, "Hien thi vi tri quai thuong")
@@ -7343,7 +8228,7 @@ end
 
 -- 9. Fruits / Raid
 function PX.buildTabFruitsRaid()
-    local pg = PX.newTab("FruitsRaid", "Fruits / Raid", 10)
+    local pg = PX.newTab("FruitsRaid", "Fruits / Raid", 11)
     PX.section(pg, "FRUIT GACHA & STOCK", 1)
     PX.button(pg, "Open Fruit Shop", function() PX.invoke("GetFruits"); PX.toast("Da mo Shop Trai", "ok") end, 2, nil, "Mo cua hang ban Trai Ac Quy")
     PX.button(pg, "Random Fruits (Dung tai cho)", function() task.spawn(PX.rollGacha, false) end, 3, nil, "Mua ngau nhien trai, 100% khong dich chuyen")
@@ -7385,7 +8270,7 @@ end
 
 -- 10. Teleport Island (streamlined v6.6: portals & submarine run automatically via PX.routeTo)
 function PX.buildTabTeleport()
-    local pg = PX.newTab("Teleport", "Teleport Island", 11)
+    local pg = PX.newTab("Teleport", "Teleport Island", 12)
     PX.section(pg, "TRAVEL - ISLAND", 1)
     local isls = PX.islandNamesForSea()
     if F.SelectedIsland == "" and isls[1] then F.SelectedIsland = isls[1] end
@@ -7434,7 +8319,7 @@ end
 
 -- 11. Stats
 function PX.buildTabStats()
-    local pg = PX.newTab("Stats", "Stats", 12)
+    local pg = PX.newTab("Stats", "Stats", 13)
     PX.section(pg, "POINTS & LEVEL", 1)
     PX.statsInfoLbl = PX.infoRow(pg, "Points: 0   |   Level: ...", 2)
 
@@ -7451,7 +8336,7 @@ end
 
 -- 12. Sea Event (compact RealKid-style layout v6.6)
 function PX.buildTabSea()
-    local pg = PX.newTab("Sea", "Sea Event", 13)
+    local pg = PX.newTab("Sea", "Sea Event", 14)
     PX.section(pg, "SEA EVENT / SETTING SAIL", 1)
     PX.button(pg, "Remove Sky Fog", function()
         F.NoFog = true; PX.setNoFog(true); PX.syncAll(); PX.toast("Da xoa suong mu!", "ok")
@@ -7479,9 +8364,47 @@ function PX.buildTabSea()
     PX.seaFrozenLbl = PX.infoRow(pg, "Frozen Dimension: ❌", 25)
 end
 
--- 13. Settings
+-- 15. Volcano Island (Prehistoric Island Event)
+-- [PX-PATCH v7.0]
+function PX.buildTabVolcano()
+    local pg = PX.newTab("Volcano", "Volcano Island", 15)
+    PX.section(pg, "TRANG THAI VOLCANO / PREHISTORIC", 1)
+    PX.volcStatusLbl = PX.infoRow(pg, "Prehistoric Island: ❌", 2)
+    PX.volcDetailLbl = PX.infoRow(pg, "Cracks: 0 | Rewards: 0", 3)
+
+    PX.section(pg, "TU DONG DAO VOLCANO", 10)
+    PX.toggle(pg, "Auto Volcano / Prehistoric Event", "AutoVolcano", function(v)
+        if not v then PX.Volcano.state.curCrack = nil; PX.clearHold(); PX.stopMove() end
+    end, 11, "Tu ra Zone 6 tim dao, khoi dong Relic, han vet nut, diet Golem & nhat Trung")
+    PX.toggle(pg, "Auto Sail Sea Danger 6 (Zone 6)", "AutoVolcanoSail", nil, 12, "Tu lai thuyen ra vung bien nguy hiem de goi dao")
+    PX.toggle(pg, "Auto Start Fossil Relic", "AutoVolcanoStart", nil, 13, "Tu bam kich hoat su kien 5 phut tai xuong T-Rex")
+    PX.toggle(pg, "Auto Seal Pressure Cracks", "AutoVolcanoPressure", nil, 14, "Tu han vet nut cam duoi tran dung nham an toan")
+    PX.toggle(pg, "Auto Defend Lava Golems", "AutoVolcanoGolems", nil, 15, "Uu tien ha Lava Golem gan Relic nhat")
+    PX.toggle(pg, "Auto Collect Dragon Egg & Bones", "AutoVolcanoLoot", nil, 16, "Tu nhat Trung Rong & Xuong Khung Long ngay khi roi")
+    PX.dropdown(pg, "Vu khi han vet nut", "VolcanoWeapon", PX.VOLCANO_WEAPONS, 17)
+
+    PX.section(pg, "HANH DONG NHANH", 25)
+    PX.button(pg, "Bay toi Dao Prehistoric / Volcano", function()
+        local p = PX.Volcano.findIsland()
+        if p then PX.travelTo(p + Vector3.new(0, 60, 0), "Prehistoric Island") else PX.toast("Chua co dao Prehistoric trong server!", "err") end
+    end, 26)
+    PX.button(pg, "Bay toi Fossil Relic (Start)", function()
+        local _, isl = PX.Volcano.findIsland()
+        local rp = PX.Volcano.findRelic(isl)
+        if rp then PX.travelTo(rp.Position + Vector3.new(0, 6, 0), "Fossil Relic") else PX.toast("Khong thay Fossil Relic!", "err") end
+    end, 27)
+    PX.button(pg, "Nhat ngay Trung Rong & Xuong", function()
+        local r = PX.hrp()
+        local _, isl = PX.Volcano.findIsland()
+        local list = PX.Volcano.findRewards(isl, r)
+        if list and list[1] then PX.travelTo(list[1].pos + Vector3.new(0, 2, 0), "Dragon Egg / Bone")
+        else PX.toast("Chua thay Trung / Xuong roi!", "err") end
+    end, 28)
+end
+
+-- 16. Settings
 function PX.buildTabSettings()
-    local pg = PX.newTab("Settings", "Settings", 14)
+    local pg = PX.newTab("Settings", "Settings", 16)
     PX.section(pg, "MOVEMENT & WATER", 1)
     PX.toggle(pg, "Walk on Water (Tu dong dung tren nuoc)", "WalkOnWater", function(v)
         if not v then PX.cleanupWalkOnWater() end
@@ -7522,7 +8445,7 @@ end
 
 -- 14. Discord Webhook
 function PX.buildTabWebhook()
-    local pg = PX.newTab("Webhook", "Discord Webhook", 15)
+    local pg = PX.newTab("Webhook", "Discord Webhook", 17)
     PX.section(pg, "CONFIG", 1)
     PX.textbox(pg, "URL Webhook Discord", "HookURL", 2)
     PX.textbox(pg, "Discord User ID (mention)", "DiscordUserId", 3)
@@ -7542,7 +8465,7 @@ end
 
 -- 15. UI Settings
 function PX.buildTabUISettings()
-    local pg = PX.newTab("UISettings", "UI Settings", 16)
+    local pg = PX.newTab("UISettings", "UI Settings", 18)
     PX.section(pg, "INTERFACE", 1)
     PX.dropdown(pg, "Language", "Lang", { "vi", "en" }, 2, function() PX.refreshLang() end)
     PX.dropdown(pg, "Theme", "Theme", PX.THEME_NAMES, 3, function(v)
@@ -7581,12 +8504,13 @@ function PX.buildTabUISettings()
     end, 26, THEME.Danger, "Completely removes the menu from the game")
 end
 
--- Build all 15 continuous sidebar tabs (v6.4 video-aligned order)
+-- Build all 18 continuous sidebar tabs (v7.0)
 PX.buildTabOverview()
 PX.buildTabServer()
 PX.buildTabShop()
 PX.buildTabFarm()
 PX.buildTabQuest3000()
+PX.buildTabChristmas()
 PX.buildTabQuestItem()
 PX.buildTabCombat()
 PX.buildTabPvP()
@@ -7595,6 +8519,7 @@ PX.buildTabFruitsRaid()
 PX.buildTabTeleport()
 PX.buildTabStats()
 PX.buildTabSea()
+PX.buildTabVolcano()
 PX.buildTabSettings()
 PX.buildTabWebhook()
 PX.buildTabUISettings()
@@ -8095,6 +9020,8 @@ function PX.updateStatusUI(r, lastLvl)
         if F.AutoYoruV2 then active[#active + 1] = "Yoru V2" end
         if F.AutoYoruV3 then active[#active + 1] = "Yoru V3" end
         if F.AutoTikiBoss then active[#active + 1] = "Tiki Boss" end
+        if F.AutoChristmas then active[#active + 1] = "Christmas" end
+        if F.AutoVolcano then active[#active + 1] = "Volcano" end
         if F.AutoTravel then active[#active + 1] = "Auto Travel" end
         if #active > 0 then
             PX.chkFarmLbl.Text = "● Dang chay: " .. table.concat(active, ", ")
@@ -8163,6 +9090,23 @@ function PX.updateStatusUI(r, lastLvl)
         local ec = PX.TikiBoss.countEyes()
         PX.tyrantEyesLbl.Text = string.format("Eyes Tyrant Status: %d/4", ec)
         PX.tyrantEyesLbl.TextColor3 = (ec >= 4) and THEME.Ok or THEME.Muted
+    end
+    -- [PX-PATCH v7.0] Christmas & Volcano live status labels
+    if PX.xmasStatusLbl then
+        local xIsl = PX.Christmas.findIsland()
+        PX.xmasStatusLbl.Text = (xIsl and "North Pole: ACTIVE | " or "North Pole: Standby | ") .. tostring(PX.Christmas.state.status or "Idle")
+        PX.xmasStatusLbl.TextColor3 = F.AutoChristmas and THEME.Ok or (xIsl and THEME.Text or THEME.Muted)
+    end
+    if PX.xmasDetailLbl then
+        PX.xmasDetailLbl.Text = string.format("Gifts: %d | Boxes: %d", PX.Christmas.state.giftsFound or 0, PX.Christmas.state.boxesFound or 0)
+    end
+    if PX.volcStatusLbl then
+        local vIsl = PX.Volcano.findIsland()
+        PX.volcStatusLbl.Text = (vIsl and "Prehistoric: SPAWNED! ✅ | " or "Prehistoric: ❌ | ") .. tostring(PX.Volcano.state.status or "Idle")
+        PX.volcStatusLbl.TextColor3 = vIsl and THEME.Ok or (F.AutoVolcano and THEME.Text or THEME.Muted)
+    end
+    if PX.volcDetailLbl then
+        PX.volcDetailLbl.Text = string.format("Cracks: %d | Rewards: %d", PX.Volcano.state.cracksLeft or 0, PX.Volcano.state.rewardsLeft or 0)
     end
     return lvl
 end
@@ -8340,6 +9284,10 @@ task.spawn(function()
                 busy = PX.Quest3000.stepCombatV2(r)
             elseif F.AutoTikiBoss and r then
                 busy = PX.TikiBoss.step(r)
+            elseif F.AutoChristmas and r then
+                busy = PX.Christmas.step(r)
+            elseif F.AutoVolcano and r then
+                busy = PX.Volcano.step(r)
             elseif F.AutoTravel and r then
                 if not PX.autoTravelStarted then
                     if not PX.Move.active and not PX.portalBusy then
@@ -8530,7 +9478,7 @@ function PX.playIntro()
         Position = UDim2.new(0, 0, 0, 76),
         Size = UDim2.new(1, 0, 0, 16),
         Font = Enum.Font.GothamMedium,
-        Text = "Blox Fruits  •  v6.9",
+        Text = "Blox Fruits  •  v7.0",
         TextColor3 = THEME.Accent,
         TextSize = 11,
         ZIndex = 51,
@@ -8563,7 +9511,7 @@ function PX.playIntro()
 end
 
 --====================== START ======================
-PX.setAction("PulseX v6.9")
+PX.setAction("PulseX v7.0")
 task.spawn(function()
     safe(PX.playIntro)
     safe(function() if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end end)
@@ -8574,8 +9522,8 @@ task.spawn(function()
         PX.fit()
         PX.scr.Scale = PX.baseScale
     end
-    PX.toast(F.Lang == "en" and "PulseX Hub v6.9 Ready! (LeftCtrl)" or "PulseX Hub v6.9 San sang! (Ctrl Trai)", "ok")
+    PX.toast(F.Lang == "en" and "PulseX Hub v7.0 Ready! (LeftCtrl)" or "PulseX Hub v7.0 San sang! (Ctrl Trai)", "ok")
 end)
 safe(function()
-    print("[PulseX] v6.9 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX] v7.0 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
