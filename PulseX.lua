@@ -183,6 +183,13 @@ local F = {
     AutoCompleteTrial   = false,
     AutoKillTrialPlayer = false,
     AutoTrainV4         = false,
+    -- [PX-PATCH v7.5] Sea Events v3 & Northern Dragon (Rong Phuong Bac) — ALL OFF by default
+    AutoNorthDragon     = false,
+    AutoSeaIslands      = false,
+    AutoKitsuneEvent    = false,
+    AutoLeviathan       = false,
+    AutoDragonUpgrade   = false,
+    AutoRoughSeaSafe    = false,
     -- webhook
     HookURL        = "",
     DiscordUserId  = "",             -- [PX-PATCH v6.4] optional Discord user ID mention
@@ -362,6 +369,49 @@ PX.CFG = {
                 Ghoul    = Vector3.new(28674.2, 14890.9, 445.4),
                 Cyborg   = Vector3.new(28492.4, 14895.9, -422.1),
                 Draco    = Vector3.new(28282.6, 14896.9, 105.1),
+            },
+        },
+    },
+    -- [PX-PATCH v7.5] Sea Events v3 & Northern Dragon (Rong Phuong Bac) config
+    SEA_V3 = {
+        scientistPos    = Vector3.new(-5075.0, 315.0, -2995.0),
+        spyPos          = Vector3.new(-16545.0, 62.0, 1280.0),
+        tikiBoatPos     = Vector3.new(-16927.0, 9.0, 433.0),
+        sea2BoatPos     = Vector3.new(-292.0, 14.0, 1085.0),
+        dragonNames     = { "Dragon", "Rong", "Rồng" },
+        masteryNeed     = 400,
+        lairKeywords    = { "lair", "sea dungeon", "dungeon", "boar island", "boar", "crab island", "small crab", "big crab", "shipwreck", "treasure island" },
+        lairMobKeywords = { "boar", "crab", "guardian", "lair", "dungeon", "cultist", "pirate", "skeleton", "clone", "boss", "sentinel", "abyss" },
+        shipKeywords    = { "ship", "brigade" },
+        beastKeywords   = { "sea beast", "seabeast", "rumbling" },
+        emberKeywords   = { "azure ember", "ember", "wisp" },
+        shrineKeywords  = { "shrine", "kitsune shrine" },
+        altarKeywords   = { "altar", "pedestal", "portal", "chest", "treasure", "statue", "relic" },
+        zonePatrols = {
+            ["Zone 2"] = {
+                Vector3.new(-21500, 12, 1800),
+                Vector3.new(-22800, 12, 3400),
+                Vector3.new(-22200, 12, -800),
+            },
+            ["Zone 3"] = {
+                Vector3.new(-25000, 12, 2200),
+                Vector3.new(-26800, 12, 4200),
+                Vector3.new(-26000, 12, -1200),
+            },
+            ["Zone 4"] = {
+                Vector3.new(-28500, 12, 2600),
+                Vector3.new(-30600, 12, 5000),
+                Vector3.new(-29800, 12, -1500),
+            },
+            ["Zone 5"] = {
+                Vector3.new(-32000, 12, 3000),
+                Vector3.new(-34800, 12, 5600),
+                Vector3.new(-33600, 12, -1600),
+            },
+            ["Zone 6 (Rough Sea)"] = {
+                Vector3.new(-36500, 12, 3400),
+                Vector3.new(-41000, 12, 6500),
+                Vector3.new(-39500, 12, -1800),
             },
         },
     },
@@ -2651,6 +2701,11 @@ function PX.panic()
         PX.Race.state.bossMissT = 0
         PX.Race.state.fistInserted = false
     end
+    if PX.NorthDragon and PX.NorthDragon.state then
+        PX.NorthDragon.state.status = "Idle"
+        PX.NorthDragon.state.activeIsland = nil
+        PX.NorthDragon.state.patrolIdx = 1
+    end
     PX.clearHold()
     PX.stopMove()
     PX.releaseFlightRig()
@@ -3485,7 +3540,7 @@ function PX.stepWalkOnWater()
     local now = os.clock()
     local inSub = (PX.inSubmergedZone and PX.inSubmergedZone()) or rp.Y < -18
     local subBoarding = PX.Sub and PX.Sub.phase == "board"
-    local aerialFarm = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive())) and rp.Y > 8
+    local aerialFarm = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive()) or (PX.isSeaEventModuleActive and PX.isSeaEventModuleActive())) and rp.Y > 8
     local flying = PX.Move.active or PX.portalBusy or (PX.Move.target ~= nil) or (PX.Hold.staticPos ~= nil) or (PX.Hold.part ~= nil) or F.Fly or PX.safeSkyActive or aerialFarm
 
     -- Probe Terrain water surface occasionally when near sea level
@@ -3779,7 +3834,7 @@ function PX.stopMove()
     PX.Move.curVel = Vector3.zero
     PX.Move.prevFramePos = nil
     PX.Move.unstuckUntil = 0
-    local farmHold = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive())
+    local farmHold = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive()) or (PX.isSeaEventModuleActive and PX.isSeaEventModuleActive())
     if not PX.Hold.part and not PX.Hold.staticPos and not F.Fly and not PX.safeSkyActive and not farmHold then
         PX.releaseFlightRig()
     else
@@ -3907,7 +3962,7 @@ function PX.stepMove(dt)
 
     -- [PX-PATCH v6.9] Zero-drift stationary pin (never thrown off-spot by M1/skill lunges)
     if not PX.Move.target then
-        if PX.Hold.staticPos and (F.RaidAuto or F.RaidKill or F.Farm or F.FarmSelectedMob or F.BossAuto or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive())) then
+        if PX.Hold.staticPos and (F.RaidAuto or F.RaidKill or F.Farm or F.FarmSelectedMob or F.BossAuto or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive()) or (PX.isSeaEventModuleActive and PX.isSeaEventModuleActive())) then
             PX.ensureZeroBV()
             local sp = PX.Hold.staticPos
             local inSub = PX.inSubmergedZone and PX.inSubmergedZone()
@@ -3940,7 +3995,7 @@ function PX.stepMove(dt)
             end
             return
         end
-        local activeHold = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive()))
+        local activeHold = (F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive()) or (PX.isSeaEventModuleActive and PX.isSeaEventModuleActive()))
         if activeHold and PX.Hold.part and PX.Hold.part.Parent and PX.isAliveModel(PX.Hold.model) then
             PX.ensureZeroBV()
             local oy = PX.Hold.customY or (F.Height or 12)
@@ -3965,7 +4020,7 @@ function PX.stepMove(dt)
             PX.setRigLook(PX.Hold.look, r.Position)
         else
             if PX.Hold.part or PX.Hold.staticPos then PX.clearHold() end
-            local keepRig = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive())
+            local keepRig = F.Farm or F.FarmSelectedMob or F.BossAuto or F.RaidAuto or F.RaidKill or F.SeaKill or F.AutoTikiBoss or (PX.isChristmasActive and PX.isChristmasActive()) or (PX.isVolcanoActive and PX.isVolcanoActive()) or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive()) or (PX.isSeaEventModuleActive and PX.isSeaEventModuleActive())
             if (PX.flyLV or PX.flyAO or PX.flyBV or PX.flyBG) and not keepRig then PX.releaseFlightRig() end
         end
         return
@@ -8858,8 +8913,12 @@ function PX.Race.step(r)
     return false
 end
 
---====================== SEA EVENT v2 & BOAT AUTO-SAIL ======================
-PX.SEA_NAMES = { "Sea Beast", "Terrorshark", "Piranha", "Shark", "Sea King", "Kraken", "Leviathan", "Ghost Ship", "Pirate Brigade", "Grand Brigade", "Haunted Ship" }
+--====================== [PX-PATCH v7.5] SEA EVENTS v3 & NORTHERN DRAGON MODULE ======================
+PX.SEA_NAMES = {
+    "Sea Beast", "Terrorshark", "Piranha", "Shark", "Sea King", "Kraken", "Leviathan",
+    "Ghost Ship", "Pirate Brigade", "Grand Brigade", "Haunted Ship", "Pirate Ship", "Brigade",
+    "Wild Boar", "Boar", "King Crab", "Crab", "Sea Guardian", "Lair", "Dungeon",
+}
 PX.DANGER_ZONES = {
     ["Zone 2"]             = Vector3.new(-21500, 12, 1800),
     ["Zone 3"]             = Vector3.new(-25000, 12, 2200),
@@ -8868,8 +8927,23 @@ PX.DANGER_ZONES = {
     ["Zone 6 (Rough Sea)"] = Vector3.new(-36500, 12, 3400),
 }
 PX.ZONE_NAMES = { "Zone 2", "Zone 3", "Zone 4", "Zone 5", "Zone 6 (Rough Sea)" }
-PX.SEA_TARGETS = { "All", "Sea Beast", "Terrorshark", "Shark & Piranha", "Ghost / Pirate Ship" }
+PX.SEA_TARGETS = {
+    "All",
+    "Sea Beast & Rumbling",
+    "Ships (Yellow Shards)",
+    "Terrorshark",
+    "Shark & Piranha",
+    "Leviathan",
+    "Lair / Boar / Crab Mobs",
+}
 PX.seaWeaponIdx = 0
+PX.seaBuyBoatT  = 0
+PX.seaPatrolIdx = 1
+
+function PX.isSeaEventModuleActive()
+    return F.AutoNorthDragon or F.AutoSeaIslands or F.AutoKitsuneEvent
+        or F.AutoLeviathan or F.AutoDragonUpgrade
+end
 
 function PX.isSeaName(n)
     n = tostring(n or "")
@@ -8879,30 +8953,51 @@ function PX.isSeaName(n)
     return false
 end
 
-function PX.isSeaEventAllowed(name)
-    local t = tostring(F.SeaTarget or "All")
+function PX.isSeaEventAllowed(name, overrideFilter)
+    local t = tostring(overrideFilter or F.SeaTarget or "All")
     if t == "" or t == "All" then return true end
     local low = string.lower(tostring(name or ""))
-    if t == "Sea Beast" then return low:find("sea beast", 1, true) ~= nil or low:find("seabeast", 1, true) ~= nil end
+    if t == "Sea Beast" or t == "Sea Beast & Rumbling" then
+        return low:find("sea beast", 1, true) ~= nil or low:find("seabeast", 1, true) ~= nil or low:find("rumbling", 1, true) ~= nil
+    end
+    if t == "Ships (Yellow Shards)" or t == "Ghost / Pirate Ship" then
+        return low:find("ship", 1, true) ~= nil or low:find("brigade", 1, true) ~= nil
+    end
     if t == "Terrorshark" then return low:find("terrorshark", 1, true) ~= nil end
     if t == "Shark & Piranha" then return low:find("piranha", 1, true) ~= nil or low:find("shark", 1, true) ~= nil end
-    if t == "Ghost / Pirate Ship" then return low:find("ship", 1, true) ~= nil or low:find("brigade", 1, true) ~= nil end
+    if t == "Leviathan" then return low:find("leviathan", 1, true) ~= nil end
+    if t == "Lair / Boar / Crab Mobs" then
+        return low:find("boar", 1, true) ~= nil or low:find("crab", 1, true) ~= nil
+            or low:find("guardian", 1, true) ~= nil or low:find("lair", 1, true) ~= nil
+            or low:find("dungeon", 1, true) ~= nil
+    end
     return true
 end
 
-function PX.findSeaEvent(maxRange)
+function PX.findSeaEvent(maxRange, customFilter)
     local r = PX.hrp()
     if not r then return nil, nil, nil end
-    maxRange = maxRange or F.SeaRange or 1200
+    maxRange = maxRange or F.SeaRange or 1800
     local bestPart, bestModel, bestD = nil, nil, maxRange
-    for _, folder in ipairs({ workspace:FindFirstChild("SeaBeasts"), PX.enemiesFolder(), workspace }) do
+    local boatsFolder = workspace:FindFirstChild("Boats")
+    for _, folder in ipairs({ workspace:FindFirstChild("SeaBeasts"), PX.enemiesFolder(), boatsFolder, workspace }) do
         if folder then
             for _, v in ipairs(folder:GetChildren()) do
-                if v:IsA("Model") and PX.isSeaName(v.Name) and PX.isSeaEventAllowed(v.Name) and PX.isAliveModel(v) then
-                    local root = v:FindFirstChild("HumanoidRootPart") or v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
-                    if root then
-                        local d = (root.Position - r.Position).Magnitude
-                        if d < bestD then bestPart, bestModel, bestD = root, v, d end
+                if v:IsA("Model") and PX.isSeaName(v.Name) and PX.isSeaEventAllowed(v.Name, customFilter) and PX.isAliveModel(v) then
+                    -- Never target any player-owned boat inside workspace.Boats
+                    local skipPlayerBoat = false
+                    if folder == boatsFolder then
+                        local owner = v:FindFirstChild("Owner")
+                        if owner and owner.Value ~= nil and tostring(owner.Value) ~= "" then
+                            skipPlayerBoat = true
+                        end
+                    end
+                    if not skipPlayerBoat then
+                        local root = v:FindFirstChild("HumanoidRootPart") or v.PrimaryPart or v:FindFirstChildWhichIsA("BasePart")
+                        if root then
+                            local d = (root.Position - r.Position).Magnitude
+                            if d < bestD then bestPart, bestModel, bestD = root, v, d end
+                        end
                     end
                 end
             end
@@ -8957,18 +9052,41 @@ function PX.applyBoatSpeed()
     end
 end
 
-function PX.stepAutoSail()
-    if not F.AutoSailSea then return false end
-    -- Pause automatically if Mirage / Kitsune / Prehistoric Island appears
-    if PX.findSpecialIsland("mirage") or PX.findSpecialIsland("kitsune") or PX.findSpecialIsland("prehistoric") then
+-- [PX-PATCH v7.5] Auto-buy boat + smooth PulseX_BoatBV 3-waypoint patrol per Danger Zone
+function PX.stepAutoSail(forcedZone)
+    if not forcedZone and not F.AutoSailSea then return false end
+    local zoneName = forcedZone or F.SeaZone or "Zone 6 (Rough Sea)"
+    -- Pause automatically if Mirage / Kitsune / Prehistoric Island appears (unless driven by NorthDragon/Leviathan)
+    if not forcedZone and (PX.findSpecialIsland("mirage") or PX.findSpecialIsland("kitsune") or PX.findSpecialIsland("prehistoric")) then
+        PX.Volcano.cleanupBoatDrive()
         PX.setAction("Special Island Spawned!")
         return false
     end
     local _, seat = PX.findMyBoat()
     local r = PX.hrp()
     local h = PX.hum()
-    if not seat or not r or not h then return false end
+    if not r or not h then return false end
+    if not seat then
+        PX.Volcano.cleanupBoatDrive()
+        local cfg = PX.CFG.SEA_V3
+        local dealerPos = (PX.getSea() == 2) and cfg.sea2BoatPos or PX.findNPCPos({ "Luxury Boat Dealer", "Boat Dealer" }, cfg.tikiBoatPos)
+        local dd = (dealerPos - r.Position).Magnitude
+        if dd > 28 then
+            PX.clearHold()
+            if not PX.Move.target then PX.routeTo(dealerPos, { label = "Boat Dealer", yOff = 4 }) end
+            PX.setAction("Auto Sail -> Mua thuyen (" .. math.floor(dd) .. "m)")
+        elseif (os.clock() - (PX.seaBuyBoatT or 0)) >= 6 then
+            PX.seaBuyBoatT = os.clock()
+            if PX.Move.target then PX.stopMove() end
+            for _, bn in ipairs({ "Guardian", "Miracle", "Brigade", "Sloop" }) do
+                PX.invoke("BuyBoat", bn)
+            end
+            PX.setAction("Dang mua thuyen...")
+        end
+        return true
+    end
     if h.SeatPart ~= seat then
+        PX.Volcano.cleanupBoatDrive()
         if (seat.Position - r.Position).Magnitude > 14 then
             if not PX.Move.target then PX.moveTo(seat.Position + Vector3.new(0, 4, 0), F.FlySpeed, nil, 0) end
             PX.setAction("Return to Boat...")
@@ -8978,19 +9096,458 @@ function PX.stepAutoSail()
         end
         return true
     end
-    local target = PX.DANGER_ZONES[F.SeaZone] or PX.DANGER_ZONES["Zone 6 (Rough Sea)"]
-    local boat = seat:FindFirstAncestorOfClass("Model") or seat.Parent
-    if boat and (seat.Position - target).Magnitude > 150 then
-        local dir = Vector3.new(target.X - seat.Position.X, 0, target.Z - seat.Position.Z).Unit
-        local spd = math.clamp(F.BoatSpeed or 320, 100, 500)
-        safe(function()
-            seat.MaxSpeed = spd
-            seat.CFrame = CFrame.new(seat.Position, seat.Position + dir * 20)
-            seat.AssemblyLinearVelocity = dir * math.min(spd, 240)
+    local pts = (PX.CFG.SEA_V3.zonePatrols and PX.CFG.SEA_V3.zonePatrols[zoneName]) or { PX.DANGER_ZONES[zoneName] or PX.DANGER_ZONES["Zone 6 (Rough Sea)"] }
+    local target = pts[PX.seaPatrolIdx] or pts[1]
+    local flatDiff = Vector3.new(target.X - seat.Position.X, 0, target.Z - seat.Position.Z)
+    if flatDiff.Magnitude <= 220 and #pts > 1 then
+        PX.seaPatrolIdx = (PX.seaPatrolIdx % #pts) + 1
+        target = pts[PX.seaPatrolIdx] or pts[1]
+        flatDiff = Vector3.new(target.X - seat.Position.X, 0, target.Z - seat.Position.Z)
+    end
+    local dir = (flatDiff.Magnitude > 1) and flatDiff.Unit or Vector3.new(-1, 0, 0)
+    local spd = math.clamp(F.BoatSpeed or 320, 100, 500)
+    local driveSpd = math.min(spd, 240)
+    if not (PX.Volcano.state.boatBV and PX.Volcano.state.boatBV.Parent == seat) then
+        PX.Volcano.cleanupBoatDrive()
+        PX.Volcano.state.boatBV = safe(function()
+            local bv = Instance.new("BodyVelocity")
+            bv.Name = "PulseX_BoatBV"
+            bv.MaxForce = Vector3.new(1e7, 0, 1e7)
+            bv.P = 1e5
+            bv.Velocity = dir * driveSpd
+            bv.Parent = seat
+            return bv
         end)
-        PX.setAction("Auto Sail -> " .. tostring(F.SeaZone))
+    end
+    safe(function()
+        seat.MaxSpeed = spd
+        seat.CFrame = CFrame.new(seat.Position, seat.Position + dir * 20)
+        if PX.Volcano.state.boatBV then PX.Volcano.state.boatBV.Velocity = dir * driveSpd end
+    end)
+    PX.setAction(string.format("Patrol %s (%d/%d)", tostring(zoneName), PX.seaPatrolIdx, #pts))
+    return true
+end
+
+--====================== [PX-PATCH v7.5] NORTHERN DRAGON & SEA ISLANDS MODULE ======================
+PX.NorthDragon = {
+    state = {
+        status       = "Idle",
+        activeIsland = nil,
+        shardSummary = "",
+        sciT         = 0,
+        spyT         = 0,
+        altarT       = 0,
+        shrineT      = 0,
+        patrolIdx    = 1,
+    },
+}
+
+function PX.NorthDragon.findDragonTool()
+    local names = PX.CFG.SEA_V3.dragonNames
+    for _, src in ipairs({ PX.char(), plr and plr:FindFirstChild("Backpack") }) do
+        if src then
+            for _, t in ipairs(src:GetChildren()) do
+                if t:IsA("Tool") and PX.isToolKind(t, "Blox Fruit") then
+                    local low = string.lower(t.Name)
+                    for _, nm in ipairs(names) do
+                        if low:find(string.lower(nm), 1, true) then return t end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function PX.NorthDragon.dragonMastery()
+    local t = PX.NorthDragon.findDragonTool()
+    if t then
+        local lv = t:FindFirstChild("Level")
+        if lv and (lv:IsA("IntValue") or lv:IsA("NumberValue")) then return lv.Value end
+    end
+    if PX.Race and PX.Race.refreshInventory then
+        local inv = PX.Race.refreshInventory(false)
+        for k, entry in pairs(inv) do
+            if k:find("dragon", 1, true) and not k:find("talon", 1, true) and not k:find("heart", 1, true) and not k:find("storm", 1, true) and not k:find("egg", 1, true) then
+                if (entry.mastery or 0) > 0 then return entry.mastery end
+            end
+        end
+    end
+    return 0
+end
+
+function PX.NorthDragon.shardCounts()
+    if not (PX.Race and PX.Race.invCount) then
+        return { yellow = 0, orange = 0, green = 0, blue = 0, prism = 0 }
+    end
+    return {
+        yellow = PX.Race.invCount("Yellow Shard"),
+        orange = PX.Race.invCount("Orange Shard"),
+        green  = PX.Race.invCount("Green Shard"),
+        blue   = PX.Race.invCount("Blue Shard"),
+        prism  = PX.Race.invCount("Prismatic Shard"),
+    }
+end
+
+function PX.NorthDragon.findEventIsland()
+    local kws = PX.CFG.SEA_V3.lairKeywords
+    local function scan(folder)
+        if not folder then return nil, nil, nil end
+        for _, v in ipairs(folder:GetChildren()) do
+            if PX_matchAnyKW(v.Name, kws) then
+                local low = string.lower(v.Name)
+                if not low:find("prehistoric", 1, true) and not low:find("tiki", 1, true) then
+                    local pos = safe(function() return v:IsA("BasePart") and v.Position or v:GetPivot().Position end)
+                    if pos then return pos, v, v.Name end
+                end
+            end
+        end
+        return nil, nil, nil
+    end
+    local p, inst, nm = scan(workspace:FindFirstChild("Map"))
+    if p then return p, inst, nm end
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    return scan(wo and wo:FindFirstChild("Locations"))
+end
+
+function PX.NorthDragon.useDragonCombat()
+    local dt = PX.NorthDragon.findDragonTool()
+    if dt then
+        local h = PX.hum()
+        if h and dt.Parent ~= PX.char() then safe(function() h:EquipTool(dt) end) end
+        PX.doAttack("Blox Fruit")
+        PX.doSkill("Blox Fruit")
         return true
     end
+    PX.doSeaCombat()
+    return false
+end
+
+function PX.NorthDragon.stepSeaIslands(r)
+    if not r then return false end
+    local st = PX.NorthDragon.state
+    local cfg = PX.CFG.SEA_V3
+    local pos, inst, name = PX.NorthDragon.findEventIsland()
+    if not pos then
+        st.activeIsland = nil
+        st.status = "Chua co dao Lair / Boar / Crab"
+        return false
+    end
+    PX.Volcano.cleanupBoatDrive()
+    st.activeIsland = name
+
+    -- Priority 1: Clear enemies / guards / boars / crabs / dungeon boss on island
+    local folder = PX.enemiesFolder()
+    local bestP, bestM, bestD = nil, nil, 1100
+    if folder then
+        for _, m in ipairs(folder:GetChildren()) do
+            if m:IsA("Model") and PX.isAliveModel(m) then
+                local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                if p and (p.Position - pos).Magnitude <= 1100 then
+                    local d = (p.Position - r.Position).Magnitude
+                    if d < bestD then bestP, bestM, bestD = p, m, d end
+                end
+            end
+        end
+    end
+    if bestP and bestM then
+        st.status = string.format("Clear %s: %s", tostring(name), tostring(bestM.Name))
+        if not PX.farmApproach(r, bestP, bestM, nil, "__SEA_LAIR__", bestP.Position) then
+            PX.setAction("Sea Island: " .. tostring(bestM.Name))
+            if PX.NorthDragon.findDragonTool() then
+                PX.NorthDragon.useDragonCombat()
+            else
+                PX.doAttack(F.Weapon)
+                if F.Skill then PX.doSkill(F.Weapon) end
+            end
+        end
+        return true
+    end
+
+    -- Priority 2: Interact with Lair Altar / Portal / Treasure
+    if inst and inst:IsA("Instance") and (os.clock() - (st.altarT or 0)) >= 2.5 then
+        for _, d in ipairs(inst:GetDescendants()) do
+            if (d:IsA("BasePart") or d:IsA("Model")) and PX_matchAnyKW(d.Name, cfg.altarKeywords) then
+                local pr = d:FindFirstChildWhichIsA("ProximityPrompt", true)
+                local cd = d:FindFirstChildWhichIsA("ClickDetector", true)
+                if pr or cd then
+                    local p = d:IsA("BasePart") and d or d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart", true)
+                    if p then
+                        if (p.Position - r.Position).Magnitude > 14 then
+                            PX.clearHold()
+                            if not PX.Move.target then PX.routeTo(p.Position + Vector3.new(0, 3, 0), { label = tostring(d.Name), yOff = 0 }) end
+                            st.status = "Toi Altar/Portal tai " .. tostring(name)
+                        else
+                            if PX.Move.target then PX.stopMove() end
+                            st.altarT = os.clock()
+                            PX_interactTarget(r, p, pr, cd)
+                            PX.pressKey(Enum.KeyCode.E)
+                            st.status = "Kich hoat " .. tostring(d.Name)
+                        end
+                        return true
+                    end
+                end
+            end
+        end
+    end
+
+    -- Priority 3: Open buried chests / treasure within 600 studs of island
+    for _, c in ipairs(PX.findChests()) do
+        if (c.pos - pos).Magnitude <= 600 and not PX.isBlacklisted(c.pos) then
+            if (c.pos - r.Position).Magnitude > 12 then
+                PX.clearHold()
+                if not PX.Move.target then PX.moveTo(c.pos, F.FlySpeed, nil, 0) end
+            else
+                if PX.Move.target then PX.stopMove() end
+                PX.openChest(c)
+            end
+            st.status = "Nhat kho bau tai " .. tostring(name)
+            return true
+        end
+    end
+
+    if (pos - r.Position).Magnitude > 40 then
+        PX.clearHold()
+        if not PX.Move.target then PX.routeTo(pos + Vector3.new(0, 24, 0), { label = tostring(name), yOff = 0 }) end
+        st.status = "Bay toi " .. tostring(name)
+    else
+        st.status = "Dang cho wave tai " .. tostring(name)
+    end
+    return true
+end
+
+function PX.NorthDragon.stepKitsune(r)
+    if not r then return false end
+    local st = PX.NorthDragon.state
+    local cfg = PX.CFG.SEA_V3
+    local kPos, kInst = PX.findSpecialIsland("kitsune")
+    if not kPos then
+        st.status = "Chua co Kitsune Island (Blue Moon)"
+        return false
+    end
+    PX.Volcano.cleanupBoatDrive()
+
+    -- Collect Azure Embers
+    local bestEmber = nil
+    local bestD = math.huge
+    for _, root in ipairs({ workspace, kInst }) do
+        if root then
+            local list = (root == workspace) and root:GetChildren() or root:GetDescendants()
+            for _, obj in ipairs(list) do
+                if (obj:IsA("BasePart") or obj:IsA("Model")) and PX_matchAnyKW(obj.Name, cfg.emberKeywords) then
+                    local p = obj:IsA("BasePart") and obj or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+                    if p and p.Transparency < 0.95 then
+                        local d = (p.Position - r.Position).Magnitude
+                        if d < bestD then bestEmber, bestD = { obj = obj, part = p }, d end
+                    end
+                end
+            end
+        end
+    end
+    if bestEmber then
+        if bestD > 12 then
+            PX.clearHold()
+            if not PX.Move.target then PX.moveTo(bestEmber.part.Position + Vector3.new(0, 2, 0), F.FlySpeed, nil, 0) end
+        else
+            if PX.Move.target then PX.stopMove() end
+            PX_touchAllParts(r, bestEmber.obj, bestEmber.part)
+            PX_interactTarget(r, bestEmber.part, bestEmber.obj:FindFirstChildWhichIsA("ProximityPrompt", true), bestEmber.obj:FindFirstChildWhichIsA("ClickDetector", true))
+        end
+        st.status = string.format("Kitsune: Nhat Azure Ember (%dm)", math.floor(bestD))
+        PX.setAction("Kitsune: Azure Ember")
+        return true
+    end
+
+    -- Pray / turn in at Kitsune Shrine
+    local shrinePart, shrinePR, shrineCD = nil, nil, nil
+    if kInst and kInst:IsA("Instance") then
+        for _, d in ipairs(kInst:GetDescendants()) do
+            if (d:IsA("BasePart") or d:IsA("Model")) and PX_matchAnyKW(d.Name, cfg.shrineKeywords) then
+                shrinePart = d:IsA("BasePart") and d or d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart", true)
+                shrinePR = d:FindFirstChildWhichIsA("ProximityPrompt", true)
+                shrineCD = d:FindFirstChildWhichIsA("ClickDetector", true)
+                if shrinePart then break end
+            end
+        end
+    end
+    local targetPos = (shrinePart and shrinePart.Position) or kPos
+    if (targetPos - r.Position).Magnitude > 18 then
+        PX.clearHold()
+        if not PX.Move.target then PX.routeTo(targetPos + Vector3.new(0, 5, 0), { label = "Kitsune Shrine", yOff = 0 }) end
+        st.status = "Kitsune: Toi Kitsune Shrine..."
+    elseif (os.clock() - (st.shrineT or 0)) >= 3 then
+        st.shrineT = os.clock()
+        if PX.Move.target then PX.stopMove() end
+        if shrinePart then PX_interactTarget(r, shrinePart, shrinePR, shrineCD) end
+        PX.invoke("KitsuneStatuePray")
+        st.status = "Kitsune: Dang nop Azure Ember tai Shrine..."
+    end
+    return true
+end
+
+function PX.NorthDragon.stepLeviathan(r)
+    if not r then return false end
+    local st = PX.NorthDragon.state
+    local lp, ld, lm = PX.findSeaEvent(8000, "Leviathan")
+    if lp and lm then
+        PX.Volcano.cleanupBoatDrive()
+        local hoverY = math.max(F.SeaHeight or 46, F.AutoRoughSeaSafe and 52 or 36)
+        if (ld or 999) > hoverY + 38 then
+            PX.clearHold()
+            if not PX.Move.target then PX.moveTo(lp.Position, F.FlySpeed, nil, hoverY) end
+            st.status = string.format("Leviathan -> %dm", math.floor(ld or 0))
+        else
+            if PX.Move.target then PX.stopMove() end
+            PX.Hold.part, PX.Hold.model, PX.Hold.customY = lp, lm, hoverY
+            PX.doSeaCombat()
+            st.status = "Dang danh Leviathan!"
+        end
+        PX.setAction("Leviathan!")
+        return true
+    end
+    local fPos = PX.findSpecialIsland("frozen")
+    if fPos then
+        PX.Volcano.cleanupBoatDrive()
+        if (fPos - r.Position).Magnitude > 50 then
+            PX.clearHold()
+            if not PX.Move.target then PX.routeTo(fPos + Vector3.new(0, 30, 0), { label = "Frozen Dimension", yOff = 0 }) end
+        end
+        st.status = "Da thay Frozen Dimension! Dang tiep can..."
+        PX.setAction("Frozen Dimension")
+        return true
+    end
+    st.status = "Tuan tra Zone 6 tim Frozen Dimension / Leviathan..."
+    return PX.stepAutoSail("Zone 6 (Rough Sea)")
+end
+
+function PX.NorthDragon.stepDragonUpgrade(r)
+    if not r then return false end
+    local st = PX.NorthDragon.state
+    local cfg = PX.CFG.SEA_V3
+    local sci = PX.findNPCPos({ "Mysterious Scientist", "Scientist" }, cfg.scientistPos)
+    if (sci - r.Position).Magnitude > 22 then
+        PX.clearHold()
+        if not PX.Move.target then PX.routeTo(sci, { label = "Mysterious Scientist", yOff = 4 }) end
+        st.status = "Bay ve Mysterious Scientist (Castle)..."
+        PX.setAction("North Dragon -> Scientist")
+        return true
+    end
+    if PX.Move.target then PX.stopMove() end
+    if (os.clock() - (st.sciT or 0)) >= 4 then
+        st.sciT = os.clock()
+        if PX.Quest3000 and PX.Quest3000.interactNearby then
+            safe(function() PX.Quest3000.interactNearby(r, 32) end)
+        end
+        PX.invoke("DragonAbility")
+        PX.invoke("FruitUpgrade")
+        PX.invoke("MysteriousScientist")
+        PX.invoke("Abilities")
+        safe(function()
+            local pg = plr and plr:FindFirstChild("PlayerGui")
+            local dlg = pg and pg:FindFirstChild("Main") and pg.Main:FindFirstChild("Dialogue")
+            if dlg and dlg.Visible and type(firesignal) == "function" then
+                local opt1 = dlg:FindFirstChild("Option1", true)
+                if opt1 and opt1:IsA("GuiButton") then
+                    safe(function() firesignal(opt1.MouseButton1Click) end)
+                    safe(function() firesignal(opt1.Activated) end)
+                end
+            end
+        end)
+    end
+    st.status = "Dang mo khoa Skill Tree Rong Phuong Bac..."
+    PX.setAction("North Dragon: Upgrade")
+    return true
+end
+
+-- All-in-One optimized Northern Dragon progression loop
+function PX.NorthDragon.stepNorthDragon(r)
+    if not r then return false end
+    local st = PX.NorthDragon.state
+    local cfg = PX.CFG.SEA_V3
+    if PX.getSea() ~= 3 then
+        st.status = "Can sang Sea 3"
+        return false
+    end
+    -- 1. Reach Dragon Mastery 400 first if Dragon fruit is equipped/in backpack
+    if PX.NorthDragon.findDragonTool() and PX.NorthDragon.dragonMastery() < cfg.masteryNeed then
+        local cq = PX.currentQuest()
+        local want = cq and cq[2] or ""
+        if want ~= "" then
+            local mp, mm = PX.nearestMob(3500, want)
+            local camp = PX.campCenterForMob(want, cq)
+            if mp and mm then
+                st.status = string.format("Farm Mastery Dragon: %d/400", PX.NorthDragon.dragonMastery())
+                if not PX.farmApproach(r, mp, mm, nil, "__ND_MAST__", camp or mp.Position) then
+                    PX.NorthDragon.useDragonCombat()
+                end
+                return true
+            elseif camp then
+                PX.clearHold()
+                if not PX.Move.target then PX.routeTo(camp, { label = "Mastery Dragon", yOff = 19, cq = cq }) end
+                st.status = "Toi bai farm Mastery Dragon..."
+                return true
+            end
+        end
+    end
+
+    -- 2. Sea Lairs / Sea Dungeons / Boar / Crab Islands -> Green, Blue & Prismatic Shards
+    if PX.NorthDragon.findEventIsland() then
+        return PX.NorthDragon.stepSeaIslands(r)
+    end
+
+    -- 3. Prehistoric Island if spawned
+    if PX.Volcano and PX.Volcano.findIsland() then
+        st.status = "Prehistoric Island -> Nhat thuong Rong!"
+        return PX.Volcano.step(r)
+    end
+
+    -- 4. Enemy Ships (Yellow Shards) or Sea Beast / Rumbling / Terrorshark / Sharks (Orange Shards)
+    local shipP, shipD, shipM = PX.findSeaEvent(4000, "Ships (Yellow Shards)")
+    if shipP and shipM then
+        PX.Volcano.cleanupBoatDrive()
+        local hoverY = math.max(F.SeaHeight or 44, F.AutoRoughSeaSafe and 50 or 32)
+        if (shipD or 999) > hoverY + 34 then
+            PX.clearHold()
+            if not PX.Move.target then PX.moveTo(shipP.Position, F.FlySpeed, nil, hoverY) end
+            st.status = string.format("San Tau (Yellow Shard) %dm", math.floor(shipD or 0))
+        else
+            if PX.Move.target then PX.stopMove() end
+            PX.Hold.part, PX.Hold.model, PX.Hold.customY = shipP, shipM, hoverY
+            PX.NorthDragon.useDragonCombat()
+            st.status = "Ha " .. tostring(shipM.Name) .. " (Yellow Shard)"
+        end
+        return true
+    end
+
+    local sbP, sbD, sbM = PX.findSeaEvent(4000, "All")
+    if sbP and sbM then
+        PX.Volcano.cleanupBoatDrive()
+        local hoverY = math.max(F.SeaHeight or 42, F.AutoRoughSeaSafe and 48 or 28)
+        if (sbD or 999) > hoverY + 32 then
+            PX.clearHold()
+            if not PX.Move.target then PX.moveTo(sbP.Position, F.FlySpeed, nil, hoverY) end
+            st.status = string.format("San %s (Orange Shard) %dm", tostring(sbM.Name), math.floor(sbD or 0))
+        else
+            if PX.Move.target then PX.stopMove() end
+            PX.Hold.part, PX.Hold.model, PX.Hold.customY = sbP, sbM, hoverY
+            PX.NorthDragon.useDragonCombat()
+            st.status = "Ha " .. tostring(sbM.Name) .. " (Orange Shard)"
+        end
+        return true
+    end
+
+    -- 5. No active event -> patrol chosen Danger Zone (default Zone 6) with auto-buy boat
+    st.status = "Tuan tra " .. tostring(F.SeaZone or "Zone 6 (Rough Sea)") .. " tim Tau / SB / Lair..."
+    return PX.stepAutoSail(F.SeaZone or "Zone 6 (Rough Sea)")
+end
+
+function PX.NorthDragon.step(r)
+    if not r then return false end
+    if F.AutoDragonUpgrade then return PX.NorthDragon.stepDragonUpgrade(r) end
+    if F.AutoNorthDragon then return PX.NorthDragon.stepNorthDragon(r) end
+    if F.AutoLeviathan then return PX.NorthDragon.stepLeviathan(r) end
+    if F.AutoKitsuneEvent then return PX.NorthDragon.stepKitsune(r) end
+    if F.AutoSeaIslands then return PX.NorthDragon.stepSeaIslands(r) end
     return false
 end
 
@@ -9111,7 +9668,7 @@ PX.CONFIG_KEY  = "PulseX_Config"
 PX.CFG_SKIP    = { Action = true, Stop = true }
 
 function PX.cfgTable()
-    local t = { _schema = 74 }
+    local t = { _schema = 75 }
     for k, v in pairs(F) do
         if not PX.CFG_SKIP[k] then
             local tv = type(v)
@@ -9164,6 +9721,15 @@ function PX.loadConfig()
     if (tonumber(t._schema) or 0) < 74 then
         if F.Theme == "Pearl Light" then F.Theme = "Midnight Slate" end
         F.WindowTrans = 4
+    end
+    -- [PX-PATCH v7.5] Migrate older configs so Sea v3 / Northern Dragon toggles default OFF
+    if (tonumber(t._schema) or 0) < 75 then
+        for _, k in ipairs({
+            "AutoNorthDragon", "AutoSeaIslands", "AutoKitsuneEvent",
+            "AutoLeviathan", "AutoDragonUpgrade", "AutoRoughSeaSafe",
+        }) do
+            F[k] = false
+        end
     end
     F.FlySpeed = math.clamp(tonumber(F.FlySpeed) or 295, 120, 305)
     if F.FlySpeed > 305 then F.FlySpeed = 295 end
@@ -10144,16 +10710,24 @@ function PX.buildTabStats()
     end
 end
 
--- 12. Sea Event (compact RealKid-style layout v6.6)
+-- 14. Sea Event v3 & Northern Dragon Upgrade (Rong Phuong Bac)
+-- [PX-PATCH v7.5]
 function PX.buildTabSea()
     local pg = PX.newTab("Sea", "Sea Event", 14)
+    local function onSeaModToggle(v)
+        if not v and not PX.isSeaEventModuleActive() and not F.AutoSailSea and not F.SeaKill then
+            PX.Volcano.cleanupBoatDrive()
+            PX.clearHold()
+            PX.stopMove()
+        end
+    end
     PX.section(pg, "SEA EVENT / SETTING SAIL", 1)
     PX.button(pg, "Remove Sky Fog", function()
         F.NoFog = true; PX.setNoFog(true); PX.syncAll(); PX.toast("Da xoa suong mu!", "ok")
     end, 2, nil, "Xoa suong mu, hieu ung troi de tang FPS")
     PX.dropdown(pg, "Choose Sea Level", "SeaZone", PX.ZONE_NAMES, 3)
     PX.numbox(pg, "Boat Speed", "BoatSpeed", 20, 100, 500, 4, function() F.BoatSpeedOn = true end)
-    PX.toggle(pg, "Auto Sail Boat", "AutoSailSea", function(v) if not v then PX.stopMove() end end, 5, "Tu di ra bien bang thuyen")
+    PX.toggle(pg, "Auto Sail Boat (Auto Buy + Patrol)", "AutoSailSea", onSeaModToggle, 5, "Tu mua thuyen & tuan tra 3 diem Danger Zone")
     PX.toggle(pg, "Auto Return To Boat", "SeaReturnBoat", nil, 6, "Tu quay ve thuyen khi danh xong")
     PX.button(pg, "Go To My Boat", function()
         local _, seat = PX.findMyBoat()
@@ -10164,7 +10738,11 @@ function PX.buildTabSea()
     PX.numbox(pg, "Escape HP (%)", "SeaHP", 5, 5, 90, 10)
     PX.toggle(pg, "Cycle Weapons & Skills", "SeaCycleWeapon", nil, 11)
     PX.numbox(pg, "Hover Height", "SeaHeight", 4, 24, 90, 12)
-    PX.toggle(pg, "Auto Farm Sea Event", "SeaKill", function(v) if not v then PX.clearHold(); PX.stopMove() end end, 13, "Tu dong farm muc tieu da chon")
+    PX.toggle(pg, "Auto Farm Sea Event", "SeaKill", onSeaModToggle, 13, "Tu dong farm SB, Rumbling, Tau, Terrorshark, Ca map, Piranha")
+    PX.toggle(pg, "Auto Rough Sea Survival", "AutoRoughSeaSafe", nil, 14, "Giu do cao an toan tranh song than / set khi Rough Sea")
+    PX.toggle(pg, "Auto Sea Lairs & Event Islands", "AutoSeaIslands", onSeaModToggle, 15, "Tu don Lair / Sea Dungeon / Boar / Crab Island & nhat kho bau")
+    PX.toggle(pg, "Auto Kitsune Island (Azure Embers)", "AutoKitsuneEvent", onSeaModToggle, 16, "Tu nhat Azure Ember & nop tai Kitsune Shrine")
+    PX.toggle(pg, "Auto Leviathan (Frozen Dimension)", "AutoLeviathan", onSeaModToggle, 17, "Tu tuan tra Zone 6, vao Frozen Dimension & san Leviathan")
 
     PX.section(pg, "SPECIAL STATUS", 20)
     PX.seaMoonLbl   = PX.infoRow(pg, "Moon Phase: ...", 21)
@@ -10172,6 +10750,33 @@ function PX.buildTabSea()
     PX.seaKitLbl    = PX.infoRow(pg, "Kitsune Island: ❌", 23)
     PX.seaPreLbl    = PX.infoRow(pg, "Prehistoric Island: ❌", 24)
     PX.seaFrozenLbl = PX.infoRow(pg, "Frozen Dimension: ❌", 25)
+    PX.seaLairLbl   = PX.infoRow(pg, "Sea Lair / Boar / Crab: ❌", 26)
+
+    PX.section(pg, "NORTHERN DRAGON UPGRADE (RONG PHUONG BAC)", 30)
+    PX.ndStatusLbl = PX.infoRow(pg, "Dragon: ... | Mastery: 0/400 | Idle", 31)
+    PX.ndShardsLbl = PX.infoRow(pg, "Shards: Vang 0 | Cam 0 | X.La 0 | X.Duong 0 | Prism 0", 32)
+    PX.toggle(pg, "Auto Farm Northern Dragon (All-in-One)", "AutoNorthDragon", onSeaModToggle, 33, "Tu farm Mastery 400 + Tau (Vang) + SB (Cam) + Dao Lair (Xanh)")
+    PX.toggle(pg, "Auto Upgrade Dragon Skill Tree (Scientist)", "AutoDragonUpgrade", onSeaModToggle, 34, "Tu bay ve Mysterious Scientist (Castle) mo khoa Rong Phuong Bac")
+    PX.button(pg, "Bay toi Mysterious Scientist (Castle)", function()
+        PX.routeTo(PX.findNPCPos({ "Mysterious Scientist", "Scientist" }, PX.CFG.SEA_V3.scientistPos), { label = "Mysterious Scientist", yOff = 4 })
+    end, 35)
+    PX.button(pg, "Bay toi Dao Lair / Boar / Crab gan nhat", function()
+        local lp, _, ln = PX.NorthDragon.findEventIsland()
+        if lp then PX.travelTo(lp + Vector3.new(0, 24, 0), tostring(ln)) else PX.toast("Chua co dao Lair / Boar / Crab!", "err") end
+    end, 36)
+    PX.button(pg, "Hoi Spy NPC (Frozen Dimension / Leviathan)", function()
+        task.spawn(function()
+            local spyPos = PX.findNPCPos({ "Spy" }, PX.CFG.SEA_V3.spyPos)
+            PX.routeTo(spyPos, { label = "Spy NPC", yOff = 4 })
+            PX.invoke("InfoLeviathan", "1")
+            PX.invoke("InfoLeviathan", "2")
+            PX.toast("Da gui lenh hoi Spy NPC (Leviathan)!", "ok")
+        end)
+    end, 37)
+    PX.button(pg, "Mua Thuyen Nhanh (Boat Dealer)", function()
+        for _, bn in ipairs({ "Guardian", "Miracle", "Brigade", "Sloop" }) do PX.invoke("BuyBoat", bn) end
+        PX.toast("Da gui lenh mua thuyen!", "ok")
+    end, 38)
 end
 
 -- 15. Volcano Island (Prehistoric Island Event)
@@ -11025,6 +11630,7 @@ function PX.updateStatusUI(r, lastLvl)
         if PX.isChristmasActive() then active[#active + 1] = "Christmas" end
         if PX.isVolcanoActive() then active[#active + 1] = "Volcano" end
         if PX.isRaceUpgradeActive() then active[#active + 1] = "Upgrade Race" end
+        if PX.isSeaEventModuleActive() then active[#active + 1] = "Sea / North Dragon" end
         if F.AutoTravel then active[#active + 1] = "Auto Travel" end
         if #active > 0 then
             PX.chkFarmLbl.Text = "● Dang chay: " .. table.concat(active, ", ")
@@ -11156,6 +11762,22 @@ function PX.updateStatusUI(r, lastLvl)
     end
     if PX.v4StatusLbl then
         PX.v4StatusLbl.Text = string.format("Race: %s | %s", PX.Race.currentRace(), tostring(PX.Race.state.v4Status or "Idle"))
+    end
+    -- [PX-PATCH v7.5] Sea Events v3 & Northern Dragon live status labels
+    if PX.seaLairLbl and PX.NorthDragon and PX.NorthDragon.findEventIsland then
+        local lp, _, lName = PX.NorthDragon.findEventIsland()
+        PX.seaLairLbl.Text = lp and ("Sea Lair / Island: " .. tostring(lName) .. " ✅") or "Sea Lair / Boar / Crab: ❌"
+        PX.seaLairLbl.TextColor3 = lp and THEME.Ok or THEME.Muted
+    end
+    if PX.ndStatusLbl and PX.NorthDragon then
+        local hasD = PX.NorthDragon.findDragonTool() ~= nil
+        local dm = PX.NorthDragon.dragonMastery()
+        PX.ndStatusLbl.Text = string.format("Dragon: %s | Mastery: %d/400 | %s", hasD and "CO" or "Khong", dm, tostring(PX.NorthDragon.state.status or "Idle"))
+        PX.ndStatusLbl.TextColor3 = PX.isSeaEventModuleActive() and THEME.Ok or THEME.Text
+    end
+    if PX.ndShardsLbl and PX.NorthDragon then
+        local s = PX.NorthDragon.shardCounts()
+        PX.ndShardsLbl.Text = string.format("Shards: Vang %d | Cam %d | X.La %d | X.Duong %d | Prism %d", s.yellow, s.orange, s.green, s.blue, s.prism)
     end
     return lvl
 end
@@ -11339,6 +11961,8 @@ task.spawn(function()
                 busy = PX.Volcano.step(r)
             elseif PX.isRaceUpgradeActive() and r then
                 busy = PX.Race.step(r)
+            elseif PX.isSeaEventModuleActive() and r then
+                busy = PX.NorthDragon.step(r)
             elseif F.AutoTravel and r then
                 if not PX.autoTravelStarted then
                     if not PX.Move.active and not PX.portalBusy then
@@ -11416,7 +12040,7 @@ task.spawn(function()
                 local b, bd, bm = PX.findSeaEvent()
                 if b then
                     busy = true
-                    local hoverY = math.max(F.SeaHeight or 42, 24)
+                    local hoverY = math.max(F.SeaHeight or 42, F.AutoRoughSeaSafe and 48 or 24)
                     if bd > hoverY + 32 then
                         PX.clearHold()
                         if not PX.Move.target then PX.moveTo(b.Position, F.FlySpeed, nil, hoverY) end
@@ -11529,7 +12153,7 @@ function PX.playIntro()
         Position = UDim2.new(0, 0, 0, 72),
         Size = UDim2.new(1, 0, 0, 14),
         Font = Enum.Font.GothamMedium,
-        Text = "Blox Fruits  •  v7.4",
+        Text = "Blox Fruits  •  v7.5",
         TextColor3 = THEME.Accent,
         TextSize = 10.5,
         ZIndex = 51,
@@ -11576,5 +12200,5 @@ task.spawn(function()
     PX.toast(F.Lang == "en" and "PulseX beta Ready! (LeftCtrl)" or "PulseX beta San sang! (Ctrl Trai)", "ok")
 end)
 safe(function()
-    print("[PulseX beta] v7.4 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX beta] v7.5 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
