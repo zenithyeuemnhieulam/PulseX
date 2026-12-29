@@ -126,7 +126,10 @@ local F = {
     SeaZone        = "Zone 6 (Rough Sea)",
     SeaTarget      = "All",           -- [PX-PATCH v6.6] Consolidated Sea Event filter dropdown
     BoatSpeedOn    = false,
-    BoatSpeed      = 320,
+    BoatSpeed      = 165,
+    -- [PX-PATCH v8.0] Paid-style boat helmsman (normal speed + rock/hazard/drop-zone avoidance)
+    BoatNormalSpeed = true,
+    BoatAvoidHazard = true,
     -- pvp
     PvPAuto        = false,
     PvPRange       = 300,
@@ -491,6 +494,30 @@ PX.CFG = {
             "Tuy chinh (Ten ben duoi)",
         },
     },
+    -- [PX-PATCH v8.0] Paid-style boat helmsman config (water-level steering, normal speed, obstacle & drop-zone avoidance)
+    BOAT_NAV = {
+        normalSpeed      = 145,
+        minSpeed         = 60,
+        maxSpeed         = 400,
+        cruiseY          = 7.5,
+        minSafeY         = 2.0,
+        maxSafeY         = 18.0,
+        rayLength        = 115,
+        rayAngles        = { 0, -24, 24, -52, 52 },
+        cliffProbeDist   = 75,
+        hazardRadius     = 175,
+        hazardScanSec    = 0.65,
+        stuckCheckSec    = 2.4,
+        stuckMinMove     = 7.5,
+        unstuckDurSec    = 1.7,
+        heartbeatSec     = 0.045,
+        safeBounds       = { minX = -44500, maxX = 63000, minZ = -20000, maxZ = 38000 },
+        hazardKeywords   = {
+            "whirlpool", "vortex", "tornado", "storm", "lightning", "abyss",
+            "void", "pit", "hole", "crater", "searock", "roughsea", "pillar",
+            "rock", "boulder", "spike", "geyser",
+        },
+    },
 }
 
 local function safe(fn, ...)
@@ -499,10 +526,24 @@ local function safe(fn, ...)
     return nil
 end
 
+-- [PX-PATCH v7.9] Safe boot caller that logs exact failure tag without aborting UI startup
+function PX.bootCall(tag, fn, ...)
+    local ok, res = pcall(fn, ...)
+    if not ok then
+        safe(function() warn("[PulseX beta][BOOT ERR] " .. tostring(tag) .. ": " .. tostring(res)) end)
+        return nil
+    end
+    return res
+end
+
 safe(function() print("[PulseX] Booting v6.3...") end)
 
-if not safe(function() return game:IsLoaded() end) then
-    safe(function() game.Loaded:Wait() end)
+-- [PX-PATCH v7.9] Bounded 5s wait instead of blocking forever on game.Loaded:Wait()
+do
+    local bootT0 = os.clock()
+    while not safe(function() return game:IsLoaded() end) and (os.clock() - bootT0) < 5 do
+        task.wait(0.1)
+    end
 end
 
 --====================== SERVICES ======================
@@ -567,27 +608,38 @@ function PX.mountGui(gui)
         if gui.Parent == p then break end
     end
 
+    -- [PX-PATCH v7.9] Double-pass mount check (0.25s & 1.2s) with CoreGui -> PlayerGui fallback
     task.spawn(function()
-        task.wait(0.25)
-        if not gui or F.Stop then return end
-        local okSize = safe(function() return gui.Parent ~= nil and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 end)
-        if not okSize then
-            if cg and gui.Parent ~= cg then
-                safe(function() gui.Parent = cg end)
-                task.wait(0.15)
-            end
-            okSize = safe(function() return gui.Parent ~= nil and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 end)
+        for _, waitSec in ipairs({ 0.25, 0.95 }) do
+            task.wait(waitSec)
+            if not gui or F.Stop then return end
+            safe(function()
+                gui.Enabled = true
+                gui.DisplayOrder = 999999
+            end)
+            local okSize = safe(function() return gui.Parent ~= nil and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 end)
             if not okSize then
-                local pg2 = safe(function()
-                    return plr and (plr:FindFirstChildOfClass("PlayerGui") or plr:WaitForChild("PlayerGui", 10)) or nil
-                end)
-                if pg2 then safe(function() gui.Parent = pg2 end) end
+                if cg and gui.Parent ~= cg then
+                    safe(function() gui.Parent = cg end)
+                    task.wait(0.15)
+                end
+                okSize = safe(function() return gui.Parent ~= nil and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 end)
+                if not okSize then
+                    local pg2 = safe(function()
+                        return plr and (plr:FindFirstChildOfClass("PlayerGui") or plr:WaitForChild("PlayerGui", 10)) or nil
+                    end)
+                    if pg2 then safe(function() gui.Parent = pg2 end) end
+                end
+                if PX.fit then safe(PX.fit) end
             end
-            if PX.fit then safe(PX.fit) end
         end
     end)
 end
 
+-- [PX-PATCH v7.9] Cleanly stop any previous PulseX instance before mounting new UI
+if getgenv and type(getgenv().PulseX_Stop) == "function" then
+    safe(getgenv().PulseX_Stop)
+end
 if getgenv and getgenv().PulseX_Gui then
     safe(function() getgenv().PulseX_Gui:Destroy() end)
 end
@@ -600,7 +652,10 @@ sg.IgnoreGuiInset = true
 sg.DisplayOrder = 999999
 sg.Enabled = true
 PX.mountGui(sg)
-if getgenv then getgenv().PulseX_Gui = sg end
+if getgenv then
+    getgenv().PulseX_Gui = sg
+    getgenv().PulseX_Stop = function() F.Stop = true end
+end
 
 --====================== THEMES (ZERO-GLARE MATTE DARK & SOFT PAPER - v7.4) ======================
 -- [PX-PATCH v7.4] Calm, eye-friendly palettes without harsh glare or pure #FFFFFF surfaces
@@ -1069,15 +1124,18 @@ function PX.liquid(obj, flip)
     return nil
 end
 
+-- [PX-PATCH v7.9] Crash-proof tween helper (never aborts intro or setVisible)
 function PX.tw(obj, dur, props, style, dir)
-    if not TS then return nil end
-    local t = TS:Create(
-        obj,
-        TweenInfo.new(dur or 0.18, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out),
-        props
-    )
-    t:Play()
-    return t
+    if not TS or not obj then return nil end
+    return safe(function()
+        local t = TS:Create(
+            obj,
+            TweenInfo.new(dur or 0.18, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out),
+            props
+        )
+        t:Play()
+        return t
+    end)
 end
 
 --====================== [PX-PATCH v7.4] COMPACT ZERO-GLARE WINDOW (608x396) ======================
@@ -1112,10 +1170,15 @@ end)
 
 PX.baseScale = 1
 PX.scr = PX.mk("UIScale", { Scale = 1 }, PX.Main)
+-- [PX-PATCH v7.9] Guarded viewport fit with safe fallback if CurrentCamera is unavailable
 function PX.fit()
-    local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+    local vp = safe(function()
+        local cam = workspace.CurrentCamera
+        return cam and cam.ViewportSize or nil
+    end)
+    if not vp or vp.X <= 0 or vp.Y <= 0 then vp = Vector2.new(1280, 720) end
     PX.baseScale = math.clamp(math.min((vp.X - 24) / 608, (vp.Y - 24) / 396), 0.5, 1.02)
-    if PX.Main.Visible then PX.scr.Scale = PX.baseScale end
+    if PX.Main and PX.scr and PX.Main.Visible then PX.scr.Scale = PX.baseScale end
 end
 PX.fit()
 safe(function()
@@ -5207,7 +5270,7 @@ end
 function PX.formatQuestScanReport(data)
     if not data then return "Chua co du lieu quet quest." end
     local lines = {
-        string.format("[PulseX beta v7.8 QuestScan] Sea %s | Lv %s | Verified>=2750: %d", tostring(data.sea), tostring(data.level), tonumber(data.verifiedCount) or 0),
+        string.format("[PulseX beta v8.0 QuestScan] Sea %s | Lv %s | Verified>=2750: %d", tostring(data.sea), tostring(data.level), tonumber(data.verifiedCount) or 0),
         "UI: " .. (data.ui and data.ui.visible and (data.ui.title .. " [" .. data.ui.progress .. "] mob=" .. tostring(data.ui.mob)) or "khong co quest dang mo"),
     }
     if data.mobs and #data.mobs > 0 then
@@ -7780,7 +7843,11 @@ PX.Volcano = {
     },
 }
 
+-- [PX-PATCH v8.0] Delegate cleanup to PX.BoatNav and clear both PulseX_BoatBV & PulseX_BoatBG
 function PX.Volcano.cleanupBoatDrive()
+    if PX.BoatNav and PX.BoatNav.stop then
+        safe(PX.BoatNav.stop)
+    end
     local st = PX.Volcano and PX.Volcano.state
     if st and st.boatBV then
         safe(function() st.boatBV:Destroy() end)
@@ -7789,7 +7856,7 @@ function PX.Volcano.cleanupBoatDrive()
     local boats = workspace:FindFirstChild("Boats")
     if boats then
         for _, d in ipairs(boats:GetDescendants()) do
-            if d.Name == "PulseX_BoatBV" then
+            if d.Name == "PulseX_BoatBV" or d.Name == "PulseX_BoatBG" then
                 safe(function() d:Destroy() end)
             end
         end
@@ -8037,7 +8104,7 @@ function PX.Volcano.step(r)
     -- Step 1: No Prehistoric Island yet -> auto buy boat (if missing) & patrol Sea Danger Level 6
     if not islPos then
         if doSail then
-            local _, seat = PX.findMyBoat()
+            local boat, seat = PX.findMyBoat()
             local h = PX.hum()
             if not seat or not h then
                 PX.Volcano.cleanupBoatDrive()
@@ -8077,30 +8144,16 @@ function PX.Volcano.step(r)
             if flatDiff.Magnitude <= 220 then
                 st.patrolIdx = (st.patrolIdx % #pts) + 1
                 target = pts[st.patrolIdx] or cfg.zone6Pos
-                flatDiff = Vector3.new(target.X - seat.Position.X, 0, target.Z - seat.Position.Z)
             end
-            local dir = (flatDiff.Magnitude > 1) and flatDiff.Unit or Vector3.new(-1, 0, 0)
-            local spd = math.clamp(F.BoatSpeed or 320, 100, 500)
-            local driveSpd = math.min(spd, 240)
-            if not (st.boatBV and st.boatBV.Parent == seat) then
-                PX.Volcano.cleanupBoatDrive()
-                st.boatBV = safe(function()
-                    local bv = Instance.new("BodyVelocity")
-                    bv.Name = "PulseX_BoatBV"
-                    bv.MaxForce = Vector3.new(1e7, 0, 1e7)
-                    bv.P = 1e5
-                    bv.Velocity = dir * driveSpd
-                    bv.Parent = seat
-                    return bv
-                end)
+            -- [PX-PATCH v8.0] Smooth paid-style steering with obstacle & drop-zone avoidance
+            local av = (PX.BoatNav and PX.BoatNav.driveTo(boat, seat, target, "Volcano Zone 6")) or ""
+            if av ~= "" then
+                st.status = string.format("Zone 6 (%d/%d) | %s", st.patrolIdx, #pts, av)
+                PX.setAction("Volcano: " .. av)
+            else
+                st.status = string.format("Lai thuyen Zone 6 (%d/%d) tim Volcano...", st.patrolIdx, #pts)
+                PX.setAction("Volcano: Lai thuyen Zone 6...")
             end
-            safe(function()
-                seat.MaxSpeed = spd
-                seat.CFrame = CFrame.new(seat.Position, seat.Position + dir * 20)
-                if st.boatBV then st.boatBV.Velocity = dir * driveSpd end
-            end)
-            st.status = string.format("Dang tuan tra Zone 6 (%d/%d) tim Volcano...", st.patrolIdx, #pts)
-            PX.setAction("Volcano: Tuan tra Zone 6...")
             return true
         end
         PX.Volcano.cleanupBoatDrive()
@@ -8898,7 +8951,7 @@ function PX.Race.stepRaceV3(r)
             PX.setAction("V3 Shark: Sea Beast")
             return true
         end
-        local _, seat = PX.findMyBoat()
+        local boat, seat = PX.findMyBoat()
         local h = PX.hum()
         if not seat or not h then
             PX.Volcano.cleanupBoatDrive()
@@ -8925,26 +8978,14 @@ function PX.Race.stepRaceV3(r)
             return true
         end
         local flatDiff = Vector3.new(cfg.sea2OceanPos.X - seat.Position.X, 0, cfg.sea2OceanPos.Z - seat.Position.Z)
-        local dir = (flatDiff.Magnitude > 1) and flatDiff.Unit or Vector3.new(0, 0, -1)
-        if not (PX.Volcano.state.boatBV and PX.Volcano.state.boatBV.Parent == seat) then
-            PX.Volcano.cleanupBoatDrive()
-            PX.Volcano.state.boatBV = safe(function()
-                local bv = Instance.new("BodyVelocity")
-                bv.Name = "PulseX_BoatBV"
-                bv.MaxForce = Vector3.new(1e7, 0, 1e7)
-                bv.P = 1e5
-                bv.Velocity = dir * 200
-                bv.Parent = seat
-                return bv
-            end)
+        -- [PX-PATCH v8.0] Smooth boat navigation for Shark V3 sea patrol
+        if flatDiff.Magnitude > 180 and PX.BoatNav then
+            local av = PX.BoatNav.driveTo(boat, seat, cfg.sea2OceanPos, "V3 Shark Sea")
+            st.v2v3Status = (av ~= "" and ("V3 Shark: " .. av) or "V3 Shark: Lai thuyen tim Sea Beast...")
+        else
+            if PX.BoatNav then PX.BoatNav.stop() end
+            st.v2v3Status = "V3 Shark: Cho Sea Beast spawn..."
         end
-        if flatDiff.Magnitude > 180 and PX.Volcano.state.boatBV then
-            safe(function()
-                seat.CFrame = CFrame.new(seat.Position, seat.Position + dir * 20)
-                PX.Volcano.state.boatBV.Velocity = dir * 200
-            end)
-        end
-        st.v2v3Status = "V3 Shark: Cho Sea Beast spawn..."
         return true
     elseif race == "Skypiean" or race == "Ghoul" then
         local needSame = (race == "Skypiean")
@@ -9456,17 +9497,23 @@ function PX.findSeaEvent(maxRange, customFilter)
 end
 PX.findSeaBeast = PX.findSeaEvent
 
+-- [PX-PATCH v8.0] Skip dead/sunken boats so helmsman never sits inside a drop zone
 function PX.findMyBoat()
     local boats = workspace:FindFirstChild("Boats")
-    if not boats or not plr then return nil end
+    if not boats or not plr then return nil, nil end
     local r = PX.hrp()
     local best, bestD = nil, math.huge
     for _, b in ipairs(boats:GetChildren()) do
         if b:IsA("Model") then
-            local owner = b:FindFirstChild("Owner")
-            local isMine = (owner and tostring(owner.Value) == plr.Name)
-            local seat = b:FindFirstChildWhichIsA("VehicleSeat", true)
-            if seat then
+            local hv = b:FindFirstChild("Health")
+            local alive = true
+            if hv and (hv:IsA("NumberValue") or hv:IsA("IntValue")) and hv.Value <= 0 then
+                alive = false
+            end
+            local seat = alive and b:FindFirstChildWhichIsA("VehicleSeat", true) or nil
+            if seat and seat.Position.Y > -15 then
+                local owner = b:FindFirstChild("Owner")
+                local isMine = (owner and tostring(owner.Value) == plr.Name)
                 if isMine then return b, seat end
                 if r then
                     local d = (seat.Position - r.Position).Magnitude
@@ -9492,16 +9539,369 @@ function PX.doSeaCombat()
 end
 
 function PX.applyBoatSpeed()
-    if not F.BoatSpeedOn then return end
+    if not F.BoatSpeedOn or F.BoatNormalSpeed then return end
     local h = PX.hum()
     if not h or not h.SeatPart then return end
     local seat = h.SeatPart
     if seat:IsA("VehicleSeat") then
-        safe(function() seat.MaxSpeed = math.clamp(F.BoatSpeed or 320, 100, 600) end)
+        safe(function() seat.MaxSpeed = math.clamp(tonumber(F.BoatSpeed) or 165, 60, 400) end)
     end
 end
 
--- [PX-PATCH v7.5] Auto-buy boat + smooth PulseX_BoatBV 3-waypoint patrol per Danger Zone
+-- [PX-PATCH v8.0] Paid-style Boat Helmsman (water-level steering, normal speed, rock/hazard/drop-zone avoidance)
+PX.BoatNav = {
+    state = {
+        active      = false,
+        boat        = nil,
+        seat        = nil,
+        target      = nil,
+        label       = "",
+        heading     = nil,
+        lastCheckT  = 0,
+        lastPos     = nil,
+        unstuckUntil = 0,
+        unstuckSign = 1,
+        avoidReason = "",
+        lastHB      = 0,
+        hazCache    = {},
+        hazCacheT   = 0,
+    },
+}
+
+function PX.BoatNav.stop()
+    local st = PX.BoatNav.state
+    st.active = false
+    st.target = nil
+    st.unstuckUntil = 0
+    st.avoidReason = ""
+    st.lastPos = nil
+    if st.seat and st.seat.Parent then
+        safe(function()
+            st.seat.Throttle = 0
+            st.seat.Steer = 0
+        end)
+        for _, nm in ipairs({ "PulseX_BoatBV", "PulseX_BoatBG" }) do
+            local obj = st.seat:FindFirstChild(nm)
+            if obj then safe(function() obj:Destroy() end) end
+        end
+    end
+    local boats = workspace:FindFirstChild("Boats")
+    if boats then
+        for _, d in ipairs(boats:GetDescendants()) do
+            if d.Name == "PulseX_BoatBV" or d.Name == "PulseX_BoatBG" then
+                safe(function() d:Destroy() end)
+            end
+        end
+    end
+    if PX.Volcano and PX.Volcano.state then
+        PX.Volcano.state.boatBV = nil
+    end
+    st.boat = nil
+    st.seat = nil
+end
+
+function PX.BoatNav.effectiveSpeed(seat)
+    local cfg = PX.CFG and PX.CFG.BOAT_NAV
+    local minS = (cfg and cfg.minSpeed) or 60
+    local maxS = (cfg and cfg.maxSpeed) or 400
+    local normS = (cfg and cfg.normalSpeed) or 145
+    if F.BoatNormalSpeed ~= false and not F.BoatSpeedOn then
+        local seatMax = seat and safe(function() return seat.MaxSpeed end)
+        return math.clamp(tonumber(seatMax) or normS, minS, normS)
+    end
+    return math.clamp(tonumber(F.BoatSpeed) or 165, minS, maxS)
+end
+
+function PX.BoatNav.clampToSafeOcean(pos)
+    local cfg = PX.CFG and PX.CFG.BOAT_NAV
+    local b = cfg and cfg.safeBounds
+    if not b or typeof(pos) ~= "Vector3" then return pos end
+    return Vector3.new(
+        math.clamp(pos.X, b.minX + 600, b.maxX - 600),
+        pos.Y,
+        math.clamp(pos.Z, b.minZ + 600, b.maxZ - 600)
+    )
+end
+
+function PX.BoatNav.rotateY(v, deg)
+    local rad = math.rad(deg)
+    local c, s = math.cos(rad), math.sin(rad)
+    return Vector3.new(v.X * c - v.Z * s, 0, v.X * s + v.Z * c)
+end
+
+function PX.BoatNav.scanHazards(centerPos)
+    local cfg = PX.CFG and PX.CFG.BOAT_NAV
+    local st = PX.BoatNav.state
+    local now = os.clock()
+    local scanSec = (cfg and cfg.hazardScanSec) or 0.65
+    if (now - (st.hazCacheT or 0)) < scanSec then
+        return st.hazCache
+    end
+    st.hazCacheT = now
+    local out = {}
+    local rad = (cfg and cfg.hazardRadius) or 175
+    local kws = (cfg and cfg.hazardKeywords) or {}
+    local boats = workspace:FindFirstChild("Boats")
+    local myChar = PX.char()
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    local roots = { workspace, wo, workspace:FindFirstChild("Map") }
+    for _, root in ipairs(roots) do
+        if root then
+            for _, obj in ipairs(root:GetChildren()) do
+                if obj ~= boats and obj ~= myChar and (obj:IsA("BasePart") or obj:IsA("Model")) then
+                    local low = tostring(obj.Name or ""):lower()
+                    local hit = false
+                    for _, kw in ipairs(kws) do
+                        if low:find(kw, 1, true) then hit = true; break end
+                    end
+                    if hit then
+                        local pos = safe(function()
+                            return obj:IsA("BasePart") and obj.Position or obj:GetPivot().Position
+                        end)
+                        if pos then
+                            local d = Vector3.new(pos.X - centerPos.X, 0, pos.Z - centerPos.Z).Magnitude
+                            if d > 2 and d <= rad then
+                                out[#out + 1] = { pos = pos, dist = d, name = obj.Name }
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    st.hazCache = out
+    return out
+end
+
+function PX.BoatNav.computeSafeHeading(boat, seat, desiredDir)
+    local st = PX.BoatNav.state
+    local flat = Vector3.new(desiredDir.X, 0, desiredDir.Z)
+    local dir = (flat.Magnitude > 0.05) and flat.Unit or Vector3.new(-1, 0, 0)
+    if F.BoatAvoidHazard == false then return dir, "" end
+
+    local cfg = PX.CFG and PX.CFG.BOAT_NAV
+    local now = os.clock()
+    local sp = seat.Position
+
+    -- 1) Drop-zone / Map-edge guard
+    local b = cfg and cfg.safeBounds
+    if b then
+        if sp.X < b.minX + 450 or sp.X > b.maxX - 450 or sp.Z < b.minZ + 450 or sp.Z > b.maxZ - 450 then
+            local safeCenter = (PX.getSea() == 2) and Vector3.new(-3500, 0, -2500) or Vector3.new(-28000, 0, 2000)
+            local inward = Vector3.new(safeCenter.X - sp.X, 0, safeCenter.Z - sp.Z)
+            if inward.Magnitude > 1 then
+                return inward.Unit, "Tranh ria map / vung roi"
+            end
+        end
+    end
+
+    -- 2) Anti-stuck reverse & side-steer
+    if now < (st.unstuckUntil or 0) then
+        local back = PX.BoatNav.rotateY(-dir, 75 * (st.unstuckSign or 1))
+        return back.Unit, "Lui & be lai ne da"
+    end
+    local stuckSec = (cfg and cfg.stuckCheckSec) or 2.4
+    local stuckMin = (cfg and cfg.stuckMinMove) or 7.5
+    if (now - (st.lastCheckT or 0)) >= stuckSec then
+        if st.lastPos then
+            local moved = Vector3.new(sp.X - st.lastPos.X, 0, sp.Z - st.lastPos.Z).Magnitude
+            if moved < stuckMin then
+                st.unstuckSign = -(st.unstuckSign or 1)
+                st.unstuckUntil = now + ((cfg and cfg.unstuckDurSec) or 1.7)
+                st.lastPos = sp
+                st.lastCheckT = now
+                return PX.BoatNav.rotateY(-dir, 75 * st.unstuckSign).Unit, "Lui & be lai ne da"
+            end
+        end
+        st.lastPos = sp
+        st.lastCheckT = now
+    end
+
+    -- 3) Whirlpool / rough-sea hazard / pit repulsion
+    local hazards = PX.BoatNav.scanHazards(sp)
+    if #hazards > 0 then
+        local rad = (cfg and cfg.hazardRadius) or 175
+        local rep = Vector3.zero
+        for _, hz in ipairs(hazards) do
+            local away = Vector3.new(sp.X - hz.pos.X, 0, sp.Z - hz.pos.Z)
+            if away.Magnitude > 0.5 then
+                local w = math.clamp((rad - hz.dist) / rad, 0.1, 1.0)
+                rep = rep + (away.Unit * w)
+            end
+        end
+        if rep.Magnitude > 0.08 then
+            local blended = dir * 0.65 + rep.Unit * 1.1
+            if blended.Magnitude > 0.05 then
+                return blended.Unit, "Ne xoay / vung nguy hiem"
+            end
+        end
+    end
+
+    -- 4) 5-whisker forward raycast + ahead cliff/drop probe
+    local rayLen = (cfg and cfg.rayLength) or 115
+    local probeDist = (cfg and cfg.cliffProbeDist) or 75
+    local rayOrigin = Vector3.new(sp.X, math.max(sp.Y + 3.5, 9), sp.Z)
+    local params = safe(function()
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        local ex = { boat }
+        local ch = PX.char()
+        if ch then ex[#ex + 1] = ch end
+        local ef = PX.enemiesFolder and PX.enemiesFolder()
+        if ef then ex[#ex + 1] = ef end
+        local sb = workspace:FindFirstChild("SeaBeasts")
+        if sb then ex[#ex + 1] = sb end
+        rp.FilterDescendantsInstances = ex
+        return rp
+    end)
+
+    if params then
+        local centerHit = safe(function() return workspace:Raycast(rayOrigin, dir * rayLen, params) end)
+        local aheadPos = Vector3.new(sp.X, 0, sp.Z) + dir * probeDist
+        local cliffHit = safe(function()
+            return workspace:Raycast(Vector3.new(aheadPos.X, 24, aheadPos.Z), Vector3.new(0, -34, 0), params)
+        end)
+        local blocked = (centerHit ~= nil) or (cliffHit ~= nil and cliffHit.Position.Y > 14)
+        if blocked then
+            local bestDir, bestScore = nil, -1
+            for _, ang in ipairs((cfg and cfg.rayAngles) or { 0, -24, 24, -52, 52 }) do
+                if ang ~= 0 then
+                    local testDir = PX.BoatNav.rotateY(dir, ang).Unit
+                    local h = safe(function() return workspace:Raycast(rayOrigin, testDir * rayLen, params) end)
+                    local score = h and (h.Position - rayOrigin).Magnitude or (rayLen + 40)
+                    -- prefer smaller angle when equally clear
+                    score = score - math.abs(ang) * 0.25
+                    if score > bestScore then
+                        bestScore = score
+                        bestDir = testDir
+                    end
+                end
+            end
+            if bestDir and bestScore > 25 then
+                return bestDir, "Ne da / dao phia truoc"
+            end
+            return PX.BoatNav.rotateY(dir, 80 * (st.unstuckSign or 1)).Unit, "Ne da / dao phia truoc"
+        end
+    end
+
+    return dir, ""
+end
+
+function PX.BoatNav.applyWaterHelm(boat, seat, dir, spd)
+    local cfg = PX.CFG and PX.CFG.BOAT_NAV
+    local st = PX.BoatNav.state
+    local curH = st.heading or Vector3.new(seat.CFrame.LookVector.X, 0, seat.CFrame.LookVector.Z)
+    if curH.Magnitude < 0.05 then curH = dir else curH = curH.Unit end
+    local blended = curH:Lerp(dir, 0.22)
+    local heading = (blended.Magnitude > 0.05) and blended.Unit or dir
+    st.heading = heading
+
+    local cruiseY = (cfg and cfg.cruiseY) or 7.5
+    local minSafeY = (cfg and cfg.minSafeY) or 2.0
+    local maxSafeY = (cfg and cfg.maxSafeY) or 18.0
+    local wy = (PX.waterSurfaceY and PX.waterSurfaceY(seat.Position)) or 0
+    local targetY = math.max(wy + cruiseY, minSafeY + 4)
+    local vy = 0
+    if seat.Position.Y < minSafeY then
+        vy = math.clamp((targetY - seat.Position.Y) * 4.5, 10, 48)
+    elseif seat.Position.Y > maxSafeY then
+        vy = math.clamp((targetY - seat.Position.Y) * 2.5, -35, -4)
+    else
+        vy = math.clamp((targetY - seat.Position.Y) * 1.8, -8, 12)
+    end
+
+    local bv = seat:FindFirstChild("PulseX_BoatBV")
+    if not (bv and bv:IsA("BodyVelocity")) then
+        bv = safe(function()
+            local o = Instance.new("BodyVelocity")
+            o.Name = "PulseX_BoatBV"
+            o.MaxForce = Vector3.new(9e5, 2.8e5, 9e5)
+            o.P = 4.5e4
+            o.Velocity = heading * spd
+            o.Parent = seat
+            return o
+        end)
+    end
+    local bg = seat:FindFirstChild("PulseX_BoatBG")
+    if not (bg and bg:IsA("BodyGyro")) then
+        bg = safe(function()
+            local o = Instance.new("BodyGyro")
+            o.Name = "PulseX_BoatBG"
+            o.MaxTorque = Vector3.new(6e5, 5e5, 6e5)
+            o.P = 1.2e4
+            o.D = 1.8e3
+            o.CFrame = CFrame.new(Vector3.zero, Vector3.new(heading.X, 0, heading.Z))
+            o.Parent = seat
+            return o
+        end)
+    end
+    if PX.Volcano and PX.Volcano.state then
+        PX.Volcano.state.boatBV = bv
+    end
+
+    safe(function()
+        if bv then
+            bv.MaxForce = Vector3.new(9e5, 2.8e5, 9e5)
+            bv.Velocity = Vector3.new(heading.X * spd, vy, heading.Z * spd)
+        end
+        if bg then
+            bg.CFrame = CFrame.new(Vector3.zero, Vector3.new(heading.X, 0, heading.Z))
+        end
+        local lookFlat = Vector3.new(seat.CFrame.LookVector.X, 0, seat.CFrame.LookVector.Z)
+        if lookFlat.Magnitude > 0.05 then
+            local crossY = lookFlat.Unit:Cross(heading).Y
+            seat.Steer = math.clamp(-crossY * 2.2, -1, 1)
+        end
+        seat.Throttle = 1
+        if F.BoatSpeedOn and not F.BoatNormalSpeed then
+            seat.MaxSpeed = math.clamp(tonumber(F.BoatSpeed) or 165, 60, 400)
+        end
+        if seat.AssemblyAngularVelocity.Magnitude > 4 then
+            seat.AssemblyAngularVelocity = Vector3.zero
+        end
+    end)
+end
+
+function PX.BoatNav.driveTo(boat, seat, targetPos, label)
+    if not seat or not seat.Parent or typeof(targetPos) ~= "Vector3" then return "" end
+    local st = PX.BoatNav.state
+    st.active = true
+    st.boat = boat
+    st.seat = seat
+    st.target = PX.BoatNav.clampToSafeOcean(targetPos)
+    st.label = tostring(label or "Sea")
+    local flatDiff = Vector3.new(st.target.X - seat.Position.X, 0, st.target.Z - seat.Position.Z)
+    local desired = (flatDiff.Magnitude > 1) and flatDiff.Unit or Vector3.new(-1, 0, 0)
+    local safeDir, reason = PX.BoatNav.computeSafeHeading(boat, seat, desired)
+    st.avoidReason = reason or ""
+    PX.BoatNav.applyWaterHelm(boat, seat, safeDir, PX.BoatNav.effectiveSpeed(seat))
+    return st.avoidReason
+end
+
+function PX.BoatNav.stepHeartbeat(dt)
+    local st = PX.BoatNav.state
+    if not st or not st.active then return end
+    local cfg = PX.CFG and PX.CFG.BOAT_NAV
+    local now = os.clock()
+    if (now - (st.lastHB or 0)) < ((cfg and cfg.heartbeatSec) or 0.045) then return end
+    st.lastHB = now
+    local h = PX.hum()
+    local anySail = F.AutoSailSea
+        or (PX.isVolcanoActive and PX.isVolcanoActive())
+        or (PX.isRaceUpgradeActive and PX.isRaceUpgradeActive())
+        or (PX.isSeaEventModuleActive and PX.isSeaEventModuleActive())
+    if F.Stop or not anySail or not st.seat or not st.seat.Parent or not h or h.SeatPart ~= st.seat or not st.target then
+        PX.BoatNav.stop()
+        return
+    end
+    local flatDiff = Vector3.new(st.target.X - st.seat.Position.X, 0, st.target.Z - st.seat.Position.Z)
+    local desired = (flatDiff.Magnitude > 1) and flatDiff.Unit or Vector3.new(-1, 0, 0)
+    local safeDir, reason = PX.BoatNav.computeSafeHeading(st.boat, st.seat, desired)
+    st.avoidReason = reason or ""
+    PX.BoatNav.applyWaterHelm(st.boat, st.seat, safeDir, PX.BoatNav.effectiveSpeed(st.seat))
+end
+
+-- [PX-PATCH v8.0] Auto-buy boat + paid-style water-level steering patrol per Danger Zone
 function PX.stepAutoSail(forcedZone)
     if not forcedZone and not F.AutoSailSea then return false end
     local zoneName = forcedZone or F.SeaZone or "Zone 6 (Rough Sea)"
@@ -9511,7 +9911,7 @@ function PX.stepAutoSail(forcedZone)
         PX.setAction("Special Island Spawned!")
         return false
     end
-    local _, seat = PX.findMyBoat()
+    local boat, seat = PX.findMyBoat()
     local r = PX.hrp()
     local h = PX.hum()
     if not r or not h then return false end
@@ -9551,29 +9951,13 @@ function PX.stepAutoSail(forcedZone)
     if flatDiff.Magnitude <= 220 and #pts > 1 then
         PX.seaPatrolIdx = (PX.seaPatrolIdx % #pts) + 1
         target = pts[PX.seaPatrolIdx] or pts[1]
-        flatDiff = Vector3.new(target.X - seat.Position.X, 0, target.Z - seat.Position.Z)
     end
-    local dir = (flatDiff.Magnitude > 1) and flatDiff.Unit or Vector3.new(-1, 0, 0)
-    local spd = math.clamp(F.BoatSpeed or 320, 100, 500)
-    local driveSpd = math.min(spd, 240)
-    if not (PX.Volcano.state.boatBV and PX.Volcano.state.boatBV.Parent == seat) then
-        PX.Volcano.cleanupBoatDrive()
-        PX.Volcano.state.boatBV = safe(function()
-            local bv = Instance.new("BodyVelocity")
-            bv.Name = "PulseX_BoatBV"
-            bv.MaxForce = Vector3.new(1e7, 0, 1e7)
-            bv.P = 1e5
-            bv.Velocity = dir * driveSpd
-            bv.Parent = seat
-            return bv
-        end)
+    local av = PX.BoatNav.driveTo(boat, seat, target, zoneName)
+    if av ~= "" then
+        PX.setAction(string.format("Sail %s (%d/%d) | %s", tostring(zoneName), PX.seaPatrolIdx, #pts, av))
+    else
+        PX.setAction(string.format("Lai thuyen %s (%d/%d)", tostring(zoneName), PX.seaPatrolIdx, #pts))
     end
-    safe(function()
-        seat.MaxSpeed = spd
-        seat.CFrame = CFrame.new(seat.Position, seat.Position + dir * 20)
-        if PX.Volcano.state.boatBV then PX.Volcano.state.boatBV.Velocity = dir * driveSpd end
-    end)
-    PX.setAction(string.format("Patrol %s (%d/%d)", tostring(zoneName), PX.seaPatrolIdx, #pts))
     return true
 end
 
@@ -10371,51 +10755,53 @@ function PX.SmartHop.requiredSea(target)
     return nil
 end
 
-function PX.SmartHop.checkCurrentServer(targetOpt)
-    local target = targetOpt or PX.SmartHop.resolveTarget()
-    local reqSea = PX.SmartHop.requiredSea(target)
-    if reqSea and PX.getSea() ~= reqSea then
-        return false, "Sai Sea (can Sea " .. tostring(reqSea) .. ")", reqSea, target
+-- [PX-PATCH v7.9] Flat dispatch table replaces 21-branch if/elseif chain for executor compatibility
+local function shEntityCheck(kws, missMsg, includeSpawns)
+    return function()
+        local nm, src = PX.SmartHop.findEntityServerWide(kws, includeSpawns)
+        if nm then return true, nm .. " (" .. tostring(src) .. ")" end
+        return false, missMsg
     end
+end
 
-    if target == "NV: Quest cap hien tai" then
+local function shIslandCheck(key, okMsg, missMsg)
+    return function()
+        local p = PX.findSpecialIsland and PX.findSpecialIsland(key)
+        return p ~= nil, p and okMsg or missMsg
+    end
+end
+
+PX.SmartHop.HANDLERS = {
+    ["NV: Quest cap hien tai"] = function()
         local cq = PX.currentQuest and PX.currentQuest()
-        if not cq then return false, "Khong co quest cho cap hien tai", reqSea, target end
+        if not cq then return false, "Khong co quest cho cap hien tai" end
         local npc = PX.resolveQuestNPCPos and PX.resolveQuestNPCPos(cq)
         local nm, src = PX.SmartHop.findEntityServerWide({ cq[2] }, true)
-        if nm and npc then
-            return true, string.format("Quest %s (%s)", tostring(cq[2]), tostring(src)), reqSea, target
-        end
-        if nm then
-            return true, string.format("Quai %s (%s)", tostring(nm), tostring(src)), reqSea, target
-        end
-        return false, "Chua thay NPC/quai cho " .. tostring(cq[2]), reqSea, target
-    elseif target == "NV: Elite Hunter" then
-        local nm, src = PX.SmartHop.findEntityServerWide({ "Diablo", "Deandre", "Urban", "Elite Pirate", "Elite" }, false)
-        if nm then return true, nm .. " (" .. tostring(src) .. ")", reqSea, target end
-        return false, "Khong co Elite trong SV", reqSea, target
-    elseif target == "NV: Quest Lv 3000 / Secret" then
-        if PX.SmartHop.moonPhase() == "full" then
-            return true, "Full Moon (Quest Lv 3000)", reqSea, target
-        end
+        if nm and npc then return true, string.format("Quest %s (%s)", tostring(cq[2]), tostring(src)) end
+        if nm then return true, string.format("Quai %s (%s)", tostring(nm), tostring(src)) end
+        return false, "Chua thay NPC/quai cho " .. tostring(cq[2])
+    end,
+    ["NV: Elite Hunter"] = shEntityCheck({ "Diablo", "Deandre", "Urban", "Elite Pirate", "Elite" }, "Khong co Elite trong SV", false),
+    ["NV: Quest Lv 3000 / Secret"] = function()
+        if PX.SmartHop.moonPhase() == "full" then return true, "Full Moon (Quest Lv 3000)" end
         local bList = (PX.CFG and PX.CFG.QUEST_3000 and PX.CFG.QUEST_3000.bossNames) or PX.BOSS_LIST
         local nm, src = PX.SmartHop.findEntityServerWide(bList, false)
-        if nm then return true, nm .. " (" .. tostring(src) .. ")", reqSea, target end
-        return false, "Chua co Full Moon / Boss Secret", reqSea, target
-    elseif target == "Quai: Quai dang farm" then
+        if nm then return true, nm .. " (" .. tostring(src) .. ")" end
+        return false, "Chua co Full Moon / Boss Secret"
+    end,
+    ["Quai: Quai dang farm"] = function()
         local want = (PX.farmWant and PX.farmWant()) or ""
         if want == "" then
             want = (F.SelectedMob ~= "" and F.SelectedMob ~= "No mobs found" and F.SelectedMob) or F.MobName or ""
         end
-        if want == "" then return false, "Chua chon ten quai", reqSea, target end
+        if want == "" then return false, "Chua chon ten quai" end
         local nm, src = PX.SmartHop.findEntityServerWide({ want }, true)
-        if nm then return true, nm .. " (" .. tostring(src) .. ")", reqSea, target end
-        return false, "Khong thay quai: " .. want, reqSea, target
-    elseif target == "Boss: Boss da chon" then
+        if nm then return true, nm .. " (" .. tostring(src) .. ")" end
+        return false, "Khong thay quai: " .. want
+    end,
+    ["Boss: Boss da chon"] = function()
         local bp = PX.findBoss and PX.findBoss(50000)
-        if bp and bp.Parent then
-            return true, bp.Parent.Name .. " (Workspace)", reqSea, target
-        end
+        if bp and bp.Parent then return true, bp.Parent.Name .. " (Workspace)" end
         local kws = {}
         if F.SelectedBoss and F.SelectedBoss ~= "" and F.SelectedBoss ~= "All / Auto" and F.SelectedBoss ~= "No boss nearby" then
             kws[#kws + 1] = F.SelectedBoss
@@ -10428,77 +10814,73 @@ function PX.SmartHop.checkCurrentServer(targetOpt)
             kws = PX.BOSS_LIST
         end
         local nm, src = PX.SmartHop.findEntityServerWide(kws, false)
-        if nm then return true, nm .. " (" .. tostring(src) .. ")", reqSea, target end
-        return false, "Khong co Boss trong SV", reqSea, target
-    elseif target == "Boss: rip_indra True Form" then
-        local nm, src = PX.SmartHop.findEntityServerWide({ "rip_indra", "rip indra" }, false)
-        return nm ~= nil, nm and (nm .. " (" .. tostring(src) .. ")") or "Khong co rip_indra", reqSea, target
-    elseif target == "Boss: Dough King / Cake Prince" then
-        local nm, src = PX.SmartHop.findEntityServerWide({ "Dough King", "Cake Prince" }, false)
-        return nm ~= nil, nm and (nm .. " (" .. tostring(src) .. ")") or "Khong co Dough King / Cake Prince", reqSea, target
-    elseif target == "Boss: Soul Reaper" then
-        local nm, src = PX.SmartHop.findEntityServerWide({ "Soul Reaper" }, false)
-        return nm ~= nil, nm and (nm .. " (" .. tostring(src) .. ")") or "Khong co Soul Reaper", reqSea, target
-    elseif target == "Boss: Tyrant of the Skies" then
-        local nm, src = PX.SmartHop.findEntityServerWide({ "Tyrant of the Skies", "Tyrant" }, false)
-        return nm ~= nil, nm and (nm .. " (" .. tostring(src) .. ")") or "Khong co Tyrant", reqSea, target
-    elseif target == "Boss: Darkbeard (Sea 2)" then
-        local nm, src = PX.SmartHop.findEntityServerWide({ "Darkbeard" }, false)
-        return nm ~= nil, nm and (nm .. " (" .. tostring(src) .. ")") or "Khong co Darkbeard", reqSea, target
-    elseif target == "Boss: Cursed Captain (Sea 2)" then
-        local nm, src = PX.SmartHop.findEntityServerWide({ "Cursed Captain" }, false)
-        return nm ~= nil, nm and (nm .. " (" .. tostring(src) .. ")") or "Khong co Cursed Captain", reqSea, target
-    elseif target == "Boss: Greybeard / Saber (Sea 1)" then
-        local nm, src = PX.SmartHop.findEntityServerWide({ "Greybeard", "Saber Expert" }, false)
-        return nm ~= nil, nm and (nm .. " (" .. tostring(src) .. ")") or "Khong co Greybeard / Saber", reqSea, target
-    elseif target == "Su kien: Full Moon" then
+        if nm then return true, nm .. " (" .. tostring(src) .. ")" end
+        return false, "Khong co Boss trong SV"
+    end,
+    ["Boss: rip_indra True Form"]      = shEntityCheck({ "rip_indra", "rip indra" }, "Khong co rip_indra", false),
+    ["Boss: Dough King / Cake Prince"] = shEntityCheck({ "Dough King", "Cake Prince" }, "Khong co Dough King / Cake Prince", false),
+    ["Boss: Soul Reaper"]              = shEntityCheck({ "Soul Reaper" }, "Khong co Soul Reaper", false),
+    ["Boss: Tyrant of the Skies"]      = shEntityCheck({ "Tyrant of the Skies", "Tyrant" }, "Khong co Tyrant", false),
+    ["Boss: Darkbeard (Sea 2)"]        = shEntityCheck({ "Darkbeard" }, "Khong co Darkbeard", false),
+    ["Boss: Cursed Captain (Sea 2)"]   = shEntityCheck({ "Cursed Captain" }, "Khong co Cursed Captain", false),
+    ["Boss: Greybeard / Saber (Sea 1)"]= shEntityCheck({ "Greybeard", "Saber Expert" }, "Khong co Greybeard / Saber", false),
+    ["Su kien: Full Moon"] = function()
         local ph = PX.SmartHop.moonPhase()
-        return ph == "full", ph == "full" and "Full Moon!" or ("Moon: " .. ph), reqSea, target
-    elseif target == "Su kien: Full Moon / 7-8 Moon" then
+        return ph == "full", ph == "full" and "Full Moon!" or ("Moon: " .. ph)
+    end,
+    ["Su kien: Full Moon / 7-8 Moon"] = function()
         local ph = PX.SmartHop.moonPhase()
-        return (ph == "full" or ph == "almost"), (ph ~= "normal") and ("Moon: " .. ph) or "Moon binh thuong", reqSea, target
-    elseif target == "Su kien: Mirage Island" then
-        local p = PX.findSpecialIsland and PX.findSpecialIsland("mirage")
-        return p ~= nil, p and "Mirage Island!" or "Khong co Mirage", reqSea, target
-    elseif target == "Su kien: Kitsune Island" then
-        local p = PX.findSpecialIsland and PX.findSpecialIsland("kitsune")
-        return p ~= nil, p and "Kitsune Island!" or "Khong co Kitsune", reqSea, target
-    elseif target == "Su kien: Prehistoric Island" then
-        local p = PX.findSpecialIsland and PX.findSpecialIsland("prehistoric")
-        return p ~= nil, p and "Prehistoric Island!" or "Khong co Prehistoric", reqSea, target
-    elseif target == "Su kien: Frozen Dimension" then
-        local p = PX.findSpecialIsland and PX.findSpecialIsland("frozen")
-        return p ~= nil, p and "Frozen Dimension!" or "Khong co Frozen Dimension", reqSea, target
-    elseif target == "Su kien: Christmas / North Pole" then
+        return (ph == "full" or ph == "almost"), (ph ~= "normal") and ("Moon: " .. ph) or "Moon binh thuong"
+    end,
+    ["Su kien: Mirage Island"]      = shIslandCheck("mirage", "Mirage Island!", "Khong co Mirage"),
+    ["Su kien: Kitsune Island"]     = shIslandCheck("kitsune", "Kitsune Island!", "Khong co Kitsune"),
+    ["Su kien: Prehistoric Island"] = shIslandCheck("prehistoric", "Prehistoric Island!", "Khong co Prehistoric"),
+    ["Su kien: Frozen Dimension"]   = shIslandCheck("frozen", "Frozen Dimension!", "Khong co Frozen Dimension"),
+    ["Su kien: Christmas / North Pole"] = function()
         local isl = PX.Christmas and PX.Christmas.findIsland and PX.Christmas.findIsland()
         local boss = PX.Christmas and PX.Christmas.findBoss and PX.Christmas.findBoss()
-        if isl or boss then return true, "Co su kien Christmas!", reqSea, target end
-        return false, "Khong co Christmas / North Pole", reqSea, target
-    elseif target == "Su kien: Dropped Fruit" then
+        if isl or boss then return true, "Co su kien Christmas!" end
+        return false, "Khong co Christmas / North Pole"
+    end,
+    ["Su kien: Dropped Fruit"] = function()
         local fs = (PX.findFruits and PX.findFruits()) or {}
-        if #fs > 0 then return true, string.format("Co %d trai roi (%s)", #fs, tostring(fs[1].name)), reqSea, target end
-        return false, "Khong co trai roi", reqSea, target
-    elseif target == "Tuy chinh (Ten ben duoi)" then
+        if #fs > 0 then return true, string.format("Co %d trai roi (%s)", #fs, tostring(fs[1].name)) end
+        return false, "Khong co trai roi"
+    end,
+    ["Tuy chinh (Ten ben duoi)"] = function()
         local raw = tostring(F.SmartHopCustom or "")
         local kws = {}
         for part in string.gmatch(raw, "[^,]+") do
             local p2 = tostring(part):gsub("^%s+", ""):gsub("%s+$", "")
             if p2 ~= "" then kws[#kws + 1] = p2 end
         end
-        if #kws == 0 then return false, "Chua nhap ten tuy chinh", reqSea, target end
+        if #kws == 0 then return false, "Chua nhap ten tuy chinh" end
         for _, kw in ipairs(kws) do
             local low = kw:lower()
             if (low == "full moon" or low == "trang tron") and PX.SmartHop.moonPhase() == "full" then
-                return true, "Full Moon!", reqSea, target
+                return true, "Full Moon!"
             end
             local ip = PX.findSpecialIsland and PX.findSpecialIsland(kw)
-            if ip then return true, "Dao/Su kien: " .. kw, reqSea, target end
+            if ip then return true, "Dao/Su kien: " .. kw end
         end
         local nm, src = PX.SmartHop.findEntityServerWide(kws, true)
-        if nm then return true, nm .. " (" .. tostring(src) .. ")", reqSea, target end
-        return false, "Khong thay: " .. raw, reqSea, target
+        if nm then return true, nm .. " (" .. tostring(src) .. ")" end
+        return false, "Khong thay: " .. raw
+    end,
+}
+
+function PX.SmartHop.checkCurrentServer(targetOpt)
+    local target = targetOpt or PX.SmartHop.resolveTarget()
+    local reqSea = PX.SmartHop.requiredSea(target)
+    if reqSea and PX.getSea() ~= reqSea then
+        return false, "Sai Sea (can Sea " .. tostring(reqSea) .. ")", reqSea, target
     end
-    return false, "Muc tieu khong hop le", reqSea, target
+    local handler = PX.SmartHop.HANDLERS[target]
+    if not handler then
+        return false, "Muc tieu khong hop le", reqSea, target
+    end
+    local ok, detail = handler()
+    return ok == true, detail, reqSea, target
 end
 
 function PX.SmartHop.step()
@@ -10597,7 +10979,7 @@ PX.CONFIG_KEY  = "PulseX_Config"
 PX.CFG_SKIP    = { Action = true, Stop = true }
 
 function PX.cfgTable()
-    local t = { _schema = 78 }
+    local t = { _schema = 80 }
     for k, v in pairs(F) do
         if not PX.CFG_SKIP[k] then
             local tv = type(v)
@@ -10665,6 +11047,12 @@ function PX.loadConfig()
         F.SmartHop = false
     end
     F.SmartHopWait = math.clamp(tonumber(F.SmartHopWait) or 8, 4, 60)
+    -- [PX-PATCH v8.0] Migrate older configs to paid-style normal-speed boat helmsman + hazard avoidance
+    if (tonumber(t._schema) or 0) < 80 then
+        F.BoatNormalSpeed = true
+        F.BoatAvoidHazard = true
+    end
+    F.BoatSpeed = math.clamp(tonumber(F.BoatSpeed) or 165, 60, 400)
     F.FlySpeed = math.clamp(tonumber(F.FlySpeed) or 295, 120, 305)
     if F.FlySpeed > 305 then F.FlySpeed = 295 end
     F.FlyHeight = math.clamp(F.FlyHeight or 120, 40, 350)
@@ -11186,7 +11574,7 @@ function PX.buildTabServer()
     -- [PX-PATCH v7.8] Smart Auto Hop controls (NV / Quai / Boss / Su kien)
     PX.section(pg, "SMART AUTO HOP (NV / QUAI / SU KIEN)", 34)
     PX.smartHopLbl = PX.infoRow(pg, "Smart Hop: San sang", 35)
-    PX.dropdown(pg, "Muc tieu Smart Hop", "SmartHopTarget", PX.CFG.SMART_HOP.targets, 36)
+    PX.dropdown(pg, "Muc tieu Smart Hop", "SmartHopTarget", function() return (PX.CFG and PX.CFG.SMART_HOP and PX.CFG.SMART_HOP.targets) or { "Auto (Theo chuc nang)" } end, 36)
     PX.textbox(pg, "Ten NV / Quai / Su kien tuy chinh", "SmartHopCustom", 37)
     PX.numbox(pg, "Thoi gian quet SV (giay)", "SmartHopWait", 2, 4, 60, 38)
     PX.toggle(pg, "Bat Smart Auto Hop (Dung SV)", "SmartHop", function(v)
@@ -11709,23 +12097,33 @@ function PX.buildTabSea()
         F.NoFog = true; PX.setNoFog(true); PX.syncAll(); PX.toast("Da xoa suong mu!", "ok")
     end, 2, nil, "Xoa suong mu, hieu ung troi de tang FPS")
     PX.dropdown(pg, "Choose Sea Level", "SeaZone", PX.ZONE_NAMES, 3)
-    PX.numbox(pg, "Boat Speed", "BoatSpeed", 20, 100, 500, 4, function() F.BoatSpeedOn = true end)
-    PX.toggle(pg, "Auto Sail Boat (Auto Buy + Patrol)", "AutoSailSea", onSeaModToggle, 5, "Tu mua thuyen & tuan tra 3 diem Danger Zone")
-    PX.toggle(pg, "Auto Return To Boat", "SeaReturnBoat", nil, 6, "Tu quay ve thuyen khi danh xong")
+    -- [PX-PATCH v8.0] Paid-style boat helmsman controls (normal speed + rock/hazard/drop-zone avoidance)
+    PX.toggle(pg, "Lai Tau Toc Do Thuong (Em Ai)", "BoatNormalSpeed", function(v)
+        if v then F.BoatSpeedOn = false end
+        PX.syncAll()
+    end, 4, "Lai nhu nguoi that tren mat nuoc, khong bay / giat")
+    PX.numbox(pg, "Boat Speed (Tuy chinh)", "BoatSpeed", 15, 60, 400, 5, function()
+        F.BoatNormalSpeed = false
+        F.BoatSpeedOn = true
+        PX.syncAll()
+    end)
+    PX.toggle(pg, "Tranh Da / Xoay / Vung Roi", "BoatAvoidHazard", nil, 6, "5 tia raycast ne da/dao, ne xoay/vuc, tu lui khi ket")
+    PX.toggle(pg, "Auto Sail Boat (Auto Buy + Patrol)", "AutoSailSea", onSeaModToggle, 7, "Tu mua thuyen & lai tuan tra 3 diem Danger Zone")
+    PX.toggle(pg, "Auto Return To Boat", "SeaReturnBoat", nil, 8, "Tu quay ve thuyen khi danh xong")
     PX.button(pg, "Go To My Boat", function()
         local _, seat = PX.findMyBoat()
         if seat then PX.travelTo(seat.Position + Vector3.new(0, 4, 0), "Thuyen") else PX.toast("Khong thay Thuyen!", "err") end
-    end, 7)
-    PX.dropdown(pg, "Choose Sea Event", "SeaTarget", PX.SEA_TARGETS, 8)
-    PX.toggle(pg, "Auto Escape Low HP", "SeaDodge", nil, 9, "Auto ne khi yeu mau")
-    PX.numbox(pg, "Escape HP (%)", "SeaHP", 5, 5, 90, 10)
-    PX.toggle(pg, "Cycle Weapons & Skills", "SeaCycleWeapon", nil, 11)
-    PX.numbox(pg, "Hover Height", "SeaHeight", 4, 24, 90, 12)
-    PX.toggle(pg, "Auto Farm Sea Event", "SeaKill", onSeaModToggle, 13, "Tu dong farm SB, Rumbling, Tau, Terrorshark, Ca map, Piranha")
-    PX.toggle(pg, "Auto Rough Sea Survival", "AutoRoughSeaSafe", nil, 14, "Giu do cao an toan tranh song than / set khi Rough Sea")
-    PX.toggle(pg, "Auto Sea Lairs & Event Islands", "AutoSeaIslands", onSeaModToggle, 15, "Tu don Lair / Sea Dungeon / Boar / Crab Island & nhat kho bau")
-    PX.toggle(pg, "Auto Kitsune Island (Azure Embers)", "AutoKitsuneEvent", onSeaModToggle, 16, "Tu nhat Azure Ember & nop tai Kitsune Shrine")
-    PX.toggle(pg, "Auto Leviathan (Frozen Dimension)", "AutoLeviathan", onSeaModToggle, 17, "Tu tuan tra Zone 6, vao Frozen Dimension & san Leviathan")
+    end, 9)
+    PX.dropdown(pg, "Choose Sea Event", "SeaTarget", PX.SEA_TARGETS, 10)
+    PX.toggle(pg, "Auto Escape Low HP", "SeaDodge", nil, 11, "Auto ne khi yeu mau")
+    PX.numbox(pg, "Escape HP (%)", "SeaHP", 5, 5, 90, 12)
+    PX.toggle(pg, "Cycle Weapons & Skills", "SeaCycleWeapon", nil, 13)
+    PX.numbox(pg, "Hover Height", "SeaHeight", 4, 24, 90, 14)
+    PX.toggle(pg, "Auto Farm Sea Event", "SeaKill", onSeaModToggle, 15, "Tu dong farm SB, Rumbling, Tau, Terrorshark, Ca map, Piranha")
+    PX.toggle(pg, "Auto Rough Sea Survival", "AutoRoughSeaSafe", nil, 16, "Giu do cao an toan tranh song than / set khi Rough Sea")
+    PX.toggle(pg, "Auto Sea Lairs & Event Islands", "AutoSeaIslands", onSeaModToggle, 17, "Tu don Lair / Sea Dungeon / Boar / Crab Island & nhat kho bau")
+    PX.toggle(pg, "Auto Kitsune Island (Azure Embers)", "AutoKitsuneEvent", onSeaModToggle, 18, "Tu nhat Azure Ember & nop tai Kitsune Shrine")
+    PX.toggle(pg, "Auto Leviathan (Frozen Dimension)", "AutoLeviathan", onSeaModToggle, 19, "Tu tuan tra Zone 6, vao Frozen Dimension & san Leviathan")
 
     PX.section(pg, "SPECIAL STATUS", 20)
     PX.seaMoonLbl   = PX.infoRow(pg, "Moon Phase: ...", 21)
@@ -12009,30 +12407,30 @@ function PX.buildTabUISettings()
     end, 26, THEME.Danger, "Completely removes the menu from the game")
 end
 
--- Build all 18 continuous sidebar tabs (v7.0)
-PX.buildTabOverview()
-PX.buildTabServer()
-PX.buildTabShop()
-PX.buildTabFarm()
-PX.buildTabQuest3000()
-PX.buildTabChristmas()
-PX.buildTabQuestItem()
-PX.buildTabCombat()
-PX.buildTabPvP()
-PX.buildTabESP()
-PX.buildTabFruitsRaid()
-PX.buildTabTeleport()
-PX.buildTabStats()
-PX.buildTabSea()
-PX.buildTabVolcano()
+-- [PX-PATCH v7.9] Build all tabs isolated via PX.bootCall so one error never blocks UI reveal
+PX.bootCall("TabOverview", PX.buildTabOverview)
+PX.bootCall("TabServer", PX.buildTabServer)
+PX.bootCall("TabShop", PX.buildTabShop)
+PX.bootCall("TabFarm", PX.buildTabFarm)
+PX.bootCall("TabQuest3000", PX.buildTabQuest3000)
+PX.bootCall("TabChristmas", PX.buildTabChristmas)
+PX.bootCall("TabQuestItem", PX.buildTabQuestItem)
+PX.bootCall("TabCombat", PX.buildTabCombat)
+PX.bootCall("TabPvP", PX.buildTabPvP)
+PX.bootCall("TabESP", PX.buildTabESP)
+PX.bootCall("TabFruitsRaid", PX.buildTabFruitsRaid)
+PX.bootCall("TabTeleport", PX.buildTabTeleport)
+PX.bootCall("TabStats", PX.buildTabStats)
+PX.bootCall("TabSea", PX.buildTabSea)
+PX.bootCall("TabVolcano", PX.buildTabVolcano)
 -- [PX-PATCH v7.3] Hide Upgrade Race tab completely on Sea 1; show Sea 2 or Sea 3 layout otherwise
-if PX.getSea() ~= 1 then
-    PX.buildTabUpgradeRace()
+if (safe(PX.getSea) or 1) ~= 1 then
+    PX.bootCall("TabUpgradeRace", PX.buildTabUpgradeRace)
 end
-PX.buildTabSettings()
-PX.buildTabWebhook()
-PX.buildTabUISettings()
-PX.showPage("Overview")
+PX.bootCall("TabSettings", PX.buildTabSettings)
+PX.bootCall("TabWebhook", PX.buildTabWebhook)
+PX.bootCall("TabUISettings", PX.buildTabUISettings)
+PX.bootCall("showPage", PX.showPage, "Overview")
 
 
 --====================== FLOATING TOGGLE BUTTON & RIGHTSHIFT ======================
@@ -12103,6 +12501,7 @@ end)
 if UIS then
     safe(function()
         UIS.InputBegan:Connect(function(input)
+            if F.Stop then return end
             if input.KeyCode == Enum.KeyCode.LeftControl and not UIS:GetFocusedTextBox() then
                 PX.setVisible(not PX.uiVisible)
             end
@@ -12150,6 +12549,10 @@ if RS then
             if not F.Stop then
                 safe(PX.stepMove, dt)
                 safe(PX.stepWalkOnWater)
+                -- [PX-PATCH v8.0] Smooth ~22Hz water-level boat steering & hazard avoidance
+                if PX.BoatNav and PX.BoatNav.state and PX.BoatNav.state.active then
+                    safe(PX.BoatNav.stepHeartbeat, dt)
+                end
                 if F.BringMob and PX.Hold.staticPos ~= nil
                     and (F.Farm or F.FarmSelectedMob or F.AutoTikiBoss or F.RaidKill) then
                     local cfg = PX.CFG and PX.CFG.FARM_FIX
@@ -13234,7 +13637,7 @@ function PX.playIntro()
         Position = UDim2.new(0, 0, 0, 72),
         Size = UDim2.new(1, 0, 0, 14),
         Font = Enum.Font.GothamMedium,
-        Text = "Blox Fruits  •  Beta v7.8",
+        Text = "Blox Fruits  •  Beta v8.0",
         TextColor3 = THEME.Accent,
         TextSize = 10.5,
         ZIndex = 51,
@@ -13267,19 +13670,28 @@ function PX.playIntro()
 end
 
 --====================== START ======================
+-- [PX-PATCH v7.9] Guaranteed UI reveal even if intro or any single tab errors
 PX.setAction("PulseX beta")
+safe(function()
+    if sg then sg.Enabled = true end
+    if PX.Main then PX.Main.Visible = false end
+end)
 task.spawn(function()
-    safe(PX.playIntro)
-    safe(function() if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end end)
-    if not PX.uiVisible and not PX.FloatBtn.Visible then
-        PX.uiVisible = true
-        PX.FloatBtn.Visible = false
-        PX.Main.Visible = true
-        PX.fit()
-        PX.scr.Scale = PX.baseScale
-    end
-    PX.toast(F.Lang == "en" and "PulseX beta Ready! (LeftCtrl)" or "PulseX beta San sang! (Ctrl Trai)", "ok")
+    PX.bootCall("playIntro", PX.playIntro)
+    safe(function()
+        if PX.introOverlay then PX.introOverlay:Destroy(); PX.introOverlay = nil end
+        if sg and not sg.Parent then PX.mountGui(sg) end
+        if sg then sg.Enabled = true end
+        if not PX.uiVisible and (not PX.FloatBtn or not PX.FloatBtn.Visible) then
+            PX.uiVisible = true
+            if PX.FloatBtn then PX.FloatBtn.Visible = false end
+            if PX.Main then PX.Main.Visible = true end
+            if PX.fit then PX.fit() end
+            if PX.scr then PX.scr.Scale = PX.baseScale end
+        end
+    end)
+    safe(PX.toast, F.Lang == "en" and "PulseX beta Ready! (LeftCtrl)" or "PulseX beta San sang! (Ctrl Trai)", "ok")
 end)
 safe(function()
-    print("[PulseX beta] v7.8 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+    print("[PulseX beta] v8.0 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
