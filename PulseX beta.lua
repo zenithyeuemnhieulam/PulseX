@@ -277,6 +277,10 @@ chimneyCooldownSec = 35,
 boxHitDuration = 1.6,
 boxCooldownSec = 16,
 gachaInterval = 8,
+candyGachaNpcNames = { "Magic Elf", "Christmas Gacha", "Holiday Gacha", "Festive Elf", "Santa", "Santa Claus", "Elf" },
+candyFlyTimeout = 24,
+candyInteractDist = 24,
+chimneyStuckSec = 3.5,
 },
 VOLCANO = {
 requiredSea = 3,
@@ -476,6 +480,19 @@ hazardKeywords = {
 "whirlpool", "vortex", "tornado", "storm", "lightning", "abyss",
 "void", "pit", "hole", "crater", "searock", "roughsea", "pillar",
 "rock", "boulder", "spike", "geyser",
+},
+},
+GACHA = {
+npcNames = { "Blox Fruit Gacha", "Zioles", "Dealer Cousin", "Cousin" },
+sea1Pos = Vector3.new(-1327, 17, 456),
+sea2Pos = Vector3.new(-380, 73, 255),
+sea3Pos = Vector3.new(-12550, 337, -7500),
+flyTimeout = 28,
+interactDist = 24,
+pollCount = 10,
+remoteNames = {
+"RF/GachaNetworkRF", "RF/BloxFruitGacha", "RF/FruitGacha",
+"RF/Gacha", "RF/RollGacha", "RF/Cousin", "RF/DealerCousin", "RF/Zioles",
 },
 },
 }
@@ -1016,9 +1033,214 @@ local EN_MAP = {
 ["Xoa cau hinh"] = "Delete Config",
 ["TAT & Go PulseX"] = "STOP & Unload PulseX",
 }
+local VI_MAP = {
+["CHECKING FARM"] = "KIỂM TRA HOẠT ĐỘNG",
+["ACCOUNT INFO"] = "THÔNG TIN TÀI KHOẢN",
+["EMERGENCY"] = "KHẨN CẤP",
+["TAT KHAN CAP (PANIC)"] = "TẮT KHẨN CẤP (PANIC)",
+["Tat ngay toan bo chuc nang & dung bay"] = "Tắt ngay toàn bộ chức năng & dừng bay",
+["Dang lam: San sang"] = "Đang làm: Sẵn sàng",
+["● Hien tai khong co chuc nang nao duoc kich hoat."] = "● Hiện tại chưa có chức năng nào được kích hoạt.",
+["SERVER STATUS"] = "TRẠNG THÁI SERVER",
+["Sao Chep Job ID"] = "Sao chép Job ID",
+["Copy Job ID vao clipboard"] = "Copy Job ID vào bộ nhớ tạm",
+["Nhap Job ID"] = "Nhập Job ID",
+["Join Job ID"] = "Vào theo Job ID",
+["Vao server theo Job ID da nhap"] = "Vào server theo Job ID đã nhập",
+["Spam Join Job ID"] = "Spam vào Job ID",
+["CHUYEN SERVER"] = "CHUYỂN SERVER",
+["Rejoin Server"] = "Vào lại server này",
+["Vao lai server hien tai cua ban"] = "Vào lại server hiện tại của bạn",
+["Random Server Hop"] = "Đổi server ngẫu nhiên",
+["Chuyen sang mot server cong khai ngau nhien"] = "Chuyển sang một server công khai ngẫu nhiên",
+["Lowest Player Server"] = "Server ít người nhất",
+["Chuyen den server co it nguoi choi nhat"] = "Chuyển đến server ít người chơi nhất",
+["SMART AUTO HOP (NV / QUAI / SU KIEN)"] = "SMART AUTO HOP (NV / QUÁI / SỰ KIỆN)",
+["Smart Hop: San sang"] = "Smart Hop: Sẵn sàng",
+["Muc tieu Smart Hop"] = "Mục tiêu Smart Hop",
+["Ten NV / Quai / Su kien tuy chinh"] = "Tên NV / Quái / Sự kiện tùy chỉnh",
+["Thoi gian quet SV (giay)"] = "Thời gian quét SV (giây)",
+["Bat Smart Auto Hop (Dung SV)"] = "Bật Smart Auto Hop (Đúng SV)",
+["Tu hop den khi dung SV co NV / Quai / Boss / Su kien"] = "Tự hop đến khi đúng SV có NV / Quái / Boss / Sự kiện",
+["Uu tien SV it nguoi khi Hop"] = "Ưu tiên SV ít người khi Hop",
+["Tu chuyen dung Sea cho muc tieu"] = "Tự chuyển đúng Sea cho mục tiêu",
+["Tu tat Hop khi da tim thay SV"] = "Tự tắt Hop khi đã tìm thấy SV",
+["Kiem tra SV hien tai ngay"] = "Kiểm tra SV hiện tại ngay",
+["Quet nhanh xem SV nay co muc tieu da chon hay khong"] = "Quét nhanh xem SV này có mục tiêu đã chọn không",
+["Xoa lich su SV da Hop"] = "Xóa lịch sử SV đã Hop",
+["SEA TRAVEL"] = "CHUYỂN SEA",
+["Ve Sea 1"] = "Về Sea 1",
+["Sang Sea 2"] = "Sang Sea 2",
+["Sang Sea 3"] = "Sang Sea 3",
+["Chon Fighting Style"] = "Chọn Võ (Fighting Style)",
+["Mua / Doi Fighting Style"] = "Mua / Đổi Võ",
+["Mua hoac trang bi style dang chon"] = "Mua hoặc trang bị võ đang chọn",
+["Auto Buy Fighting Style"] = "Tự mua Võ đang chọn",
+["Tu dong mua style da chon"] = "Tự động mua võ đã chọn",
+["WEAPON & POSITION"] = "VŨ KHÍ & VỊ TRÍ",
+["Choose Weapon"] = "Chọn vũ khí",
+["Do cao Farm"] = "Độ cao Farm",
+["Quest: San sang"] = "Nhiệm vụ: Sẵn sàng",
+["Che do Farm"] = "Chế độ Farm",
+["Tu dong farm theo che do dang chon"] = "Tự động farm theo chế độ đang chọn",
+["Auto Accept Quest"] = "Tự nhận / trả Nhiệm vụ",
+["Tu dong nhan/tra nhiem vu tu NPC"] = "Tự động nhận/trả nhiệm vụ từ NPC",
+["Tu bo Quest cu khi len cap"] = "Tự bỏ NV cũ khi lên cấp",
+["Tu dong huy quest cap thap khi len moc lv moi"] = "Tự hủy quest cấp thấp khi lên mốc level mới",
+["Auto Cake Dimension"] = "Tự vào phòng Cake Prince",
+["Tu vao chieu Cake Prince"] = "Tự động vào chiều Cake Prince",
+["Nhan Quest ngay"] = "Nhận nhiệm vụ ngay",
+["Quest tuy chinh (Ten,So,Quai)"] = "Quest tùy chỉnh (Tên,Số,Quái)",
+["Luu vi tri NPC Quest"] = "Lưu vị trí NPC Quest",
+["QuestScan 2750-3000: Chua quet"] = "Quét NV 2750-3000: Chưa quét",
+["Quet Quest Lv 2750-3000 (Dong)"] = "Quét NV Lv 2750-3000 (Động)",
+["Do dong UI/Player/EnemySpawns/NPC/Remote cho moc Lv 2750-3000"] = "Dò động UI/Player/Spawn/NPC/Remote cho mốc Lv 2750-3000",
+["Farm Tyrant + Tiki Mobs"] = "Farm Tyrant + Quái Tiki",
+["Tu farm quai Tiki len 4 mat & danh Tyrant of the Skies"] = "Tự farm quái Tiki lên 4 mắt & đánh Tyrant of the Skies",
+["Break Pots & Summon Boss"] = "Phá chum & Triệu hồi Boss",
+["Du 4 mat tu pha chum trieu hoi Tyrant"] = "Đủ 4 mắt tự phá chum triệu hồi Tyrant",
+["Pha Chum Trieu Hoi Ngay"] = "Phá chum triệu hồi ngay",
+["Quet toan bo chum/binh o san Tiki va pha lien tiep de goi Boss"] = "Quét toàn bộ chum/bình sân Tiki và phá liên tiếp gọi Boss",
+["SELECT MOB"] = "CHỌN QUÁI",
+["Chon Quai"] = "Chọn quái",
+["Lam moi danh sach Quai"] = "Làm mới danh sách quái",
+["Auto Farm Quai da chon"] = "Tự farm quái đã chọn",
+["Loc ten quai"] = "Lọc tên quái",
+["Chon Boss"] = "Chọn Boss",
+["Lam moi danh sach Boss"] = "Làm mới danh sách Boss",
+["Loc ten Boss"] = "Lọc tên Boss",
+["Tu doi server neu khong thay Boss trong 10s"] = "Tự đổi server nếu không thấy Boss trong 10s",
+["Tu dong nhat ruong tren ban do"] = "Tự động nhặt rương trên bản đồ",
+["Auto Hop Server (Het Ruong)"] = "Tự đổi server khi hết rương",
+["Do tre nhat ruong (x0.05s)"] = "Độ trễ nhặt rương (x0.05s)",
+["Ho tro lam nhiem vu bi mat 40/40 quest (toi uu waypoint gan nhat)"] = "Hỗ trợ làm nhiệm vụ bí mật 40/40 quest (tối ưu điểm gần nhất)",
+["Chi tim quest hint chua xong moi gio khi co. Can bat Auto Secret Quest."] = "Chỉ tìm gợi ý quest chưa xong mỗi giờ. Cần bật Auto Secret Quest.",
+["Hop event ban thuyen o phao dai hai quan"] = "Hop sự kiện bắn thuyền ở Pháo Đài Hải Quân",
+["Ve Sea 1 (First Sea)"] = "Về Sea 1 (Biển Đầu)",
+["Chuyen ve Sea 1 de lam Quest Lv 3000"] = "Chuyển về Sea 1 để làm Quest Lv 3000",
+["Tu san Awakened Boss Sea 1 + Full Moon Fountain City"] = "Tự săn Awakened Boss Sea 1 + Trăng Tròn Fountain City",
+["TRANG THAI GIANG SINH"] = "TRẠNG THÁI GIÁNG SINH",
+["Christmas: San sang"] = "Giáng Sinh: Sẵn sàng",
+["Gifts: 0 | Boxes: 0"] = "Quà rơi: 0 | Hộp quà: 0",
+["TU DONG SU KIEN GIANG SINH"] = "TỰ ĐỘNG SỰ KIỆN GIÁNG SINH",
+["Auto Christmas Event (All-in-One)"] = "Tự làm trọn gói Sự kiện Giáng Sinh",
+["Tu di North Pole, nhat qua, giao ong khoi, farm keo & san Krampus"] = "Tự đi Bắc Cực, nhặt quà, giao ống khói, farm kẹo & săn Krampus",
+["Auto Collect Gifts / Presents"] = "Tự nhặt Quà Giáng Sinh",
+["Tu bay nhat hop qua / trai roi moi gio"] = "Tự bay nhặt hộp quà / trái rơi mỗi giờ",
+["Auto Santa Chimney Deliveries"] = "Tự giao quà Ống khói Santa",
+["Tu nhan qua Santa & giao du 8 ong khoi"] = "Tự nhận quà Santa & giao đủ 8 ống khói",
+["Auto Candy & Gift Boxes"] = "Tự farm Kẹo & Phá hộp quà",
+["Tu pha hop qua & farm quai Elf/Candy 1 cho"] = "Tự phá hộp quà & farm quái Elf/Candy đứng 1 chỗ",
+["Auto Kill Krampus Boss"] = "Tự đánh Boss Krampus",
+["Tu khoa 1 cho danh ha Krampus"] = "Tự khóa 1 chỗ đánh hạ Krampus",
+["Auto Festive Winter Gacha"] = "Tự Random Trái bằng Kẹo",
+["Tu quay gacha Giang Sinh bang Candy"] = "Tự động random trái / quà Giáng Sinh bằng Kẹo",
+["HANH DONG NHANH"] = "HÀNH ĐỘNG NHANH",
+["Di toi North Pole (Xe tuan loc)"] = "Đi tới Bắc Cực (North Pole)",
+["Bam nut qua tren la ban hoac bay toi dao Giang Sinh"] = "Bấm nút xe tuần lộc hoặc bay thẳng tới đảo Giáng Sinh",
+["Trieu hoi Krampus (Tree Elf)"] = "Triệu hồi Krampus (Tree Elf)",
+["Can 10 Christmas Stockings & 30 Ornaments"] = "Cần 10 Tất Giáng Sinh & 30 Đồ Trang Trí",
+["Quay Festive Gacha (1x)"] = "Random Trái bằng Kẹo (1 lần)",
+["Random Trai bang Keo (1 lan)"] = "Random Trái bằng Kẹo (1 lần)",
+["Chuyen nhanh sang farm xuong Haunted Castle"] = "Chuyển nhanh sang farm xương Lâu Đài Ma",
+["Trade nhanh 10 lan Xuong"] = "Đổi nhanh 10 lần Xương",
+["Tu dong quay xuong lien tuc"] = "Tự động quay xương liên tục",
+["Cau nguyen bia da (gravestoneEvent 2)"] = "Cầu nguyện bia đá (gravestoneEvent 2)",
+["Thu van may bia da (gravestoneEvent 1)"] = "Thử vận may bia đá (gravestoneEvent 1)",
+["Tu bay san Elite Pirate / Elite Hunter"] = "Tự bay săn Elite Pirate / Elite Hunter",
+["Farm Fist -> cho Darkbeard -> mo Cua Bi Mat tay khong"] = "Farm Fist → chờ Darkbeard → mở Cửa Bí Mật tay không",
+["Tu dong danh bang vu khi da chon"] = "Tự động đánh bằng vũ khí đã chọn",
+["Tu dong su dung chieu thuc"] = "Tự động dùng chiêu thức",
+["Tu dong nhan chuot khi farm"] = "Tự động nhấn chuột khi farm",
+["Tu dong gom quai lai gan"] = "Tự động gom quái lại gần",
+["Ban kinh gom quai"] = "Bán kính gom quái",
+["Tam danh toi da"] = "Tầm đánh tối đa",
+["Khoang cach dung"] = "Khoảng cách đứng",
+["Tan cong nhanh (Fast Attack)"] = "Đánh nhanh (Fast Attack)",
+["Hao quang tieu diet (Kill Aura)"] = "Hào quang tiêu diệt (Kill Aura)",
+["Ban kinh Kill Aura"] = "Bán kính Kill Aura",
+["Tu dong bat Buso Haki"] = "Tự động bật Haki Vũ Trang (Buso)",
+["Tu dong bat Ken Haki"] = "Tự động bật Haki Quan Sát (Ken)",
+["Tu dong kich hoat toc V3"] = "Tự động bật kỹ năng Tộc V3",
+["Tu dong kich hoat toc V4"] = "Tự động bật Tộc V4",
+["Tang toc do chay"] = "Tăng tốc độ chạy",
+["Toc do chay"] = "Tốc độ chạy",
+["Tang luc nhay"] = "Tăng lực nhảy",
+["Luc nhay"] = "Lực nhảy",
+["Di xuyen tuong (NoClip)"] = "Đi xuyên tường (NoClip)",
+["Bay an toan khi yeu mau"] = "Bay lên cao an toàn khi yếu máu",
+["Muc mau bay an toan (%)"] = "Mức máu bay an toàn (%)",
+["Chon Nguoi choi"] = "Chọn người chơi",
+["Lam moi Nguoi choi"] = "Làm mới người chơi",
+["Luon o sau lung dich"] = "Luôn ở sau lưng địch",
+["Ban kinh PVP"] = "Bán kính PvP",
+["Bay toi muc tieu"] = "Bay tới mục tiêu",
+["TP sau lung muc tieu"] = "Bay ra sau lưng mục tiêu",
+["Reset Nhan vat"] = "Reset nhân vật",
+["ESP / DINH VI"] = "ESP / ĐỊNH VỊ",
+["Hien thi vi tri nguoi choi"] = "Hiển thị vị trí người chơi",
+["Hien thi vi tri quai thuong"] = "Hiển thị vị trí quái thường",
+["Hien thi vi tri Boss"] = "Hiển thị vị trí Boss",
+["Hien thi vi tri ruong"] = "Hiển thị vị trí rương",
+["Hien thi vi tri Trai Ac Quy tren ban do"] = "Hiển thị vị trí Trái Ác Quỷ trên bản đồ",
+["Hien thi vi tri su kien tren bien"] = "Hiển thị vị trí sự kiện trên biển",
+["Hien thi vi tri cac hon dao"] = "Hiển thị vị trí các hòn đảo",
+["Hien ten & khoang cach"] = "Hiện tên & khoảng cách",
+["Xoa sach ESP"] = "Xóa sạch ESP",
+["Mo cua hang ban Trai Ac Quy"] = "Mở cửa hàng bán Trái Ác Quỷ",
+["Tu dong mua trai ac quy ngau nhien"] = "Tự động mua trái ác quỷ ngẫu nhiên",
+["Tu bay nhat trai roi tren ban do"] = "Tự bay nhặt trái rơi trên bản đồ",
+["Tu dong cat trai vao tui"] = "Tự động cất trái vào túi",
+["Ban kinh tim Fruit"] = "Bán kính tìm Trái",
+["Bay toi Fruit gan nhat"] = "Bay tới Trái gần nhất",
+["Cat het trai dang cam vao tui do"] = "Cất hết trái đang cầm vào túi đồ",
+["Dem Fruit dang roi"] = "Đếm Trái đang rơi",
+["Loai Raid"] = "Loại Raid",
+["Tu dong mua chip Raid"] = "Tự động mua chip Raid",
+["Di toi Phong Raid"] = "Đi tới Phòng Raid",
+["Do cao Raid"] = "Độ cao Raid",
+["Vao Raid ngay"] = "Vào Raid ngay",
+["Tu mua chip (neu bat Auto Buy) & vao tai cho"] = "Tự mua chip (nếu bật Auto Buy) & vào tại chỗ",
+["Roi khoi Raid"] = "Rời khỏi Raid",
+["Co chip la tu vao tai cho (khong can bay, backoff chong spam) + farm 5 dao"] = "Có chip tự vào tại chỗ (chống spam) + dọn đủ 5 đảo",
+["Tu dong di chuyen den dao da chon (cong dich chuyen tu dong)"] = "Tự di chuyển tới đảo đã chọn (cổng dịch chuyển tự động)",
+["Submerged Island (Tau ngam NPC)"] = "Đảo Cá Tiki (Tàu ngầm NPC)",
+["Dao Ca Tiki - tu dong qua Submarine Worker"] = "Đảo Cá Tiki — tự động qua Submarine Worker",
+["Auto Tang Chi So"] = "Tự tăng chỉ số",
+["Tu cong diem vao chi so uu tien"] = "Tự cộng điểm vào chỉ số ưu tiên",
+["Chi so uu tien"] = "Chỉ số ưu tiên",
+["TRANG THAI VOLCANO / PREHISTORIC"] = "TRẠNG THÁI NÚI LỬA / PREHISTORIC",
+["TU DONG DAO VOLCANO"] = "TỰ ĐỘNG ĐẢO NÚI LỬA",
+["Tu ra Zone 6 tim dao, khoi dong Relic, han vet nut, diet Golem & nhat Trung"] = "Tự ra Zone 6 tìm đảo, kích hoạt Relic, hàn vết nứt, diệt Golem & nhặt Trứng",
+["Tu lai thuyen ra vung bien nguy hiem de goi dao"] = "Tự lái tàu ra vùng biển nguy hiểm gọi đảo",
+["Tu bam kich hoat su kien 5 phut tai xuong T-Rex"] = "Tự bấm kích hoạt sự kiện 5 phút tại xương T-Rex",
+["Tu han vet nut cam duoi tran dung nham an toan"] = "Tự hàn vết nứt cam dưới trần dung nham an toàn",
+["Uu tien ha Lava Golem gan Relic nhat"] = "Ưu tiên hạ Lava Golem gần Relic nhất",
+["Lai Tau Toc Do Thuong (Em Ai)"] = "Lái tàu tốc độ thường (Êm ái)",
+["Lai nhu nguoi that tren mat nuoc, khong bay / giat"] = "Lái mượt trên mặt nước, không bay / giật",
+["Boat Speed (Tuy chinh)"] = "Tốc độ tàu (Tùy chỉnh)",
+["Tranh Da / Xoay / Vung Roi"] = "Tránh đá / xoáy / vùng rơi",
+["5 tia raycast ne da/dao, ne xoay/vuc, tu lui khi ket"] = "5 tia raycast né đá/đảo, né xoáy/vực, tự lùi khi kẹt",
+["Xoa suong mu, hieu ung troi de tang FPS"] = "Xóa sương mù, hiệu ứng trời để tăng FPS",
+["Tu quay ve thuyen khi danh xong"] = "Tự quay về tàu khi đánh xong",
+["Auto ne khi yeu mau"] = "Tự né khi yếu máu",
+["Tu dong farm SB, Rumbling, Tau, Terrorshark, Ca map, Piranha"] = "Tự động săn SB, Rumbling, Tàu, Terror Shark, Cá mập, Piranha",
+["Giu do cao an toan tranh song than / set khi Rough Sea"] = "Giữ độ cao an toàn tránh sóng thần / sét khi Rough Sea",
+["Tu don Lair / Sea Dungeon / Boar / Crab Island & nhat kho bau"] = "Tự dọn Đảo Lair / Sea Dungeon / Heo Rừng / Cua & nhặt kho báu",
+["Tu nhat Azure Ember & nop tai Kitsune Shrine"] = "Tự nhặt Azure Ember & nộp tại Đền Kitsune",
+["Tu tuan tra Zone 6, vao Frozen Dimension & san Leviathan"] = "Tự tuần tra Zone 6, vào Frozen Dimension & săn Leviathan",
+["NORTHERN DRAGON UPGRADE (RONG PHUONG BAC)"] = "RỒNG PHƯƠNG BẮC (NORTHERN DRAGON)",
+["Tu farm Mastery 400 + Tau (Vang) + SB (Cam) + Dao Lair (Xanh)"] = "Tự farm Mastery 400 + Tàu (Vàng) + SB (Cam) + Đảo Lair (Xanh)",
+["Tu bay ve Mysterious Scientist (Castle) mo khoa Rong Phuong Bac"] = "Tự bay về Nhà Khoa Học (Castle) mở khóa Rồng Phương Bắc",
+["Bay toi Mysterious Scientist (Castle)"] = "Bay tới Nhà Khoa Học (Castle)",
+["Bay toi Dao Lair / Boar / Crab gan nhat"] = "Bay tới Đảo Lair / Heo Rừng / Cua gần nhất",
+["Hoi Spy NPC (Frozen Dimension / Leviathan)"] = "Hỏi NPC Spy (Frozen Dimension / Leviathan)",
+["Mua Thuyen Nhanh (Boat Dealer)"] = "Mua tàu nhanh (Boat Dealer)",
+}
 local function tr(s)
+if s == nil then return "" end
 if F.Lang == "en" then return EN_MAP[s] or s end
-return s
+return VI_MAP[s] or s
 end
 PX.langHooks = {}
 function PX.bindLang(fn)
@@ -1906,13 +2128,14 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 10, 0, 23),
 Size = UDim2.new(1, -52, 0, 17),
 Font = Enum.Font.Gotham,
-Text = tostring(desc),
+Text = tr(tostring(desc)),
 TextColor3 = THEME.Muted,
 TextSize = 9.8,
 TextWrapped = true,
 TextXAlignment = Enum.TextXAlignment.Left,
 TextTruncate = Enum.TextTruncate.AtEnd,
 }, row)
+PX.bindLang(function() dLbl.Text = tr(tostring(desc)) end)
 end
 local track = PX.mk("Frame", {
 BackgroundColor3 = THEME.BoxOff,
@@ -2015,12 +2238,13 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, customColor and 12 or 10, 0, 22),
 Size = UDim2.new(1, -46, 0, 16),
 Font = Enum.Font.GothamMedium,
-Text = sub,
+Text = tr(sub),
 TextColor3 = THEME.Muted,
 TextSize = 9.8,
 TextXAlignment = Enum.TextXAlignment.Left,
 TextTruncate = Enum.TextTruncate.AtEnd,
 }, row)
+PX.bindLang(function() sLbl.Text = tr(sub) end)
 end
 local chevPill = PX.mk("Frame", {
 BackgroundColor3 = THEME.BadgeBg,
@@ -4877,7 +5101,7 @@ end
 function PX.formatQuestScanReport(data)
 if not data then return "Chua co du lieu quet quest." end
 local lines = {
-string.format("[PulseX beta v8.0 QuestScan] Sea %s | Lv %s | Verified>=2750: %d", tostring(data.sea), tostring(data.level), tonumber(data.verifiedCount) or 0),
+string.format("[PulseX beta v8.2 QuestScan] Sea %s | Lv %s | Verified>=2750: %d", tostring(data.sea), tostring(data.level), tonumber(data.verifiedCount) or 0),
 "UI: " .. (data.ui and data.ui.visible and (data.ui.title .. " [" .. data.ui.progress .. "] mob=" .. tostring(data.ui.mob)) or "khong co quest dang mo"),
 }
 if data.mobs and #data.mobs > 0 then
@@ -6742,14 +6966,25 @@ if type(fireclickdetector) == "function" then fireclickdetector(cd) else cd:Fire
 end)
 end
 end
+function PX.Christmas.getCandies()
+local v = safe(function() return plr.Data.Candies.Value end)
+if v == nil then v = safe(function() return plr.Data.Candy.Value end) end
+if v == nil then v = safe(function() return plr.Candies.Value end) end
+return tonumber(v)
+end
 function PX.Christmas.findIsland()
-local kws = { "north pole", "northpole", "christmas", "winter event", "xmas", "holiday" }
+local exactKws = { "north pole", "northpole", "christmas island", "winter event", "winter island" }
+local fallbackKws = { "christmas", "xmas", "holiday" }
 local function isExcluded(nm)
 local low = string.lower(tostring(nm or ""))
-return low:find("candy land", 1, true) ~= nil or low:find("candy cane", 1, true) ~= nil
+return low:find("candy land", 1, true) ~= nil
+or low:find("candy cane", 1, true) ~= nil
+or low:find("chimneyroom", 1, true) ~= nil
 end
 local loc = workspace:FindFirstChild("_WorldOrigin")
 local locs = loc and loc:FindFirstChild("Locations")
+local map = workspace:FindFirstChild("Map")
+for _, kws in ipairs({ exactKws, fallbackKws }) do
 if locs then
 for _, v in ipairs(locs:GetChildren()) do
 if not isExcluded(v.Name) and PX_matchAnyKW(v.Name, kws) then
@@ -6758,12 +6993,12 @@ if pos then return pos, v end
 end
 end
 end
-local map = workspace:FindFirstChild("Map")
 if map then
 for _, v in ipairs(map:GetChildren()) do
 if not isExcluded(v.Name) and PX_matchAnyKW(v.Name, kws) then
 local pos = safe(function() return v:IsA("BasePart") and v.Position or v:GetPivot().Position end)
 if pos then return pos, v end
+end
 end
 end
 end
@@ -6774,6 +7009,12 @@ end
 function PX.Christmas.travelToNorthPole()
 local now = os.clock()
 PX.Christmas.state.travelT = now
+local pos = PX.Christmas.findIsland()
+if pos then
+PX.routeTo(pos + Vector3.new(0, 28, 0), { label = "Bắc Cực (North Pole)", yOff = 0 })
+PX.Christmas.state.status = "Đang di chuyển tới Bắc Cực (North Pole)..."
+return true
+end
 local clickedGui = false
 safe(function()
 local pg = plr and plr:FindFirstChild("PlayerGui")
@@ -6783,8 +7024,8 @@ for _, d in ipairs(main:GetDescendants()) do
 if d:IsA("GuiButton") and d.Visible then
 local label = string.lower(tostring(d.Name))
 if d:IsA("TextButton") then label = label .. " " .. string.lower(tostring(d.Text or "")) end
-if label:find("christmas", 1, true) or label:find("northpole", 1, true)
-or label:find("sleigh", 1, true) or label:find("gift", 1, true) then
+if label:find("northpole", 1, true) or label:find("north pole", 1, true)
+or label:find("sleigh", 1, true) or label:find("christmas", 1, true) then
 if type(firesignal) == "function" then
 safe(function() firesignal(d.MouseButton1Click) end)
 safe(function() firesignal(d.Activated) end)
@@ -6801,17 +7042,11 @@ safe(function() xmasRF:InvokeServer() end)
 end
 PX.invoke("Christmas", "Teleport")
 PX.invoke("TravelChristmas")
-local pos = PX.Christmas.findIsland()
-if pos then
-PX.routeTo(pos + Vector3.new(0, 28, 0), { label = "North Pole", yOff = 0 })
-PX.Christmas.state.status = "Dang di toi North Pole..."
-return true
-end
 if clickedGui then
-PX.Christmas.state.status = "Da kich hoat xe tuan loc toi North Pole"
+PX.Christmas.state.status = "Đã kích hoạt xe tuần lộc tới Bắc Cực"
 return true
 end
-PX.Christmas.state.status = "Chua thay su kien North Pole trong server"
+PX.Christmas.state.status = "Chưa thấy sự kiện Bắc Cực trong server"
 return false
 end
 function PX.Christmas.findGifts(r)
@@ -6824,7 +7059,7 @@ or obj:FindFirstChild("Handle")
 or (obj:IsA("Model") and obj.PrimaryPart)
 or obj:FindFirstChildWhichIsA("BasePart", true)
 if not part or seen[part] or part.Transparency >= 0.95 then return end
-if part.Size.Magnitude >= 26 then return end
+if part.Size.Magnitude >= 45 then return end
 local hasTouch = obj:FindFirstChildWhichIsA("TouchTransmitter", true) ~= nil
 local hasPrompt = obj:FindFirstChildWhichIsA("ProximityPrompt", true) ~= nil
 local hasCD = obj:FindFirstChildWhichIsA("ClickDetector", true) ~= nil
@@ -6903,15 +7138,21 @@ st.chimneyCD = st.chimneyCD or {}
 for p, exp in pairs(st.chimneyCD) do
 if now >= exp or not p or not p.Parent then st.chimneyCD[p] = nil end
 end
+local roots = {}
 local _, isl = PX.Christmas.findIsland()
-if not isl then return {} end
+if isl then roots[#roots + 1] = isl end
+local map = workspace:FindFirstChild("Map")
+local chRooms = map and map:FindFirstChild("ChristmasChimneyRooms")
+if chRooms then roots[#roots + 1] = chRooms end
+if #roots == 0 then return {} end
 local kws = PX.CFG.CHRISTMAS.chimneyKeywords
 local out, seen = {}, {}
 safe(function()
-for _, obj in ipairs(isl:GetDescendants()) do
+for _, root in ipairs(roots) do
+for _, obj in ipairs(root:GetDescendants()) do
 if (obj:IsA("Model") or obj:IsA("BasePart")) and PX_matchAnyKW(obj.Name, kws) then
 local part = obj:IsA("BasePart") and obj or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
-local key = obj:IsA("Model") and obj or (part and part.Parent:IsA("Model") and part.Parent ~= isl and part.Parent or part)
+local key = obj:IsA("Model") and obj or (part and part.Parent:IsA("Model") and part.Parent ~= root and part.Parent or part)
 if part and key and not seen[key] and not st.chimneyCD[part] then
 seen[key] = true
 out[#out + 1] = {
@@ -6923,6 +7164,7 @@ cd = (key ~= part and key:FindFirstChildWhichIsA("ClickDetector", true)) or part
 end
 end
 end
+end
 end)
 if r then
 table.sort(out, function(a, b) return (a.pos - r.Position).Magnitude < (b.pos - r.Position).Magnitude end)
@@ -6930,13 +7172,15 @@ end
 return out
 end
 function PX.Christmas.findBoss()
-local folder = PX.enemiesFolder()
-if not folder then return nil, nil end
 local kws = PX.CFG.CHRISTMAS.bossNames
+for _, folder in ipairs({ PX.enemiesFolder(), RServ }) do
+if folder then
 for _, m in ipairs(folder:GetChildren()) do
 if m:IsA("Model") and PX.isAliveModel(m) and PX_matchAnyKW(m.Name, kws) then
-local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+local p = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
 if p then return p, m end
+end
+end
 end
 end
 return nil, nil
@@ -6997,30 +7241,147 @@ PX.invoke("Candies", "Krampus")
 PX.Christmas.state.status = "Da goi lenh trieu hoi Krampus"
 return true
 end
-function PX.Christmas.rollGacha()
-PX.invoke("Candies", "Check")
-PX.invoke("Candies", "Buy", 1, 1)
-PX.invoke("Candies", "Buy", 2, 1)
-PX.invoke("Candies", "Buy", 1, 2)
-PX.invoke("Candies", "Gacha")
-PX.invoke("ChristmasGacha")
+function PX.Christmas.rollGacha(silent)
+if PX.Christmas.rolling then return end
+PX.Christmas.rolling = true
+local st = PX.Christmas.state
+local cfg = PX.CFG and PX.CFG.CHRISTMAS
+local okAll, errAll = pcall(function()
+local beforeTools = PX.snapshotNonWeaponTools()
+local beforeDrop = PX.droppedFruitSet()
+local candiesBefore = PX.Christmas.getCandies()
+local function checkSuccess(retMsg)
+for _ = 1, 4 do
+task.wait(0.1)
+local got = PX.findNewRolledTool(beforeTools)
+if got then return true, got.Name end
+local dt, dh = PX.findNewDroppedFruit(beforeDrop)
+if dt and dh then
+PX.touchFruitInPlace(dt, dh)
+return true, dt.Name
+end
+end
+local cNow = PX.Christmas.getCandies()
+if candiesBefore ~= nil and cNow ~= nil and cNow < candiesBefore then
+local got2 = PX.findNewRolledTool(beforeTools)
+return true, (got2 and got2.Name) or ("Quà Kẹo (-" .. tostring(candiesBefore - cNow) .. " Kẹo)")
+end
+return false, retMsg
+end
+local lastMsg = nil
+local function noteMsg(v)
+if type(v) == "string" and v ~= "" then lastMsg = v end
+end
+local commCalls = {
+{ "Candies", "Buy", 1, 1 },
+{ "Candies", "Buy", 2, 1 },
+{ "Candies", "Buy", 3, 1 },
+{ "Candies", "Buy", 1, 2 },
+{ "Candies", "Gacha" },
+{ "Candies", "Roll" },
+{ "ChristmasGacha" },
+{ "HolidayGacha" },
+{ "WinterGacha" },
+{ "Cousin", "Buy", "Candy" },
+}
+for _, args in ipairs(commCalls) do
+if F.Stop then return end
+local okC, r1, r2 = PX.invokeMulti(table.unpack(args))
+if okC then
+noteMsg(r1); noteMsg(r2)
+local hit, info = checkSuccess(lastMsg)
+if hit then
+st.status = "Random Kẹo ra: " .. tostring(info)
+PX.toast("Random Kẹo ra: " .. tostring(info) .. "!", "ok")
+if F.HookFruit then PX.hook("Candy Gacha: " .. tostring(info)) end
+if F.AutoStoreFruit then task.delay(0.5, PX.autoStoreFruits) end
+return
+end
+end
+end
 if RServ then
-local net = RServ:FindFirstChild("Modules") and RServ.Modules:FindFirstChild("Net")
-if net then
-for _, d in ipairs(net:GetDescendants()) do
-if d:IsA("RemoteFunction") and PX_matchAnyKW(d.Name, { "christmas", "candy", "santa", "holiday" }) then
-safe(function() d:InvokeServer("Gacha") end)
-safe(function() d:InvokeServer("Buy") end)
-safe(function() d:InvokeServer() end)
+local gKws = { "christmas", "candy", "candies", "santa", "holiday", "festive", "winter", "elf", "xmas" }
+local argSets = { { "Gacha" }, { "Buy" }, { "Roll" }, { "Fruit" }, { "RandomFruit" }, { 1 }, {} }
+for _, root in ipairs({ RServ:FindFirstChild("Modules") and RServ.Modules:FindFirstChild("Net"), RServ:FindFirstChild("Remotes") }) do
+if root then
+for _, d in ipairs(root:GetDescendants()) do
+if d:IsA("RemoteFunction") and PX_matchAnyKW(d.Name, gKws) then
+for _, args in ipairs(argSets) do
+if F.Stop then return end
+local okR, g1, g2 = pcall(function() return d:InvokeServer(table.unpack(args)) end)
+if okR then
+noteMsg(g1); noteMsg(g2)
+local hit, info = checkSuccess(lastMsg)
+if hit then
+st.status = "Random Kẹo ra: " .. tostring(info)
+PX.toast("Random Kẹo ra: " .. tostring(info) .. "!", "ok")
+if F.HookFruit then PX.hook("Candy Gacha: " .. tostring(info)) end
+if F.AutoStoreFruit then task.delay(0.5, PX.autoStoreFruits) end
+return
 end
 end
 end
 end
+end
+end
+end
+end
+local busyCombat = silent and (F.BossAuto or F.RaidAuto or F.RaidKill)
+if not busyCombat then
+local npcNames = (cfg and cfg.candyGachaNpcNames) or { "Magic Elf", "Christmas Gacha", "Holiday Gacha", "Festive Elf", "Santa", "Santa Claus", "Elf" }
+local npcPos = PX.findNPCPos(npcNames)
+if npcPos then
+local flyT = (cfg and tonumber(cfg.candyFlyTimeout)) or 24
+local iDist = (cfg and tonumber(cfg.candyInteractDist)) or 24
+local t0 = os.clock()
+while not F.Stop and (os.clock() - t0) < flyT do
 local r = PX.hrp()
-if r and PX.Quest3000 and PX.Quest3000.interactNearby then
-safe(function() PX.Quest3000.interactNearby(r, 25) end)
+if not r then break end
+if (npcPos - r.Position).Magnitude <= iDist then break end
+if not PX.Move.target then PX.routeTo(npcPos, { label = "NPC Random Kẹo", yOff = 4 }) end
+task.wait(0.2)
 end
-PX.Christmas.state.status = "Da quay Festive Winter Gacha"
+if PX.Move.target then PX.stopMove() end
+local r = PX.hrp()
+if r and (npcPos - r.Position).Magnitude <= iDist + 16 then
+safe(function()
+if PX.Quest3000 and PX.Quest3000.interactNearby then
+PX.Quest3000.interactNearby(r, 28)
+end
+for _ = 1, 2 do
+task.wait(0.3)
+local pg = plr and plr:FindFirstChild("PlayerGui")
+local main = pg and pg:FindFirstChild("Main")
+local dlg = main and main:FindFirstChild("Dialogue")
+if dlg and dlg.Visible and type(firesignal) == "function" then
+local opt1 = dlg:FindFirstChild("Option1", true)
+if opt1 and opt1:IsA("GuiButton") then
+safe(function() firesignal(opt1.MouseButton1Click) end)
+safe(function() firesignal(opt1.Activated) end)
+end
+end
+end
+end)
+local hit, info = checkSuccess(lastMsg)
+if hit then
+st.status = "Random Kẹo ra: " .. tostring(info)
+PX.toast("Random Kẹo ra: " .. tostring(info) .. "!", "ok")
+if F.HookFruit then PX.hook("Candy Gacha: " .. tostring(info)) end
+if F.AutoStoreFruit then task.delay(0.5, PX.autoStoreFruits) end
+return
+end
+end
+end
+end
+local msg = lastMsg or ("Chưa quay được bằng Kẹo" .. (candiesBefore ~= nil and (" (hiện có " .. tostring(candiesBefore) .. " Kẹo)") or " (thiếu Kẹo / đang cooldown / event tắt)"))
+st.status = msg
+if not silent then PX.toast("Random Kẹo: " .. tostring(msg), "err") end
+end)
+PX.Christmas.rolling = false
+if not okAll and not silent then
+st.status = "Lỗi Random Kẹo"
+PX.toast("Lỗi Random Kẹo: " .. tostring(errAll), "err")
+end
 end
 function PX.Christmas.step(r)
 if not r then return false end
@@ -7094,11 +7455,20 @@ st.lastSantaT = now
 return true
 end
 local ch = chimneys[1]
+if st.curChimney ~= ch.part then
+st.curChimney = ch.part
+st.chimneyStartT = now
+end
 if (ch.pos - r.Position).Magnitude > 14 then
+if (now - (st.chimneyStartT or now)) > ((cfg.chimneyStuckSec or 3.5) + 12) then
+st.chimneyCD[ch.part] = now + (cfg.chimneyCooldownSec or 35)
+st.curChimney = nil
+return true
+end
 PX.clearHold()
-if not PX.Move.target then PX.routeTo(ch.pos, { label = "Ong khoi Giang Sinh", yOff = 2 }) end
-st.status = "Giao qua ong khoi..."
-PX.setAction("Xmas -> Ong khoi")
+if not PX.Move.target then PX.routeTo(ch.pos, { label = "Ống khói Giáng Sinh", yOff = 2 }) end
+st.status = "Đang tới ống khói giao quà..."
+PX.setAction("Giáng Sinh → Ống khói")
 return true
 end
 if PX.Move.target then PX.stopMove() end
@@ -7108,8 +7478,9 @@ r.AssemblyLinearVelocity = Vector3.zero
 end)
 PX_interactTarget(r, ch.part, ch.prompt, ch.cd)
 st.chimneyCD[ch.part] = now + (cfg.chimneyCooldownSec or 35)
-st.status = "Da giao qua 1 ong khoi!"
-PX.setAction("Xmas: Giao qua ong khoi")
+st.curChimney = nil
+st.status = "Đã giao quà 1 ống khói!"
+PX.setAction("Giáng Sinh: Giao quà ống khói")
 return true
 end
 end
@@ -7124,12 +7495,14 @@ end
 if box then
 local db = (box.Position - r.Position).Magnitude
 if db > 16 then
+st.boxStartT = 0
 PX.clearHold()
-if not PX.Move.target then PX.routeTo(box.Position + Vector3.new(0, 3, 0), { label = "Hop qua", yOff = 0 }) end
-st.status = string.format("Toi hop qua (%dm)", math.floor(db))
-PX.setAction("Xmas -> Hop qua (" .. math.floor(db) .. "m)")
+if not PX.Move.target then PX.routeTo(box.Position + Vector3.new(0, 3, 0), { label = "Hộp quà", yOff = 0 }) end
+st.status = string.format("Đang tới hộp quà (%dm)", math.floor(db))
+PX.setAction("Giáng Sinh → Hộp quà (" .. math.floor(db) .. "m)")
 return true
 end
+if (st.boxStartT or 0) == 0 then st.boxStartT = now end
 if PX.Move.target then PX.stopMove() end
 PX.clearHold()
 local stand = box.Position + Vector3.new(0, 2.5, 2.2)
@@ -8744,8 +9117,22 @@ return false
 end
 function PX.isSeaEventAllowed(name, overrideFilter)
 local t = tostring(overrideFilter or F.SeaTarget or "All")
-if t == "" or t == "All" then return true end
 local low = string.lower(tostring(name or ""))
+if t == "" or t == "All" then
+if low:find("sea beast", 1, true) or low:find("seabeast", 1, true) or low:find("rumbling", 1, true) then
+return F.SeaHuntSB ~= false
+end
+if low:find("terrorshark", 1, true) then
+return F.SeaHuntTS ~= false
+end
+if low:find("ship", 1, true) or low:find("brigade", 1, true) then
+return F.SeaHuntShip ~= false
+end
+if low:find("piranha", 1, true) or low:find("shark", 1, true) or low:find("fish crew", 1, true) then
+return F.SeaHuntMobs ~= false
+end
+return true
+end
 if t == "Sea Beast" or t == "Sea Beast & Rumbling" then
 return low:find("sea beast", 1, true) ~= nil or low:find("seabeast", 1, true) ~= nil or low:find("rumbling", 1, true) ~= nil
 end
@@ -10350,12 +10737,14 @@ end
 return nm
 end
 function PX.gachaNPCPos()
-local p = PX.findNPCPos({ "Dealer Cousin", "Cousin", "Zioles", "Blox Fruit Gacha" })
+local cfg = PX.CFG and PX.CFG.GACHA
+local names = (cfg and cfg.npcNames) or { "Blox Fruit Gacha", "Zioles", "Dealer Cousin", "Cousin" }
+local p = PX.findNPCPos(names)
 if p then return p end
 local sea = PX.getSea()
-if sea == 2 then return Vector3.new(-380, 82, 250) end
-if sea == 3 then return Vector3.new(-12550, 337, -7500) end
-return Vector3.new(-1181, 20, 3803)
+if sea == 2 then return (cfg and cfg.sea2Pos) or Vector3.new(-380, 73, 255) end
+if sea == 3 then return (cfg and cfg.sea3Pos) or Vector3.new(-12550, 337, -7500) end
+return (cfg and cfg.sea1Pos) or Vector3.new(-1327, 17, 456)
 end
 function PX.getBeliNum()
 local ok, v = pcall(function() return tonumber(plr.Data.Beli.Value) end)
@@ -10398,7 +10787,12 @@ seen[obj] = true
 out[#out + 1] = obj
 end
 end
-for _, nm in ipairs({ "RF/GachaNetworkRF", "RF/BloxFruitGacha", "RF/FruitGacha", "RF/Gacha", "RF/RollGacha" }) do
+local cfg = PX.CFG and PX.CFG.GACHA
+local rNames = (cfg and cfg.remoteNames) or {
+"RF/GachaNetworkRF", "RF/BloxFruitGacha", "RF/FruitGacha",
+"RF/Gacha", "RF/RollGacha", "RF/Cousin", "RF/DealerCousin", "RF/Zioles",
+}
+for _, nm in ipairs(rNames) do
 addRF(PX.netRemote(nm))
 end
 if RServ then
@@ -10411,7 +10805,7 @@ if root then
 for _, obj in ipairs(root:GetDescendants()) do
 if obj:IsA("RemoteFunction") then
 local low = string.lower(obj.Name)
-if low:find("gacha", 1, true) or low:find("cousin", 1, true) then
+if low:find("gacha", 1, true) or low:find("cousin", 1, true) or low:find("zioles", 1, true) then
 addRF(obj)
 end
 end
@@ -10451,54 +10845,157 @@ end
 end
 return "none", nil
 end
-function PX.looksGachaMsg(v)
+function PX.isGachaRejectMsg(v)
 if type(v) ~= "string" or v == "" then return false end
 local low = v:lower()
-for _, kw in ipairs({ "time", "wait", "cool", "later", "hour", "min", "sec", "beli", "money", "level", "chua", "cho", "phut", "gio", "tien", "du" }) do
+for _, kw in ipairs({
+"come back", "wait", "cooldown", "not enough", "need more",
+"already", "can't", "cannot", "must be level", "too low",
+"quay lai", "chua du", "khong du", "het tien", "doi them",
+}) do
 if low:find(kw, 1, true) then return true end
+end
+if low:match("%d+%s*h") or low:match("%d+%s*m") or low:match("%d+:%d+") then
+return true
 end
 return false
 end
+PX.looksGachaMsg = PX.isGachaRejectMsg
 function PX.tryRollRemote(beforeTools)
+local cfg = PX.CFG and PX.CFG.GACHA
+local polls = (cfg and tonumber(cfg.pollCount)) or 10
 local beliBefore = PX.getBeliNum()
 local beforeDrop = PX.droppedFruitSet()
 local lastMsg = nil
-local okC, c1, c2 = PX.invokeMulti("Cousin", "Check")
-if okC then
-local cm = (type(c1) == "string" and c1 ~= "" and c1) or (type(c2) == "string" and c2 ~= "" and c2)
-if cm and PX.looksGachaMsg(cm) then return "msg", cm end
-end
-local ok, r1, r2 = PX.invokeMulti("Cousin", "Buy")
-local st, nm = PX.waitGachaInPlace(beforeTools, beforeDrop, beliBefore, 10)
+local okB, r1, r2 = PX.invokeMulti("Cousin", "Buy")
+if okB then
+local st, nm = PX.waitGachaInPlace(beforeTools, beforeDrop, beliBefore, polls)
 if st == "got" then return "got", nm end
 if PX.getBeliNum() <= beliBefore - 20000 then return "got", "Devil Fruit" end
 local m1 = (type(r1) == "string" and r1 ~= "" and r1) or (type(r2) == "string" and r2 ~= "" and r2)
 if m1 then
-if PX.looksGachaMsg(m1) then return "msg", m1 end
+if PX.isGachaRejectMsg(m1) then return "msg", m1 end
 lastMsg = m1
 end
+end
+local okG, gr1, gr2 = PX.invokeMulti("Gacha", "Buy")
+if okG then
+local stG, nmG = PX.waitGachaInPlace(beforeTools, beforeDrop, beliBefore, 6)
+if stG == "got" then return "got", nmG end
+if PX.getBeliNum() <= beliBefore - 20000 then return "got", "Devil Fruit" end
+local mg = (type(gr1) == "string" and gr1 ~= "" and gr1) or (type(gr2) == "string" and gr2 ~= "" and gr2)
+if mg then
+if PX.isGachaRejectMsg(mg) then return "msg", mg end
+lastMsg = lastMsg or mg
+end
+end
 local rfs = PX.discoverGachaRemotes()
-local argSets = { { "Buy" }, { "Cousin", "Buy" }, { "Roll" }, { "BuyRandomFruit" }, {} }
+local argSets = { { "Buy" }, { "Cousin", "Buy" }, { "Roll" }, { "BuyRandomFruit" }, { "Purchase" }, { "Normal" }, {} }
 for _, rf in ipairs(rfs) do
 for _, args in ipairs(argSets) do
 if F.Stop then return "fail", "Da dung" end
 local ok2, g1, g2 = pcall(function() return rf:InvokeServer(table.unpack(args)) end)
-if ok2 and (g1 ~= nil and g1 ~= false) then
-local st2, nm2 = PX.waitGachaInPlace(beforeTools, beforeDrop, beliBefore, 8)
+if ok2 then
+local st2, nm2 = PX.waitGachaInPlace(beforeTools, beforeDrop, beliBefore, 6)
 if st2 == "got" then return "got", nm2 end
 if PX.getBeliNum() <= beliBefore - 20000 then return "got", "Devil Fruit" end
 local m2 = (type(g1) == "string" and g1 ~= "" and g1) or (type(g2) == "string" and g2 ~= "" and g2)
 if m2 then
-if PX.looksGachaMsg(m2) then return "msg", m2 end
-lastMsg = m2
+if PX.isGachaRejectMsg(m2) then return "msg", m2 end
+lastMsg = lastMsg or m2
 end
 end
 end
 end
-if lastMsg then return "msg", lastMsg end
-local dbg = (c1 ~= nil and ("Check=" .. tostring(c1)) or "")
-if r1 ~= nil then dbg = dbg .. (dbg ~= "" and " | " or "") .. "Buy=" .. tostring(r1) end
-return "fail", "Chua random duoc (co the dang cooldown 2h" .. (dbg ~= "" and (" | " .. dbg) or "") .. ")"
+local okC, c1, c2 = PX.invokeMulti("Cousin", "Check")
+if okC then
+local cm = (type(c1) == "string" and c1 ~= "" and c1) or (type(c2) == "string" and c2 ~= "" and c2)
+if cm and PX.isGachaRejectMsg(cm) then return "msg", cm end
+end
+return "need_npc", lastMsg
+end
+function PX.tryRollAtNPC(beforeTools)
+local cfg = PX.CFG and PX.CFG.GACHA
+local npcNames = (cfg and cfg.npcNames) or { "Blox Fruit Gacha", "Zioles", "Dealer Cousin", "Cousin" }
+local interactDist = (cfg and tonumber(cfg.interactDist)) or 24
+local flyTimeout = (cfg and tonumber(cfg.flyTimeout)) or 28
+local beliBefore = PX.getBeliNum()
+local beforeDrop = PX.droppedFruitSet()
+local npcPos = PX.gachaNPCPos()
+local t0 = os.clock()
+PX.setAction("Gacha -> Bay toi NPC...")
+while not F.Stop and (os.clock() - t0) < flyTimeout do
+local r = PX.hrp()
+if not r then break end
+npcPos = PX.gachaNPCPos() or npcPos
+if (npcPos - r.Position).Magnitude <= interactDist then break end
+if not PX.Move.target then
+PX.routeTo(npcPos, { label = "Blox Fruit Gacha", yOff = 4 })
+end
+task.wait(0.2)
+end
+if PX.Move.target then PX.stopMove() end
+if F.Stop then return "fail", "Da dung" end
+local r = PX.hrp()
+if not r or (npcPos - r.Position).Magnitude > interactDist + 16 then
+return "fail", "Chua toi duoc NPC Gacha"
+end
+PX.invokeMulti("Cousin", "Buy")
+local st, nm = PX.waitGachaInPlace(beforeTools, beforeDrop, beliBefore, 8)
+if st == "got" then return "got", nm end
+if PX.getBeliNum() <= beliBefore - 20000 then return "got", "Devil Fruit" end
+safe(function()
+local npcs = workspace:FindFirstChild("NPCs")
+local targetNpc = nil
+if npcs then
+for _, obj in ipairs(npcs:GetChildren()) do
+local low = tostring(obj.Name or ""):lower()
+for _, kw in ipairs(npcNames) do
+if low:find(kw:lower(), 1, true) then targetNpc = obj; break end
+end
+if targetNpc then break end
+end
+end
+if targetNpc then
+local pr = targetNpc:FindFirstChildWhichIsA("ProximityPrompt", true)
+local cd = targetNpc:FindFirstChildWhichIsA("ClickDetector", true)
+if pr and type(fireproximityprompt) == "function" then safe(function() fireproximityprompt(pr) end) end
+if cd and type(fireclickdetector) == "function" then safe(function() fireclickdetector(cd) end) end
+for _ = 1, 2 do
+task.wait(0.35)
+local pg = plr and plr:FindFirstChild("PlayerGui")
+local main = pg and pg:FindFirstChild("Main")
+local dlg = main and main:FindFirstChild("Dialogue")
+if dlg and dlg.Visible and type(firesignal) == "function" then
+local opt1 = dlg:FindFirstChild("Option1", true)
+if opt1 and opt1:IsA("GuiButton") then
+safe(function() firesignal(opt1.MouseButton1Click) end)
+safe(function() firesignal(opt1.Activated) end)
+end
+end
+end
+end
+end)
+local st2, nm2 = PX.waitGachaInPlace(beforeTools, beforeDrop, beliBefore, 10)
+if st2 == "got" then return "got", nm2 end
+if PX.getBeliNum() <= beliBefore - 20000 then return "got", "Devil Fruit" end
+for _, rf in ipairs(PX.discoverGachaRemotes()) do
+for _, args in ipairs({ { "Buy" }, { "Cousin", "Buy" }, { "Roll" }, {} }) do
+if F.Stop then return "fail", "Da dung" end
+local ok3 = pcall(function() return rf:InvokeServer(table.unpack(args)) end)
+if ok3 then
+local st3, nm3 = PX.waitGachaInPlace(beforeTools, beforeDrop, beliBefore, 5)
+if st3 == "got" then return "got", nm3 end
+if PX.getBeliNum() <= beliBefore - 20000 then return "got", "Devil Fruit" end
+end
+end
+end
+local okC, c1, c2 = PX.invokeMulti("Cousin", "Check")
+if okC then
+local cm = (type(c1) == "string" and c1 ~= "" and c1) or (type(c2) == "string" and c2 ~= "" and c2)
+if cm and PX.isGachaRejectMsg(cm) then return "msg", cm end
+end
+return "fail", "Chua random duoc (co the dang cooldown 2h hoac thieu Beli)"
 end
 function PX.rollGacha(silent)
 if PX.rollingGacha then return end
@@ -10506,6 +11003,12 @@ PX.rollingGacha = true
 local ok, err = pcall(function()
 local before = PX.snapshotNonWeaponTools()
 local status, val = PX.tryRollRemote(before)
+if status == "need_npc" then
+local busyCombat = silent and (F.BossAuto or F.RaidAuto or F.RaidKill)
+if not busyCombat then
+status, val = PX.tryRollAtNPC(before)
+end
+end
 if status == "got" then
 PX.toast((F.Lang == "en" and "Rolled: " or "Random ra: ") .. tostring(val) .. "!", "ok")
 if F.HookFruit then PX.hook("Random Fruit: " .. tostring(val)) end
@@ -10944,9 +11447,8 @@ PX.button(pg, "Trieu hoi Krampus (Tree Elf)", function()
 task.spawn(PX.Christmas.summonKrampus)
 PX.toast("Dang toi Tree Elf goi Krampus!", "ok")
 end, 27, nil, "Can 10 Christmas Stockings & 30 Ornaments")
-PX.button(pg, "Quay Festive Gacha (1x)", function()
-task.spawn(PX.Christmas.rollGacha)
-PX.toast("Da gui lenh quay Festive Gacha!", "ok")
+PX.button(pg, "Random Trai bang Keo (1 lan)", function()
+task.spawn(PX.Christmas.rollGacha, false)
 end, 28)
 end
 function PX.buildTabQuestItem()
@@ -11066,7 +11568,7 @@ function PX.buildTabFruitsRaid()
 local pg = PX.newTab("FruitsRaid", "Fruits / Raid", 11)
 PX.section(pg, "FRUIT GACHA & STOCK", 1)
 PX.button(pg, "Open Fruit Shop", function() PX.invoke("GetFruits"); PX.toast("Da mo Shop Trai", "ok") end, 2, nil, "Mo cua hang ban Trai Ac Quy")
-PX.button(pg, "Random Fruits (Dung tai cho)", function() task.spawn(PX.rollGacha, false) end, 3, nil, "Mua ngau nhien trai, 100% khong dich chuyen")
+PX.button(pg, "Random Fruits", function() task.spawn(PX.rollGacha, false) end, 3)
 PX.toggle(pg, "Auto Buy Random Fruits", "AutoGacha", nil, 4, "Tu dong mua trai ac quy ngau nhien")
 PX.toggle(pg, "Auto Collect Fruits", "Fruit", function(v) if not v then PX.stopMove() end end, 5, "Tu bay nhat trai roi tren ban do")
 PX.toggle(pg, "Auto Store Fruits", "AutoStoreFruit", nil, 6, "Tu dong cat trai vao tui")
@@ -11169,69 +11671,76 @@ PX.clearHold()
 PX.stopMove()
 end
 end
-PX.section(pg, "SEA EVENT / SETTING SAIL", 1)
-PX.button(pg, "Remove Sky Fog", function()
-F.NoFog = true; PX.setNoFog(true); PX.syncAll(); PX.toast("Da xoa suong mu!", "ok")
-end, 2, nil, "Xoa suong mu, hieu ung troi de tang FPS")
-PX.dropdown(pg, "Choose Sea Level", "SeaZone", PX.ZONE_NAMES, 3)
-PX.toggle(pg, "Lai Tau Toc Do Thuong (Em Ai)", "BoatNormalSpeed", function(v)
+PX.section(pg, "THIẾT LẬP RA KHƠI (SETTING SAIL)", 1)
+PX.seaHelmLbl = PX.infoRow(pg, "Tàu biển: Sẵn sàng", 2)
+PX.dropdown(pg, "Chọn vùng biển (Danger Zone)", "SeaZone", PX.ZONE_NAMES, 3)
+PX.toggle(pg, "Lái tàu tốc độ thường (Êm ái)", "BoatNormalSpeed", function(v)
 if v then F.BoatSpeedOn = false end
 PX.syncAll()
-end, 4, "Lai nhu nguoi that tren mat nuoc, khong bay / giat")
-PX.numbox(pg, "Boat Speed (Tuy chinh)", "BoatSpeed", 15, 60, 400, 5, function()
+end, 4, "Lái mượt trên mặt nước, không bay / giật")
+PX.numbox(pg, "Tốc độ tàu tùy chỉnh", "BoatSpeed", 15, 60, 400, 5, function()
 F.BoatNormalSpeed = false
 F.BoatSpeedOn = true
 PX.syncAll()
 end)
-PX.toggle(pg, "Tranh Da / Xoay / Vung Roi", "BoatAvoidHazard", nil, 6, "5 tia raycast ne da/dao, ne xoay/vuc, tu lui khi ket")
-PX.toggle(pg, "Auto Sail Boat (Auto Buy + Patrol)", "AutoSailSea", onSeaModToggle, 7, "Tu mua thuyen & lai tuan tra 3 diem Danger Zone")
-PX.toggle(pg, "Auto Return To Boat", "SeaReturnBoat", nil, 8, "Tu quay ve thuyen khi danh xong")
-PX.button(pg, "Go To My Boat", function()
+PX.toggle(pg, "Tránh đá / xoáy / vùng rơi", "BoatAvoidHazard", nil, 6, "5 tia raycast né đá/đảo, né xoáy/vực, tự lùi khi kẹt")
+PX.toggle(pg, "Tự lái tàu ra biển (Auto Sail)", "AutoSailSea", onSeaModToggle, 7, "Tự mua tàu & lái tuần tra 3 điểm vùng biển đã chọn")
+PX.toggle(pg, "Tự quay về tàu sau khi đánh", "SeaReturnBoat", nil, 8, "Tự bay về tàu khi tiêu diệt xong quái biển")
+PX.button(pg, "Đi tới tàu của tôi", function()
 local _, seat = PX.findMyBoat()
-if seat then PX.travelTo(seat.Position + Vector3.new(0, 4, 0), "Thuyen") else PX.toast("Khong thay Thuyen!", "err") end
+if seat then PX.travelTo(seat.Position + Vector3.new(0, 4, 0), "Tàu") else PX.toast("Không tìm thấy tàu!", "err") end
 end, 9)
-PX.dropdown(pg, "Choose Sea Event", "SeaTarget", PX.SEA_TARGETS, 10)
-PX.toggle(pg, "Auto Escape Low HP", "SeaDodge", nil, 11, "Auto ne khi yeu mau")
-PX.numbox(pg, "Escape HP (%)", "SeaHP", 5, 5, 90, 12)
-PX.toggle(pg, "Cycle Weapons & Skills", "SeaCycleWeapon", nil, 13)
-PX.numbox(pg, "Hover Height", "SeaHeight", 4, 24, 90, 14)
-PX.toggle(pg, "Auto Farm Sea Event", "SeaKill", onSeaModToggle, 15, "Tu dong farm SB, Rumbling, Tau, Terrorshark, Ca map, Piranha")
-PX.toggle(pg, "Auto Rough Sea Survival", "AutoRoughSeaSafe", nil, 16, "Giu do cao an toan tranh song than / set khi Rough Sea")
-PX.toggle(pg, "Auto Sea Lairs & Event Islands", "AutoSeaIslands", onSeaModToggle, 17, "Tu don Lair / Sea Dungeon / Boar / Crab Island & nhat kho bau")
-PX.toggle(pg, "Auto Kitsune Island (Azure Embers)", "AutoKitsuneEvent", onSeaModToggle, 18, "Tu nhat Azure Ember & nop tai Kitsune Shrine")
-PX.toggle(pg, "Auto Leviathan (Frozen Dimension)", "AutoLeviathan", onSeaModToggle, 19, "Tu tuan tra Zone 6, vao Frozen Dimension & san Leviathan")
-PX.section(pg, "SPECIAL STATUS", 20)
-PX.seaMoonLbl = PX.infoRow(pg, "Moon Phase: ...", 21)
-PX.seaMirageLbl = PX.infoRow(pg, "Mirage Island: ❌", 22)
-PX.seaKitLbl = PX.infoRow(pg, "Kitsune Island: ❌", 23)
-PX.seaPreLbl = PX.infoRow(pg, "Prehistoric Island: ❌", 24)
-PX.seaFrozenLbl = PX.infoRow(pg, "Frozen Dimension: ❌", 25)
-PX.seaLairLbl = PX.infoRow(pg, "Sea Lair / Boar / Crab: ❌", 26)
-PX.section(pg, "NORTHERN DRAGON UPGRADE (RONG PHUONG BAC)", 30)
-PX.ndStatusLbl = PX.infoRow(pg, "Dragon: ... | Mastery: 0/400 | Idle", 31)
-PX.ndShardsLbl = PX.infoRow(pg, "Shards: Vang 0 | Cam 0 | X.La 0 | X.Duong 0 | Prism 0", 32)
-PX.toggle(pg, "Auto Farm Northern Dragon (All-in-One)", "AutoNorthDragon", onSeaModToggle, 33, "Tu farm Mastery 400 + Tau (Vang) + SB (Cam) + Dao Lair (Xanh)")
-PX.toggle(pg, "Auto Upgrade Dragon Skill Tree (Scientist)", "AutoDragonUpgrade", onSeaModToggle, 34, "Tu bay ve Mysterious Scientist (Castle) mo khoa Rong Phuong Bac")
-PX.button(pg, "Bay toi Mysterious Scientist (Castle)", function()
-PX.routeTo(PX.findNPCPos({ "Mysterious Scientist", "Scientist" }, PX.CFG.SEA_V3.scientistPos), { label = "Mysterious Scientist", yOff = 4 })
-end, 35)
-PX.button(pg, "Bay toi Dao Lair / Boar / Crab gan nhat", function()
+PX.button(pg, "Mua tàu nhanh (Boat Dealer)", function()
+for _, bn in ipairs({ "Guardian", "Miracle", "Brigade", "Sloop" }) do PX.invoke("BuyBoat", bn) end
+PX.toast("Đã gửi lệnh mua tàu!", "ok")
+end, 10)
+PX.button(pg, "Xóa sương mù biển", function()
+F.NoFog = true; PX.setNoFog(true); PX.syncAll(); PX.toast("Đã xóa sương mù!", "ok")
+end, 11, nil, "Xóa sương mù và hiệu ứng trời để tăng FPS")
+PX.section(pg, "MỤC TIÊU SỰ KIỆN BIỂN (SEA TARGETS)", 14)
+PX.toggle(pg, "Đánh Thủy Quái (Sea Beast / Rumbling)", "SeaHuntSB", nil, 15)
+PX.toggle(pg, "Đánh Cá Mập Khủng Bố (Terror Shark)", "SeaHuntTS", nil, 16)
+PX.toggle(pg, "Đánh Tàu Ma / Tàu Hải Tặc", "SeaHuntShip", nil, 17)
+PX.toggle(pg, "Đánh Cá Mập & Piranha", "SeaHuntMobs", nil, 18)
+PX.toggle(pg, "Tự dọn Đảo Lair / Heo Rừng / Cua", "AutoSeaIslands", onSeaModToggle, 19)
+PX.toggle(pg, "Tự săn Đảo Cáo Kitsune (Azure Embers)", "AutoKitsuneEvent", onSeaModToggle, 20)
+PX.toggle(pg, "Tự săn Leviathan (Frozen Dimension)", "AutoLeviathan", onSeaModToggle, 21)
+PX.dropdown(pg, "Lọc mục tiêu nhanh", "SeaTarget", PX.SEA_TARGETS, 22)
+PX.section(pg, "CHIẾN ĐẤU & SINH TỒN TRÊN BIỂN", 25)
+PX.toggle(pg, "Tự động đánh sự kiện biển", "SeaKill", onSeaModToggle, 26, "Tự động săn mục tiêu đã chọn ở trên")
+PX.numbox(pg, "Độ cao bay khi đánh biển", "SeaHeight", 4, 24, 90, 27)
+PX.toggle(pg, "Đổi vũ khí & xả chiêu liên tục", "SeaCycleWeapon", nil, 28)
+PX.toggle(pg, "Giữ độ cao an toàn khi Rough Sea", "AutoRoughSeaSafe", nil, 29, "Tránh sóng thần và sét đánh")
+PX.toggle(pg, "Tự né khi yếu máu", "SeaDodge", nil, 30)
+PX.numbox(pg, "Mức máu tự né (%)", "SeaHP", 5, 5, 90, 31)
+PX.section(pg, "TRẠNG THÁI BIỂN & ĐẢO ĐẶC BIỆT", 35)
+PX.seaMoonLbl = PX.infoRow(pg, "Pha trăng: ...", 36)
+PX.seaMirageLbl = PX.infoRow(pg, "Đảo Bí Ẩn (Mirage): ❌", 37)
+PX.seaKitLbl = PX.infoRow(pg, "Đảo Cáo (Kitsune): ❌", 38)
+PX.seaPreLbl = PX.infoRow(pg, "Đảo Núi Lửa (Prehistoric): ❌", 39)
+PX.seaFrozenLbl = PX.infoRow(pg, "Frozen Dimension: ❌", 40)
+PX.seaLairLbl = PX.infoRow(pg, "Đảo Lair / Heo Rừng / Cua: ❌", 41)
+PX.section(pg, "RỒNG PHƯƠNG BẮC (NORTHERN DRAGON)", 45)
+PX.ndStatusLbl = PX.infoRow(pg, "Rồng: ... | Mastery: 0/400 | Chờ", 46)
+PX.ndShardsLbl = PX.infoRow(pg, "Mảnh: Vàng 0 | Cam 0 | X.Lá 0 | X.Dương 0 | Prism 0", 47)
+PX.toggle(pg, "Tự farm Rồng Phương Bắc (Trọn gói)", "AutoNorthDragon", onSeaModToggle, 48, "Mastery 400 + Tàu (Vàng) + SB (Cam) + Đảo Lair (Xanh)")
+PX.toggle(pg, "Tự nâng cấp Cây Kỹ Năng Rồng", "AutoDragonUpgrade", onSeaModToggle, 49, "Tự bay về Nhà Khoa Học (Castle) mở khóa kỹ năng")
+PX.button(pg, "Bay tới Nhà Khoa Học (Castle)", function()
+PX.routeTo(PX.findNPCPos({ "Mysterious Scientist", "Scientist" }, PX.CFG.SEA_V3.scientistPos), { label = "Nhà Khoa Học", yOff = 4 })
+end, 50)
+PX.button(pg, "Bay tới Đảo Lair / Heo Rừng / Cua", function()
 local lp, _, ln = PX.NorthDragon.findEventIsland()
-if lp then PX.travelTo(lp + Vector3.new(0, 24, 0), tostring(ln)) else PX.toast("Chua co dao Lair / Boar / Crab!", "err") end
-end, 36)
-PX.button(pg, "Hoi Spy NPC (Frozen Dimension / Leviathan)", function()
+if lp then PX.travelTo(lp + Vector3.new(0, 24, 0), tostring(ln)) else PX.toast("Chưa có đảo Lair / Heo Rừng / Cua!", "err") end
+end, 51)
+PX.button(pg, "Hỏi NPC Spy (Leviathan)", function()
 task.spawn(function()
 local spyPos = PX.findNPCPos({ "Spy" }, PX.CFG.SEA_V3.spyPos)
-PX.routeTo(spyPos, { label = "Spy NPC", yOff = 4 })
+PX.routeTo(spyPos, { label = "NPC Spy", yOff = 4 })
 PX.invoke("InfoLeviathan", "1")
 PX.invoke("InfoLeviathan", "2")
-PX.toast("Da gui lenh hoi Spy NPC (Leviathan)!", "ok")
+PX.toast("Đã gửi lệnh hỏi NPC Spy (Leviathan)!", "ok")
 end)
-end, 37)
-PX.button(pg, "Mua Thuyen Nhanh (Boat Dealer)", function()
-for _, bn in ipairs({ "Guardian", "Miracle", "Brigade", "Sloop" }) do PX.invoke("BuyBoat", bn) end
-PX.toast("Da gui lenh mua thuyen!", "ok")
-end, 38)
+end, 52)
 end
 function PX.buildTabVolcano()
 local pg = PX.newTab("Volcano", "Volcano Island", 15)
@@ -12087,7 +12596,7 @@ if PX.stAccountLbl then PX.stAccountLbl.Text = string.format("Lv.%s | Beli: %s |
 if PX.stMoonLbl then PX.stMoonLbl.Text = "Moon Phase: " .. tostring(moon) end
 if PX.homeLv then PX.homeLv.Text = "Level " .. tostring(lvl) .. "   |   Beli: " .. tostring(beli) end
 if PX.homeSea then PX.homeSea.Text = string.format("Sea %d   |   Race: %s", PX.getSea(), tostring(race)) end
-if PX.homeAct then PX.homeAct.Text = "Dang lam: " .. ((F.Action ~= "" and F.Action) or "San sang") end
+if PX.homeAct then PX.homeAct.Text = "Đang làm: " .. ((F.Action ~= "" and F.Action) or "Sẵn sàng") end
 if PX.stMirageLbl then PX.stMirageLbl.Text = "Mirage Island: " .. (hasMir and "✅" or "❌") end
 if PX.stKitLbl then PX.stKitLbl.Text = "Kitsune Island: " .. (hasKit and "✅" or "❌") end
 if PX.stPreLbl then PX.stPreLbl.Text = "Prehistoric Island: " .. (hasPre and "✅" or "❌") end
@@ -12126,10 +12635,10 @@ if PX.isSeaEventModuleActive() then active[#active + 1] = "Sea / North Dragon" e
 if F.SmartHop then active[#active + 1] = "Smart Hop" end
 if F.AutoTravel then active[#active + 1] = "Auto Travel" end
 if #active > 0 then
-PX.chkFarmLbl.Text = "● Dang chay: " .. table.concat(active, ", ")
+PX.chkFarmLbl.Text = "● Đang chạy: " .. table.concat(active, ", ")
 PX.chkFarmLbl.TextColor3 = THEME.Ok
 else
-PX.chkFarmLbl.Text = "● Hien tai khong co chuc nang nao duoc kich hoat."
+PX.chkFarmLbl.Text = "● Hiện tại chưa có chức năng nào được kích hoạt."
 PX.chkFarmLbl.TextColor3 = THEME.Muted
 end
 end
@@ -12151,10 +12660,21 @@ if PX.statsInfoLbl then
 local pts = safe(function() return plr.Data.Points.Value end) or 0
 PX.statsInfoLbl.Text = string.format("Points: %s   |   Level: %s", tostring(pts), tostring(lvl))
 end
-if PX.seaMoonLbl then PX.seaMoonLbl.Text = "Moon Phase: " .. tostring(moon) end
-if PX.seaMirageLbl then PX.seaMirageLbl.Text = "Mirage Island: " .. (hasMir and "✅" or "❌") end
-if PX.seaKitLbl then PX.seaKitLbl.Text = "Kitsune Island: " .. (hasKit and "✅" or "❌") end
-if PX.seaPreLbl then PX.seaPreLbl.Text = "Prehistoric Island: " .. (hasPre and "✅" or "❌") end
+if PX.seaHelmLbl then
+local bSt = PX.BoatNav and PX.BoatNav.state
+if bSt and bSt.active then
+local spd = math.floor((PX.BoatNav.effectiveSpeed and PX.BoatNav.effectiveSpeed(bSt.seat)) or 145)
+local av = (bSt.avoidReason and bSt.avoidReason ~= "") and (" | " .. bSt.avoidReason) or ""
+PX.seaHelmLbl.Text = string.format("Tàu biển: Đang lái (~%d) %s", spd, av)
+else
+local _, mySeat = PX.findMyBoat()
+PX.seaHelmLbl.Text = mySeat and "Tàu biển: Đã có tàu (Đang chờ)" or "Tàu biển: Chưa có tàu"
+end
+end
+if PX.seaMoonLbl then PX.seaMoonLbl.Text = "Pha trăng: " .. tostring(moon) end
+if PX.seaMirageLbl then PX.seaMirageLbl.Text = "Đảo Bí Ẩn (Mirage): " .. (hasMir and "✅" or "❌") end
+if PX.seaKitLbl then PX.seaKitLbl.Text = "Đảo Cáo (Kitsune): " .. (hasKit and "✅" or "❌") end
+if PX.seaPreLbl then PX.seaPreLbl.Text = "Đảo Núi Lửa (Prehistoric): " .. (hasPre and "✅" or "❌") end
 if PX.seaFrozenLbl then PX.seaFrozenLbl.Text = "Frozen Dimension: " .. (hasFro and "✅" or "❌") end
 if PX.secretQuestLbl then
 if PX.getSea() ~= PX.CFG.QUEST_3000.requiredSea then
@@ -12216,7 +12736,9 @@ end
 end
 if PX.xmasStatusLbl then
 local xIsl = PX.Christmas.findIsland()
-PX.xmasStatusLbl.Text = (xIsl and "North Pole: ACTIVE | " or "North Pole: Standby | ") .. tostring(PX.Christmas.state.status or "Idle")
+local cNum = PX.Christmas.getCandies and PX.Christmas.getCandies()
+local cTxt = (cNum ~= nil) and (" | Kẹo: " .. tostring(cNum)) or ""
+PX.xmasStatusLbl.Text = (xIsl and "Bắc Cực: ĐANG MỞ | " or "Bắc Cực: Chờ | ") .. tostring(PX.Christmas.state.status or "Sẵn sàng") .. cTxt
 PX.xmasStatusLbl.TextColor3 = PX.isChristmasActive() and THEME.Ok or (xIsl and THEME.Text or THEME.Muted)
 end
 if PX.xmasDetailLbl then
@@ -12613,7 +13135,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 0, 0, 72),
 Size = UDim2.new(1, 0, 0, 14),
 Font = Enum.Font.GothamMedium,
-Text = "Blox Fruits  •  Beta v8.0",
+Text = "Blox Fruits  •  Beta v8.2",
 TextColor3 = THEME.Accent,
 TextSize = 10.5,
 ZIndex = 51,
@@ -12666,5 +13188,5 @@ end)
 safe(PX.toast, F.Lang == "en" and "PulseX beta Ready! (LeftCtrl)" or "PulseX beta San sang! (Ctrl Trai)", "ok")
 end)
 safe(function()
-print("[PulseX beta] v8.0 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
+print("[PulseX beta] v8.2 loaded OK | Parent:", sg.Parent and sg.Parent:GetFullName() or "nil")
 end)
